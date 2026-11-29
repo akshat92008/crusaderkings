@@ -59,7 +59,16 @@ export const CROSSROADS_ERAS = Object.freeze({
  }
 });
 
-export function initCrossroads(g, world = null) {
+ export const CROSSROADS_SPECIALIZATIONS = Object.freeze({
+  tercio_pike_shot: { id: 'tercio_pike_shot', era: 'gunpowder_foundry', branchGroup: 'gunpowder_doctrine', name: 'Standing Tercio & Pike-Shot', desc: 'Combined pike-and-shot squares boost field levy power (+12% levy, +8% infantry morale).', mod: { levy: 1.12 } },
+  siege_ordnance_corps: { id: 'siege_ordnance_corps', era: 'gunpowder_foundry', branchGroup: 'gunpowder_doctrine', name: 'Royal Siege Ordnance', desc: 'Heavy bronze bombards shatter fortresses rapidly (+25% siege efficiency, +4% tax).', mod: { siege: 1.25, tax: 1.04 } },
+  chartered_armadas: { id: 'chartered_armadas', era: 'oceanic_navigation', branchGroup: 'maritime_doctrine', name: 'Chartered Trade Armadas', desc: 'Armed spice convoys expand oceanic trade yields (+16% trade).', mod: { trade: 1.16 } },
+  cartographic_crown: { id: 'cartographic_crown', era: 'oceanic_navigation', branchGroup: 'maritime_doctrine', name: 'Royal Cartographic Schools', desc: 'Astronomical navigation academies accelerate research (+2.0 research, +0.5 prestige/mo).', mod: { researchBonus: 2.0, prestigeMonthly: 0.5 } },
+  central_chanceries: { id: 'central_chanceries', era: 'printing_press', branchGroup: 'chancery_doctrine', name: 'Codified Chancery Edicts', desc: 'Printed royal statutes tighten tax rolls and order (+10% tax, -0.4 unrest).', mod: { tax: 1.10, unrest: -0.4 } },
+  republic_of_letters: { id: 'republic_of_letters', era: 'printing_press', branchGroup: 'chancery_doctrine', name: 'Academies & Broadsheets', desc: 'Scholarly printing houses speed scientific diffusion (+2.5 research, +6% trade).', mod: { researchBonus: 2.5, trade: 1.06 } }
+ });
+
+ export function initCrossroads(g, world = null) {
  if (!g || typeof g !== 'object') return null;
  const c = (g.crossroads ??= {
   version: 1,
@@ -102,6 +111,17 @@ export function crossroadsModifiers(g, realm) {
    if (def.mod.prestigeMonthly) out.prestigeMonthly += def.mod.prestigeMonthly;
    if (def.mod.unrest) out.unrest += chSet.has(eid) && def.mod.unrest > 0 ? 0 : def.mod.unrest;
   }
+ for (const sid of (c.specializations || [])) {
+  const sp = CROSSROADS_SPECIALIZATIONS[sid];
+  if (!sp?.mod) continue;
+  if (sp.mod.tax) out.tax *= sp.mod.tax;
+  if (sp.mod.levy) out.levy *= sp.mod.levy;
+  if (sp.mod.trade) out.trade *= sp.mod.trade;
+  if (sp.mod.siege) out.siege *= sp.mod.siege;
+  if (sp.mod.researchBonus) out.researchBonus += sp.mod.researchBonus;
+  if (sp.mod.prestigeMonthly) out.prestigeMonthly += sp.mod.prestigeMonthly;
+  if (sp.mod.unrest) out.unrest += sp.mod.unrest;
+ }
  return out;
 }
 
@@ -125,6 +145,18 @@ export function crossroadsView(g, realm = g?.player) {
  });
  return {
   eras,
+  specializations: Object.values(CROSSROADS_SPECIALIZATIONS).map(sp => {
+   const selected = (rs.specializations || []).includes(sp.id);
+   const siblingPicked = (rs.specializations || []).some(id => CROSSROADS_SPECIALIZATIONS[id]?.branchGroup === sp.branchGroup);
+   return {
+    ...sp,
+    eraAdopted: rs.adopted.includes(sp.era),
+    selected,
+    lockedByBranch: siblingPicked && !selected,
+    canSelect: rs.adopted.includes(sp.era) && !siblingPicked && (g.factions?.[realm]?.treasury || 0) >= 120
+   };
+  }),
+  selectedSpecializations: [...(rs.specializations || [])],
   adoptedCount: rs.adopted.length,
   modifiers: crossroadsModifiers(g, realm),
   history: c.history.filter(h => h.realm === realm || !h.realm).slice(0, 8)
@@ -136,7 +168,25 @@ export function crossroadsAction(g, world, type, id = '') {
  const realm = g?.player;
  const f = g?.factions?.[realm];
  if (!c || !f) return no('No active realm.');
- const rs = (c.realms[realm] ??= { adopted: [], progress: {}, lastInvest: -24 });
+ const rs = (c.realms[realm] ??= { adopted: [], specializations: [], progress: {}, lastInvest: -24 });
+
+ if (type === 'specialize') {
+  const sp = CROSSROADS_SPECIALIZATIONS[id];
+  if (!sp) return no('Unknown Crossroads specialization.');
+  if (!rs.adopted.includes(sp.era)) return no(`Adopt ${CROSSROADS_ERAS[sp.era]?.name || sp.era} first.`);
+  rs.specializations ??= [];
+  if (rs.specializations.includes(id)) return no(`${sp.name} is already enacted.`);
+  if (rs.specializations.some(sid => CROSSROADS_SPECIALIZATIONS[sid]?.branchGroup === sp.branchGroup)) {
+   return no('Another specialization in this branch is already committed.');
+  }
+  if (f.treasury < 120) return no(`Enacting ${sp.name} requires 120 gold.`);
+  f.treasury -= 120;
+  rs.specializations.push(id);
+  f.prestige = num(f.prestige) + 8;
+  c.history.unshift({ year: g.year || 1450, turn: g.turn || 0, realm, id, text: `${f.name} specialized in ${sp.name}.` });
+  if (c.history.length > 60) c.history.length = 60;
+  return ok(`Specialized in ${sp.name}.`);
+ }
 
  if (type === 'adopt' || type === 'sponsor') {
   const def = CROSSROADS_ERAS[id];
@@ -208,10 +258,13 @@ export function tickCrossroads(g, world = null) {
   for (const def of Object.values(CROSSROADS_ERAS)) {
    if (rs.adopted.includes(def.id)) continue;
    if (year >= def.unlockYear || c.globalUnlocked.includes(def.id)) {
-    rs.progress[def.id] = clamp(num(rs.progress[def.id]) + 2 + learning + scholarBoost, 0, 100);
+    // Neighbor & trade-pact diffusion accelerates technological spread across borders.
+    const tradePeers = Object.values(g.kingdom?.tradePacts || {}).filter(p => p.partners?.includes(realm)).flatMap(p => p.partners).filter(x => x !== realm);
+    const diffused = tradePeers.some(peer => c.realms[peer]?.adopted?.includes(def.id)) ? 4 : 0;
+    rs.progress[def.id] = clamp(num(rs.progress[def.id]) + 2 + learning + scholarBoost + diffused, 0, 100);
    }
   }
-  // Autonomous AI adoption once wealthy & unlocked
+  // Autonomous AI adoption & diverse branching specialization once wealthy & unlocked
   if (realm !== g.player && f.treasury >= 650 && (g.turn || 0) % 12 === 0) {
    const next = Object.values(CROSSROADS_ERAS).find(e => !rs.adopted.includes(e.id) && (year >= e.unlockYear || c.globalUnlocked.includes(e.id)) && f.treasury >= e.cost + 300);
    if (next) {
@@ -219,6 +272,16 @@ export function tickCrossroads(g, world = null) {
     rs.adopted.push(next.id);
     rs.progress[next.id] = 100;
     f.prestige = num(f.prestige) + 10;
+   }
+   rs.specializations ??= [];
+   const availSpecs = Object.values(CROSSROADS_SPECIALIZATIONS).filter(sp =>
+    rs.adopted.includes(sp.era) && !rs.specializations.some(sid => CROSSROADS_SPECIALIZATIONS[sid]?.branchGroup === sp.branchGroup)
+   );
+   if (availSpecs.length && f.treasury >= 360) {
+    const pickIdx = (String(realm).length + (g.seed || 1450) + (f.policies?.tax || 0)) % availSpecs.length;
+    const picked = availSpecs[pickIdx];
+    f.treasury -= 120;
+    rs.specializations.push(picked.id);
    }
   }
  }

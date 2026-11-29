@@ -1,0 +1,60 @@
+REIGN 1450 — THIRD-PARTY LICENSES, ATTRIBUTIONS & SHARE-ALIKE DISCLOSURES
+============================================================================
+
+1. GAME ENGINE & ORIGINAL SOURCE CODE
+------------------------------------
+The Reign 1450 JavaScript/HTML/CSS engine and original simulation scripts
+(`src/*.js`, `src/content/*.js`, `scripts/*`, `index.html`, `styles.css`) are
+licensed under the MIT License (see `LICENSE`). No GPL-licensed simulation
+code from 0 A.D. or any third-party mod is included or linked.
+
+2. 0 A.D. DERIVATIVE 3D ART ASSETS (CC BY-SA 3.0 UNPORTED)
+----------------------------------------------------------
+Regional 3D unit, animal, flora, and siege fortification models under
+`assets/battle/0ad/` are derived from Wildfire Games' 0 A.D. artwork:
+- Authors / Copyright: Wildfire Games (https://www.wildfiregames.com/)
+- Upstream Source: https://gitea.wildfiregames.com/0ad/0ad (commit 61a3b9507d974084e6badb88a0826bd89a6d5b8b)
+- GLB Packaging: codepawl/0ad-art-glb (https://huggingface.co/datasets/codepawl/0ad-art-glb)
+- License: Creative Commons Attribution-ShareAlike 3.0 Unported (CC BY-SA 3.0)
+  https://creativecommons.org/licenses/by-sa/3.0/
+- Modifications & Derivative Package:
+  Meshopt + WebP glTF bundles mapped into regional battle rosters and biome
+  scenery for Reign 1450 (`assets/battle/0ad/manifest.json`). Per-asset
+  hashes, upstream XML actor paths, commit references, and modifications are
+  documented in `docs/production/0ad_asset_provenance.json` and
+  `assets/battle/0ad/LICENSES.md`.
+- Share-Alike Access:
+  All distributed `.glb` files in `assets/battle/0ad/` remain unencrypted and
+  accessible on disk under CC BY-SA 3.0 alongside their provenance manifest.
+
+3. CC-BY 4.0 & CC-BY 3.0 ASSETS (ATTRIBUTION REQUIRED)
+------------------------------------------------------
+- Cliopatria Historical Atlas (`data/historical-polities-1450.json`) — CC-BY 4.0
+  Modified for campaign scale as a 1450 historical reference overlay.
+- Polyfork 3D Models (`assets/characters_3d/ashigaru-foot-soldier-806707.glb`,
+  `daimyo-lord-78364a.glb`, `assets/characters_3d/LICENSE-Polyfork.txt`) — CC-BY 4.0
+- Bleed's Game Art (`assets/hometown/CREDITS.txt`) — Medieval Cart Prop (CC-BY 4.0)
+  & Villager_01 (CC-BY 3.0), cropped/resized/compressed for Living Capital.
+- Hansjörg Malthaner / Varkalandar (`assets/hometown/CREDITS.txt`) — Isometric Crops
+  and Farmland (CC-BY 4.0), cropped/resized/compressed for Living Capital.
+
+4. CC0 1.0 UNIVERSAL & PUBLIC DOMAIN ASSETS
+-------------------------------------------
+- Kenney (www.kenney.nl): Impact Sounds 1.0 (`assets/audio/sfx/kenney/`),
+  Interface Sounds 1.0 (`assets/audio/sfx/kenney/`), Castle Kit 2.0,
+  Fantasy UI Borders, UI Pack, Cartography Pack — CC0 1.0 Universal.
+- KayKit Adventurers (`assets/battle/characters/Knight.glb`, `Rogue_Hooded.glb`) — CC0 1.0.
+- Quaternius Medieval Village MegaKit & Weapons — CC0 1.0.
+- Polyy.ai Village Buildings, Feudal Wars, Foozle, Screaming Brain Studios,
+  DawnBlocker / Rubberduck — CC0 1.0.
+- Natural Earth (`data/world.json`) — Public Domain.
+
+5. COMMERCIAL AUDIO PROVENANCE
+------------------------------
+Commercial packages include only verified CC0 1.0 Kenney `.ogg` SFX
+(`assets/audio/sfx/kenney/`) and Reign 1450's clean-room procedural WebAudio
+score (`src/field-audio.js`). See `docs/production/AUDIO_RIGHTS_LEDGER.md`.
+
+6. OPEN-SOURCE SOFTWARE DEPENDENCIES
+------------------------------------
+- Three.js (`three@0.180.0`, bundled in `src/three-battle.bundle.js`) — MIT License.

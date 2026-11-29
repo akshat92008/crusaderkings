@@ -61,25 +61,29 @@ export function institutionModifiers(g,r){const s=institutionState(g,r),out={tax
  if((s.celestialMandateUntil||0)>g.turn){out.tax+=.12;out.levy+=.08;}
  out.trade+=merchantChairBonus(g,r);const policy=governmentPolicyModifiers(g,r),regional=regionalPoliticalModifiers(g,r,current);for(const k of Object.keys(out))out[k]*=policy[k]*regional[k];
  return out;}
-export function governmentMechanics(g,r){
- const type=g.civic?.realms?.[r]?.government||'feudal',d=INSTITUTION_TYPES[type]||INSTITUTION_TYPES.feudal,s=institutionState(g,r);
- const map={
-  feudal:{succession:'hereditary',allowedLaws:['eldest','partition','youngest','seniority','elective'],officeRule:'landed vassals & council',aiPriority:['estate compacts','vassal loyalty','levy']},
-  centralized:{succession:'hereditary',allowedLaws:['eldest','partition','youngest','seniority'],officeRule:'royal inspectors',aiPriority:['inspections','development','tax']},
-  imperial:{succession:'hereditary',allowedLaws:['eldest','seniority','elective'],officeRule:'examined civil-service governors',aiPriority:['civil exams','corruption audits','tax']},
-  republic:{succession:'elective',allowedLaws:['elective'],officeRule:'patrician merchant houses & doge election',aiPriority:['trade','merchant houses','campaigns']},
-  sultanate:{succession:'dynastic',allowedLaws:['eldest','seniority','partition'],officeRule:'household retainers & ulama',aiPriority:['decadence control','retainers','morale']},
-  steppe:{succession:'elective',allowedLaws:['elective','partition','seniority'],officeRule:'nomad clans & mobile herds',aiPriority:['pasture reserves','cavalry raids','prestige retinues']},
-  shogunate:{succession:'hereditary',allowedLaws:['eldest','partition'],officeRule:'daimyo houses & retainers',aiPriority:['mediate daimyo','retainer loyalty','levy']},
-  confederation:{succession:'elective',allowedLaws:['elective'],officeRule:'member chiefs & assemblies',aiPriority:['member relief','defense','stability']},
-  regional:{succession:'hereditary',allowedLaws:['eldest','partition','elective'],officeRule:'samanta land grants',aiPriority:['samanta grants','local trust','levy']},
-  city:{succession:'elective',allowedLaws:['elective'],officeRule:'urban craft & merchant guilds',aiPriority:['guilds','public works','trade']},
-  military:{succession:'elective',allowedLaws:['elective','seniority'],officeRule:'military households & commanders',aiPriority:['retainers','army drill','prestige retinues']},
-  tributary:{succession:'hereditary',allowedLaws:['eldest','partition','elective'],officeRule:'tribute compacts',aiPriority:['tribute collection','diplomacy','trade']},
-  kinship:{succession:'elective',allowedLaws:['elective','seniority'],officeRule:'communal elders & clan stores',aiPriority:['community stores','clan raids','prestige retinues']}
- };
- return {type,name:d.name,mode:d.mode,modifiers:institutionModifiers(g,r),state:s,...(map[type]||map.feudal)};
-}
+ export function governmentMechanics(g,r){
+  const type=g.civic?.realms?.[r]?.government||'feudal',d=INSTITUTION_TYPES[type]||INSTITUTION_TYPES.feudal,s=institutionState(g,r);
+  const map={
+   feudal:{packageId:'western_feudal',succession:'hereditary',allowedLaws:['eldest','partition','youngest','seniority','elective'],officeRule:'landed vassals & council',militaryLoop:'Vassal levies & estate compacts',economyLoop:'Feudal dues & estate charters',politicsLoop:'Parliamentary estate consent',aiPriority:['estate compacts','vassal loyalty','levy']},
+   centralized:{packageId:'east_asian_mandate',succession:'hereditary',allowedLaws:['eldest','partition','youngest','seniority'],officeRule:'royal inspectors',militaryLoop:'Standing royal garrisons',economyLoop:'Cadastre tax inspections',politicsLoop:'Crown centralization & censors',aiPriority:['inspections','development','tax']},
+   imperial:{packageId:'east_asian_mandate',succession:'hereditary',allowedLaws:['eldest','seniority','elective'],officeRule:'examined civil-service governors',militaryLoop:'Imperial garrison & ordnance trains',economyLoop:'Civil-service provincial tax',politicsLoop:'Meritocratic exams & censor purges',aiPriority:['civil exams','corruption audits','tax']},
+   republic:{packageId:'mercantile_republic',succession:'elective',allowedLaws:['elective'],officeRule:'patrician merchant houses & doge election',militaryLoop:'Contracted maritime & mercenary companies',economyLoop:'Patrician trade zones & monopolies',politicsLoop:'Periodic Doge & house elections',aiPriority:['trade','merchant houses','campaigns']},
+   sultanate:{packageId:'islamic_sultanate',succession:'dynastic',allowedLaws:['eldest','seniority','partition'],officeRule:'household retainers & ulama',militaryLoop:'Household Janissary/retainer corps',economyLoop:'Iqta cadastre & decadence drag',politicsLoop:'Dynastic decadence & scholar patronage',aiPriority:['decadence control','retainers','morale']},
+   steppe:{packageId:'steppe_kurultai',succession:'elective',allowedLaws:['elective','partition','seniority'],officeRule:'nomad clans & mobile herds',militaryLoop:'Prestige horse-archer surges & raids',economyLoop:'Seasonal herd & pasture cycles',politicsLoop:'Kurultai oaths & clan dominance',aiPriority:['pasture reserves','cavalry raids','prestige retinues']},
+   shogunate:{packageId:'western_feudal',succession:'hereditary',allowedLaws:['eldest','partition'],officeRule:'daimyo houses & retainers',militaryLoop:'Samurai retainer levies & sword hunts',economyLoop:'Domain rice & retainer stipends',politicsLoop:'Shogunal daimyo mediation',aiPriority:['mediate daimyo','retainer loyalty','levy']},
+   confederation:{packageId:'western_feudal',succession:'elective',allowedLaws:['elective'],officeRule:'member chiefs & assemblies',militaryLoop:'Confederated defensive levy',economyLoop:'Member relief & shared granaries',politicsLoop:'Consensual member assemblies',aiPriority:['member relief','defense','stability']},
+   regional:{packageId:'indian_mandala',succession:'hereditary',allowedLaws:['eldest','partition','elective'],officeRule:'samanta land grants',militaryLoop:'Samanta levy charters & war elephants',economyLoop:'Mandala temple & shreni guild trade',politicsLoop:'Samanta grants & local trust compacts',aiPriority:['samanta grants','local trust','levy']},
+   city:{packageId:'mercantile_republic',succession:'elective',allowedLaws:['elective'],officeRule:'urban craft & merchant guilds',militaryLoop:'Civic militia & fortified convoys',economyLoop:'Artisan/merchant/mason guild ranks',politicsLoop:'Municipal council elections',aiPriority:['guilds','public works','trade']},
+   military:{packageId:'islamic_sultanate',succession:'elective',allowedLaws:['elective','seniority'],officeRule:'military households & commanders',militaryLoop:'Commander-led veteran retinues',economyLoop:'War booty & military land fiefs',politicsLoop:'Junta succession & marshal seniority',aiPriority:['retainers','army drill','prestige retinues']},
+   tributary:{packageId:'east_asian_mandate',succession:'hereditary',allowedLaws:['eldest','partition','elective'],officeRule:'tribute compacts',militaryLoop:'Frontier guard & tributary levies',economyLoop:'Bilateral tribute & silk missions',politicsLoop:'Tribute arrears & mandate diplomacy',aiPriority:['tribute collection','diplomacy','trade']},
+   kinship:{packageId:'steppe_kurultai',succession:'elective',allowedLaws:['elective','seniority'],officeRule:'communal elders & clan stores',militaryLoop:'Clan warbands & prestige raids',economyLoop:'Communal granary & kinship reserves',politicsLoop:'Elder council & consensus succession',aiPriority:['community stores','clan raids','prestige retinues']}
+  };
+  return {type,name:d.name,mode:d.mode,modifiers:institutionModifiers(g,r),state:s,...(map[type]||map.feudal)};
+ }
+ export function regionalRulePackage(g,r){
+  const m=governmentMechanics(g,r);
+  return {packageId:m.packageId,government:m.type,loops:[m.militaryLoop,m.economyLoop,m.politicsLoop],succession:m.succession,officeRule:m.officeRule};
+ }
 function action(g,r,id,extra){const s=state(g,r),d=INSTITUTION_TYPES[g.civic.realms[r].government],f=g.factions[r];if(!d||!own(g,r).length||f.treasury<d.cost||g.turn-s.last<6)return no('Requires controlled land, sufficient funds and six months between institutional actions.');
  const h=g.politics.holdings[id],valid=institutionTargets(g,r).includes(id);switch(s.mode){
  case 'estates':if(!valid||compactValid(g,r,id,s.compacts[id]))return no('Select an estate without an active compact.');s.compacts[id]={until:g.turn+36,lord:h.lord};h.loyalty=cap(h.loyalty+18,0,100);h.autonomy=Math.max(1,h.autonomy);break;

@@ -11,9 +11,16 @@ const own=(g,realm)=>Object.values(g.provinces).filter(p=>p.owner===realm);
 const controlled=(g,realm)=>own(g,realm).filter(p=>controller(g,p.id)===realm);
 const relation=(g,host,realm)=>g.factions[host]?.relations?.[realm]??0;
 const war=(g,a,b)=>Object.values(g.conflict?.wars||{}).some(w=>w.status==='active'&&((w.attacker===a&&w.defender===b)||(w.attacker===b&&w.defender===a)));
+function landlessArchetype(g,realm){
+ const gov=g.civic?.realms?.[realm]?.government||'feudal';
+ if(gov==='steppe')return 'nomad';
+ if(['republic','city'].includes(gov))return 'merchant';
+ if((g.landless?.realms?.[realm]?.lastDomain||[]).length)return 'claimant';
+ return 'exile';
+}
 function newRecord(g,world,realm,land=own(g,realm)){
  const historical=world.provinces.filter(p=>p.owner===realm).map(p=>p.id),dynamic=g.independence?.states?.[realm]?.members||[];
- return {lastDomain:land.length?land.map(p=>p.id):[...new Set([...historical,...dynamic])],host:null,support:0,lastService:-120,lastMove:-120,ruler:ruler(g,realm)?.id??null,exiledAt:land.length?null:g.turn};
+ return {lastDomain:land.length?land.map(p=>p.id):[...new Set([...historical,...dynamic])],host:null,support:0,lastService:-120,lastMove:-120,ruler:ruler(g,realm)?.id??null,exiledAt:land.length?null:g.turn,status:land.length?'landed':landlessArchetype(g,realm),dissolvedAt:null};
 }
 export function initLandless(g,world){
  if(g.landless?.version===1)return g.landless;
@@ -65,13 +72,32 @@ export function landlessView(g,world,realm=g.player){
  if(!g.politics?.realms?.[realm]||own(g,realm).length)return null;
  const x=g.landless?.realms?.[realm]||newRecord(g,world,realm),p=ruler(g,realm),activeHost=hostEligible(g,realm,x.host)?x.host:null;
  const hosts=Object.keys(g.politics.realms).filter(id=>hostEligible(g,realm,id)).map(id=>({id,name:g.factions[id].name,opinion:relation(g,id,realm),formerHoldings:x.lastDomain.filter(t=>g.provinces[t]?.owner===id&&controller(g,t)===id).length})).sort((a,b)=>b.formerHoldings-a.formerHoldings||b.opinion-a.opinion||a.id.localeCompare(b.id));
- return {ruler:p?.id,name:p?.name,wealth:p?.wealth??0,eligible:!!free(g,p),host:activeHost,support:x.ruler===p?.id?x.support:Math.floor(x.support/2),hosts,targets:restorationTargets(g,realm,x),serviceWait:Math.max(0,x.lastService+3-g.turn),moveWait:Math.max(0,x.lastMove+6-g.turn),contract:x.contract||null,lastContract:x.lastContract||null,contracts:contractOptions(g,realm,{...x,host:activeHost},p),canServe:!!activeHost&&free(g,p)&&!x.contract&&g.turn-x.lastService>=3&&g.factions[activeHost].treasury>=40};
+ return {ruler:p?.id,name:p?.name,status:x.status||landlessArchetype(g,realm),exiledAt:x.exiledAt,dissolvedAt:x.dissolvedAt??null,wealth:p?.wealth??0,eligible:!!free(g,p),host:activeHost,support:x.ruler===p?.id?x.support:Math.floor(x.support/2),hosts,targets:restorationTargets(g,realm,x),serviceWait:Math.max(0,x.lastService+3-g.turn),moveWait:Math.max(0,x.lastMove+6-g.turn),contract:x.contract||null,lastContract:x.lastContract||null,contracts:contractOptions(g,realm,{...x,host:activeHost},p),canServe:!!activeHost&&free(g,p)&&!x.contract&&g.turn-x.lastService>=3&&g.factions[activeHost].treasury>=40};
 }
 function resetHost(x){x.host=null;x.support=0;}
+function dissolveLandlessRealm(g,realm,x,reason){
+ if(x.status==='dissolved')return;
+ if(x.contract)closeContract(g,realm,x,'cancelled',reason);
+ resetHost(x);
+ x.status='dissolved';
+ x.dissolvedAt=g.turn;
+ for(const [aid,army] of Object.entries(g.armies||{})){
+  if(army?.owner===realm&&(army.infantry+army.archers+army.cavalry)===0)delete g.armies[aid];
+ }
+ if(g.factions?.[realm]){
+  g.factions[realm].treasury=0;
+  for(const other of Object.keys(g.factions[realm].treaties||{})){
+   delete g.factions[realm].treaties[other];
+   if(g.factions[other]?.treaties)delete g.factions[other].treaties[realm];
+  }
+ }
+ note(g,realm,(g.factions?.[realm]?.name||realm)+' court in exile dissolved ('+reason+').');
+}
 function reconcile(g,world,realm,land=own(g,realm)){
  const root=initLandless(g,world),x=root.realms[realm]??=newRecord(g,world,realm,land),p=ruler(g,realm);
- if(land.length){if(x.contract)closeContract(g,realm,x,'cancelled','sovereign restored to land');x.lastDomain=land.map(p=>p.id).sort();resetHost(x);x.exiledAt=null;x.ruler=p?.id??null;return x;}
+ if(land.length){if(x.contract)closeContract(g,realm,x,'cancelled','sovereign restored to land');x.lastDomain=land.map(p=>p.id).sort();resetHost(x);x.exiledAt=null;x.dissolvedAt=null;x.status='landed';x.ruler=p?.id??null;return x;}
  x.exiledAt??=g.turn;
+ if(x.status==='landed'||!x.status)x.status=landlessArchetype(g,realm);
  if(x.ruler!==p?.id){if(x.contract)closeContract(g,realm,x,'cancelled','succession');x.ruler=p?.id??null;x.support=Math.floor(x.support/2);}
  if(x.host&&!hostEligible(g,realm,x.host)){if(x.contract)closeContract(g,realm,x,'cancelled','sanctuary lost');resetHost(x);}
  return x;
@@ -116,7 +142,19 @@ export function tickLandless(g,world){
  for(const realm of Object.keys(g.politics.realms).sort()){
   const land=holdings.get(realm)||[],x=reconcile(g,world,realm,land),p=ruler(g,realm);
   if(x.contract)completeContract(g,realm,x,p);
-  if(land.length||humanControlsRealm(g,realm)||!free(g,p)||x.contract||g.turn%3!==0)continue;
+  if(land.length||humanControlsRealm(g,realm))continue;
+  if(x.status==='dissolved')continue;
+  const exiledMonths=g.turn-(x.exiledAt??g.turn);
+  const hasWar=Object.values(g.conflict?.wars||{}).some(w=>w.status==='active'&&[w.attacker,w.defender].includes(realm));
+  if((!p||!p.alive)&&!hasWar){
+   dissolveLandlessRealm(g,realm,x,'dynastic extinction in exile');
+   continue;
+  }
+  if(exiledMonths>=60&&!x.host&&!x.contract&&!hasWar&&(x.support||0)<15){
+   dissolveLandlessRealm(g,realm,x,'unsupported exile after 5 years');
+   continue;
+  }
+  if(!free(g,p)||x.contract||g.turn%3!==0)continue;
   if(!x.host){const view=landlessView(g,world,realm);if(view.hosts.length)act(g,world,realm,'asylum',view.hosts[0].id);continue;}
   const targets=restorationTargets(g,realm,x);
   if(targets.length&&x.support>=60&&relation(g,x.host,realm)>=20&&p.wealth>=120){act(g,world,realm,'restore',targets[0]);continue;}

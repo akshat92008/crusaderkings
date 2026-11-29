@@ -1,4 +1,7 @@
-# Sovereign 1450 — Current Baseline (Phase 1 Measured Audit)
+# Reign 1450 — Current Baseline (Phase 1 Snapshot + Live Audit Pointers)
+
+> [!NOTE]
+> This Phase 1 snapshot (`2026-11-28`, base `2bbf4d0`) has been superseded for live canonical counts, test totals (`136` suites), audio rights clearance (`44` CC0 cleared / `21` unverified held), and runtime manifest packaging (`274.04 MB` shipped vs `4,120.19 MB` excluded) by auto-generated [docs/CAPABILITY_REPORT.md](../CAPABILITY_REPORT.md) and [docs/RELEASE_EVIDENCE.md](../RELEASE_EVIDENCE.md).
 
 **Audit Date:** 28 November 2026  
 **Pinned Base Commit:** `2bbf4d0` (`2bbf4d0308e9bef513232532b5e4dadbdec58f5a`) on `main`  

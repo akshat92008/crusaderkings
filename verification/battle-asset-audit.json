@@ -1,0 +1,239 @@
+{
+  "generatedAt": "2026-11-29T04:52:25.780Z",
+  "ok": true,
+  "requiredFamiliesCount": 15,
+  "totalFamiliesAudited": 19,
+  "spriteCulturesCount": 13,
+  "missingFamilies": [],
+  "missingPaths": [],
+  "invalidGlbs": [],
+  "spriteMissing": [],
+  "rosterMatrix": [
+    {
+      "family": "western_europe",
+      "label": "Western Europe (France / England / Burgundy / Castile)",
+      "roleCount": 11,
+      "missingCoreRoles": [],
+      "fallbackChain": [
+        "3D GLB (western_europe)",
+        "regional alias (europe)",
+        "2D Banner Lines cultural sprite",
+        "KayKit CC0 Knight/Rogue"
+      ]
+    },
+    {
+      "family": "eastern_europe",
+      "label": "Eastern Europe (Poland / Lithuania / Muscovy / Hungary)",
+      "roleCount": 11,
+      "missingCoreRoles": [],
+      "fallbackChain": [
+        "3D GLB (eastern_europe)",
+        "regional alias (europe)",
+        "2D Banner Lines cultural sprite",
+        "KayKit CC0 Knight/Rogue"
+      ]
+    },
+    {
+      "family": "northern_europe",
+      "label": "Northern Europe (Kalmar / Scotland / Teutonic Baltic)",
+      "roleCount": 11,
+      "missingCoreRoles": [],
+      "fallbackChain": [
+        "3D GLB (northern_europe)",
+        "regional alias (europe)",
+        "2D Banner Lines cultural sprite",
+        "KayKit CC0 Knight/Rogue"
+      ]
+    },
+    {
+      "family": "byzantine",
+      "label": "Byzantine & Orthodox Mediterranean",
+      "roleCount": 11,
+      "missingCoreRoles": [],
+      "fallbackChain": [
+        "3D GLB (byzantine)",
+        "regional alias (europe)",
+        "2D Banner Lines cultural sprite",
+        "KayKit CC0 Knight/Rogue"
+      ]
+    },
+    {
+      "family": "ottoman",
+      "label": "Ottoman & Mamluk Mediterranean-Near East Realms",
+      "roleCount": 11,
+      "missingCoreRoles": [],
+      "fallbackChain": [
+        "3D GLB (ottoman)",
+        "regional alias (persia)",
+        "2D Banner Lines cultural sprite",
+        "KayKit CC0 Knight/Rogue"
+      ]
+    },
+    {
+      "family": "persia",
+      "label": "Persian & Timurid Realms",
+      "roleCount": 12,
+      "missingCoreRoles": [],
+      "fallbackChain": [
+        "3D GLB (persia)",
+        "regional alias (persia)",
+        "2D Banner Lines cultural sprite",
+        "KayKit CC0 Knight/Rogue"
+      ]
+    },
+    {
+      "family": "north_india",
+      "label": "Northern India (Delhi / Jaunpur / Rajput Kingdoms)",
+      "roleCount": 10,
+      "missingCoreRoles": [],
+      "fallbackChain": [
+        "3D GLB (north_india)",
+        "regional alias (india)",
+        "2D Banner Lines cultural sprite",
+        "KayKit CC0 Knight/Rogue"
+      ]
+    },
+    {
+      "family": "south_india",
+      "label": "Southern India (Vijayanagara / Bahmani / Mysore)",
+      "roleCount": 10,
+      "missingCoreRoles": [],
+      "fallbackChain": [
+        "3D GLB (south_india)",
+        "regional alias (india)",
+        "2D Banner Lines cultural sprite",
+        "KayKit CC0 Knight/Rogue"
+      ]
+    },
+    {
+      "family": "china",
+      "label": "Chinese Dynasties (Ming Empire)",
+      "roleCount": 11,
+      "missingCoreRoles": [],
+      "fallbackChain": [
+        "3D GLB (china)",
+        "regional alias (east_asia)",
+        "2D Banner Lines cultural sprite",
+        "KayKit CC0 Knight/Rogue"
+      ]
+    },
+    {
+      "family": "japan",
+      "label": "Japanese Daimyos (Polyfork Samurai + Cleared Regional Support)",
+      "roleCount": 9,
+      "missingCoreRoles": [],
+      "fallbackChain": [
+        "3D GLB (japan + Polyfork CC-BY 4.0)",
+        "regional alias (east_asia)",
+        "2D Banner Lines cultural sprite",
+        "KayKit CC0 Knight/Rogue"
+      ]
+    },
+    {
+      "family": "southeast_asia",
+      "label": "Southeast Asian Kingdoms (Ayutthaya / Dai Viet / Majapahit)",
+      "roleCount": 11,
+      "missingCoreRoles": [],
+      "fallbackChain": [
+        "3D GLB (southeast_asia)",
+        "regional alias (east_asia)",
+        "2D Banner Lines cultural sprite",
+        "KayKit CC0 Knight/Rogue"
+      ]
+    },
+    {
+      "family": "steppe",
+      "label": "Central Asian Steppe (Golden Horde / Kazakh / Chagatai / Oirat)",
+      "roleCount": 9,
+      "missingCoreRoles": [],
+      "fallbackChain": [
+        "3D GLB (steppe)",
+        "regional alias (persia)",
+        "2D Banner Lines cultural sprite",
+        "KayKit CC0 Knight/Rogue"
+      ]
+    },
+    {
+      "family": "africa",
+      "label": "African Kingdoms (Ethiopia / Mali / Songhai / Kilwa / Kongo)",
+      "roleCount": 11,
+      "missingCoreRoles": [],
+      "fallbackChain": [
+        "3D GLB (africa)",
+        "regional alias (persia)",
+        "2D Banner Lines cultural sprite",
+        "KayKit CC0 Knight/Rogue"
+      ]
+    },
+    {
+      "family": "mesoamerica",
+      "label": "Mesoamerica (Aztec / Maya — Compatible Indigenous Mapping)",
+      "roleCount": 9,
+      "missingCoreRoles": [],
+      "fallbackChain": [
+        "3D GLB (mesoamerica)",
+        "regional alias (mesoamerica)",
+        "2D Banner Lines cultural sprite",
+        "KayKit CC0 Knight/Rogue"
+      ]
+    },
+    {
+      "family": "andean",
+      "label": "Andean Empire (Inca — Compatible Highland Slinger/Spearman Mapping)",
+      "roleCount": 9,
+      "missingCoreRoles": [],
+      "fallbackChain": [
+        "3D GLB (andean)",
+        "regional alias (andean)",
+        "2D Banner Lines cultural sprite",
+        "KayKit CC0 Knight/Rogue"
+      ]
+    },
+    {
+      "family": "europe",
+      "label": "European Realms (0 A.D. Classical/Medieval + Cleared Variants)",
+      "roleCount": 16,
+      "missingCoreRoles": [],
+      "fallbackChain": [
+        "3D GLB (europe)",
+        "regional alias (europe)",
+        "2D Banner Lines cultural sprite",
+        "KayKit CC0 Knight/Rogue"
+      ]
+    },
+    {
+      "family": "india",
+      "label": "Indian Kingdoms (Vijayanagara Flagship)",
+      "roleCount": 11,
+      "missingCoreRoles": [],
+      "fallbackChain": [
+        "3D GLB (india)",
+        "regional alias (europe)",
+        "2D Banner Lines cultural sprite",
+        "KayKit CC0 Knight/Rogue"
+      ]
+    },
+    {
+      "family": "east_asia",
+      "label": "East Asian Kingdoms (Ming / Joseon)",
+      "roleCount": 13,
+      "missingCoreRoles": [],
+      "fallbackChain": [
+        "3D GLB (east_asia)",
+        "regional alias (europe)",
+        "2D Banner Lines cultural sprite",
+        "KayKit CC0 Knight/Rogue"
+      ]
+    },
+    {
+      "family": "environment",
+      "label": "Battlefield Flora, Highland Geology & Military Camp Props",
+      "roleCount": 22,
+      "missingCoreRoles": [],
+      "fallbackChain": [
+        "biome_specific_prop",
+        "tree_oak / rock_gray / tent_big"
+      ]
+    }
+  ]
+}

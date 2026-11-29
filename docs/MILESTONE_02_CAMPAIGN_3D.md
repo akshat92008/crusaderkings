@@ -1,3 +1,6 @@
+> [!NOTE]
+> **Historical Archive Document:** Early prototype milestone (`atlas-1450-v2`). For current canonical counts and active architecture (`atlas-1450-v5`, `929` districts, `122` realms), see [docs/CAPABILITY_REPORT.md](CAPABILITY_REPORT.md).
+
 # Milestone 02 — 3D Terrain Campaign Atlas
 
 ## What changed

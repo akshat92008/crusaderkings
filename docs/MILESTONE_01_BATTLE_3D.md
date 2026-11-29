@@ -1,3 +1,6 @@
+> [!NOTE]
+> **Historical Archive Document:** Early prototype milestone (`44` factions, initial WebGL2 battle). For current canonical counts and active architecture (`929` districts, `122` realms, `3,051+18` events, `136` test suites, Three.js 3D battles), see [docs/CAPABILITY_REPORT.md](CAPABILITY_REPORT.md).
+
 # Milestone 01: Native 3D Battle Art
 
 The existing campaign simulation, conquest flow, diplomacy, recruitment and saves remain intact.

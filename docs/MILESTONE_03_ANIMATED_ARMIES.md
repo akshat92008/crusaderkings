@@ -1,3 +1,6 @@
+> [!NOTE]
+> **Historical Archive Document:** Early prototype milestone. For current 19-family regional 0 A.D. / KayKit / Polyfork battle roster and provenance audit, see [docs/CAPABILITY_REPORT.md](CAPABILITY_REPORT.md) and [docs/production/BATTLE_ASSET_AUDIT.md](production/BATTLE_ASSET_AUDIT.md).
+
 # Milestone 03 — Animated 3D Armies
 
 ## Delivered to the playable browser game

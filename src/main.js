@@ -161,7 +161,7 @@ function onProvince(id){if(!game)return;if(marchFrom){let r=startMarch(game,worl
  selected=id;map.select(id);if(map.mode==='diplomacy'||map.mode==='opinion')updateMapLegend();renderInspector();setDrawer('province');}
 function render(){if(!game)return;observeRecords(game);const f=player(),s=empireStats(game,game.player),career=careerView(game);
  const goldTip=career?`Personal wealth ${fmt(career.person?.wealth||0)}g · estate funds shown in career panel`:formatTreasuryTooltip(f,s);
- const goldPill=el('resource-gold')?.closest('.resource');if(goldPill){goldPill.dataset.tooltip=goldTip;goldPill.dataset.tooltipDetail=`Tax +${fmt(s.taxIncome||0)}g · Trade +${fmt((s.trade||0)+(s.tradePosts||0))}g · Upkeep −${fmt(s.upkeep||0)}g`;goldPill.dataset.tooltipRule='Royal treasury funds buildings, armies, council missions, and diplomacy. Negative treasury erodes stability & legitimacy.';goldPill.title=goldTip;}
+ const goldPill=el('resource-gold')?.closest('.resource');if(goldPill){const sum=s.ledger?.summary;goldPill.dataset.tooltip=goldTip;goldPill.dataset.tooltipDetail=sum?`Tax +${fmt(sum.taxes)}g · Trade +${fmt(sum.trade+sum.trade_posts)}g · Mil −${fmt(sum.military_pay+sum.logistics+sum.naval_upkeep)}g · Admin −${fmt(sum.administration)}g${sum.reserve_leakage?` · Reserve −${fmt(sum.reserve_leakage)}g`:''}`:`Tax +${fmt(s.taxIncome||0)}g · Trade +${fmt((s.trade||0)+(s.tradePosts||0))}g · Upkeep −${fmt(s.upkeep||0)}g`;goldPill.dataset.tooltipRule='Authoritative monthly ledger. Negative treasury erodes stability & legitimacy.';goldPill.title=goldTip;}
  const stabPill=el('resource-stability')?.closest('.resource');if(stabPill){stabPill.dataset.tooltip=formatStabilityTooltip(f,s);stabPill.dataset.tooltipDetail=`Food ${fmt(f.food)} (${s.foodDelta>=0?'+':''}${fmt(s.foodDelta)}/mo) · Avg realm order & unrest`;stabPill.dataset.tooltipRule='Stability below 45 fuels pretender/independence factions and lowers provincial levy compliance.';}
  const armyPill=el('resource-army')?.closest('.resource');if(armyPill){armyPill.dataset.tooltip=`Total soldiers across ${fmt(s.provinces)} provinces: ${fmt(s.troops)}`;armyPill.dataset.tooltipDetail=`Provincial districts ${fmt(s.provinces)} · Monthly upkeep ${fmt(s.upkeep)}g · Food −${fmt(s.foodUpkeep)}/mo`;armyPill.dataset.tooltipRule='Only armies stationed in the target/adjacent district join an assault. Appoint marshals to boost combat power & morale.';}
  const foodPill=el('resource-food')?.closest('.resource');const netFood=Math.round(s.foodDelta||0);if(foodPill){const fTip=`Royal granaries: ${fmt(f.food)} food (${netFood>=0?'+':''}${fmt(netFood)}/mo)`;foodPill.dataset.tooltip=fTip;foodPill.dataset.tooltipDetail=`Troop drain −${fmt(s.foodUpkeep||0)}/mo · Provincial harvests & Hometown farms replenish granaries.`;foodPill.dataset.tooltipRule='Running out of food starves armies and lowers stability & levy readiness.';foodPill.title=fTip;}
@@ -448,9 +448,19 @@ function onBattleFinished(result){
    defense?(win?'Your army held the field.':'Your defensive position has been overrun.'):
    win?(activeWar(game,game.player,battleDescriptor.enemy)?'The province will be occupied pending peace.':'The enemy province will be taken.'):'Your army has retreated.';
  const ts=result.tacticalStats||{},statParts=[ts.cavalryCharges&&'Cavalry charges '+ts.cavalryCharges,ts.bracedCounters&&'Braced counters '+ts.bracedCounters,ts.flankStrikes&&'Flank strikes '+ts.flankStrikes,ts.encirclements&&'Encirclements '+ts.encirclements,ts.volleyHits&&'Volley hits '+ts.volleyHits,ts.highGroundShots&&'High-ground shots '+ts.highGroundShots,ts.ralliesUsed&&'Rallies '+ts.ralliesUsed].filter(Boolean);
+ const atkInit=result.roster?.attacker?.initial||battleDescriptor?.attackTroops||1,defInit=result.roster?.defender?.initial||((battleDescriptor?.defenseTroops||0)+(battleDescriptor?.defenseGarrison||0))||1;
+ const numEdge=Math.round((Math.log(Math.max(1,atkInit)/Math.max(1,defInit)))*18);
+ const causalFactors=[
+  numEdge!==0&&`${numEdge>0?'+':''}${numEdge}% numbers`,
+  (ts.highGroundShots||0)>0&&`+${Math.min(14,ts.highGroundShots*2)}% high ground`,
+  (ts.flankStrikes||0)>0&&`+${Math.min(16,ts.flankStrikes*2)}% flanking`,
+  (ts.bracedCounters||0)>0&&`${defense?'+':'−'}${Math.min(15,ts.bracedCounters*3)}% braced pikes`,
+  (ts.ralliesUsed||0)>0&&`+${Math.min(10,ts.ralliesUsed*5)}% rally command`
+ ].filter(Boolean);
+ const causalHtml=causalFactors.length?`<div class="rule"><b>CAUSAL BATTLE BREAKDOWN</b><p class="smallnote">${esc(causalFactors.join(' · '))}</p></div>`:'';
  const reasons=Array.isArray(result.summaryReasons)&&result.summaryReasons.length?'<div class="rule"><b>WHY THIS BATTLE ENDED THIS WAY</b>'+result.summaryReasons.map(r=>'<p class="smallnote">• '+esc(r)+'</p>').join('')+(statParts.length?'<p class="smallnote">'+esc(statParts.join(' · '))+'</p>':'')+'</div>':'';
  const roster=result.roster,report=roster?'<div class="battle-report"><div><b>YOUR FIELD FORCE</b><small>Deployed '+fmt(roster.attacker.initial)+' · Surviving '+fmt(roster.attacker.surviving)+' · Losses '+fmt(roster.attacker.losses)+' · Routed survivors '+fmt(roster.attacker.routed)+'</small></div><div><b>ENEMY FIELD FORCE</b><small>Deployed '+fmt(roster.defender.initial)+' · Surviving '+fmt(roster.defender.surviving)+' · Losses '+fmt(roster.defender.losses)+' · Routed survivors '+fmt(roster.defender.routed)+'</small></div><small>Battlefield estimates include participating garrisons; campaign outcomes may differ.</small></div>':'';
- el('battle-result').innerHTML='<div class="resultcard"><div class="small-ornament">THE CHRONICLERS REPORT</div><div class="hero-crest">'+(win?'♛':'⚔')+'</div><h2>'+title+'</h2><p>'+explanation+' Remaining strength: '+Math.round(result.attackerRemaining*100)+'%. Battle duration: '+result.seconds+' seconds.'+(result.reason?' · '+esc(result.reason):'')+'</p>'+reasons+report+'<button id="battle-return" class="goldbtn primary">RETURN TO CAMPAIGN ›</button></div>';
+ el('battle-result').innerHTML='<div class="resultcard"><div class="small-ornament">THE CHRONICLERS REPORT</div><div class="hero-crest">'+(win?'♛':'⚔')+'</div><h2>'+title+'</h2><p>'+explanation+' Remaining strength: '+Math.round(result.attackerRemaining*100)+'%. Battle duration: '+result.seconds+' seconds.'+(result.reason?' · '+esc(result.reason):'')+'</p>'+causalHtml+reasons+report+'<button id="battle-return" class="goldbtn primary">RETURN TO CAMPAIGN ›</button></div>';
  el('battle-return').onclick=()=>{
   if(!battle)return;el('battle-return').disabled=true;
   if(!practice){
@@ -518,6 +528,11 @@ bindJournal(el('tab-content'),renderTab,key=>{
  renderEventModal(event);
 });
 el('start-world-count').textContent=atlasWorld.factions.length+' REALMS · '+atlasWorld.provinces.length+' DISTRICTS';
+fetch('./data/build-metadata.json').then(r=>r.ok?r.json():null).then(meta=>{
+ if(meta?.commit&&el('start-world-count')){
+  el('start-world-count').textContent=`${atlasWorld.factions.length} REALMS · ${atlasWorld.provinces.length} DISTRICTS · ${meta.branch||'main'}@${meta.commit}`;
+ }
+}).catch(()=>{});
 function renderStartFaction(){
  const id=el('start-faction').value;
  const realm=atlasWorld.factions.find(f=>f.id===id);

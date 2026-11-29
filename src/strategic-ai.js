@@ -23,6 +23,7 @@ const war=(g,a,b)=>Object.values(g.conflict?.wars||{}).find(w=>w.status==='activ
 const truce=(g,a,b)=>(g.conflict?.truces?.[pair(a,b)]||0)>g.turn;
 const alliance=(g,a,b)=>['alliance','marriage'].includes(g.factions[a]?.treaties?.[b]);
 const hash=s=>{let n=2166136261;for(const c of String(s))n=Math.imul(n^c.charCodeAt(0),16777619);return n>>>0;};
+const aiJitter=(g,realm,key,span=16)=>{const h=hash(`${g?.seed??1450}:${realm}:${key}:${Math.floor((g?.turn||0)/12)}`);return ((h%1001)/500-1)*span;};
 
 export const PERSONALITY_PROFILES={
  ambitious:{id:'ambitious',label:'Ambitious Expansionist',taxPreference:1,levyPreference:2,expansionThreshold:0.85,defenseReserve:0.20,raidBias:0.08},
@@ -182,7 +183,8 @@ export function strategicTargetScore(g,world,army,p,combinedPower=null){
  const ratio=((combinedPower??campaignArmyPower(army,armyReadiness(g,army)))+aidStrength(g,realm,other)+fieldContingentsAt(g,realm,army.province,other).reduce((n,a)=>n+campaignArmyPower(a,armyReadiness(g,a)),0))/Math.max(1,defense);
  const faithBonus=(t.profile==='zealous'&&realmFaith(g,realm)&&realmFaith(g,other)&&realmFaith(g,realm)!==realmFaith(g,other))?18:0;
  const crisisBonus=(g.politics?.realms?.[other]?.claimantCrisis?.active||(ruler(g,other)?.age??25)<18||Object.values(g.conflict?.factions||{}).some(fx=>fx.realm===other&&fx.status==='civil war'))?25:0;
- return Math.round((ratio-1)*70+p.development*2+(w?24:0)+(w?.goal===p.id?55:0)+(claim?22:0)+(p.owner===realm?65:0)+faithBonus+crisisBonus-relation(g,realm,other)*.30+(t.aggression-50)*.7-(t.prudence-50)*.35-(g.strategy?.plans[realm]?.goal==='recover'?20:0)-(battleLesson(g,realm,other)?.streak||0)*12);
+ const jitter=aiJitter(g,realm,'tgt:'+p.id,14);
+ return Math.round((ratio-1)*70+p.development*2+(w?24:0)+(w?.goal===p.id?55:0)+(claim?22:0)+(p.owner===realm?65:0)+faithBonus+crisisBonus-relation(g,realm,other)*.30+(t.aggression-50)*.7-(t.prudence-50)*.35-(g.strategy?.plans[realm]?.goal==='recover'?20:0)-(battleLesson(g,realm,other)?.streak||0)*12+jitter);
 }
 
 export function raidThreshold(g,realm,defender){
@@ -280,6 +282,9 @@ export function choosePlan(g,world,realm,old=null){
  }
 
  let goal='prosper',target=null,objKind='prosper_realm',cbHint=null;
+ const postureRoll=aiJitter(g,realm,'posture',12);
+ const effectiveAggression=t.aggression+postureRoll;
+ const effectiveDiplomacy=t.diplomacy-postureRoll*0.5;
  if(fronts.length){
   goal=fronts[0].goal;target=fronts[0].target;
   objKind=goal==='defend'?'defend_core':'prosecute_war';
@@ -287,7 +292,7 @@ export function choosePlan(g,world,realm,old=null){
   goal='recover';objKind='stabilize_realm';
  }else if(top?.threat>=(t.profile==='cautious'?60:72)||coalTarget){
   goal='defend';target=coalTarget||top?.id||null;objKind=coalTarget?'coalition_response':'fortify_frontier';
- }else if((t.aggression>=57||['ambitious','martial','cruel','zealous'].includes(t.profile))&&f.treasury>(t.profile==='cautious'?600:400)){
+ }else if((effectiveAggression>=57||['ambitious','martial','cruel','zealous'].includes(t.profile))&&f.treasury>(t.profile==='cautious'?600:400)&&(postureRoll>-8||['ambitious','cruel'].includes(t.profile))){
   const candidates=borders.filter(id=>{
    if(alliance(g,realm,id)||nonAggression(g,realm,id)||truce(g,realm,id)||hasHostageBar(g,realm,id))return false;
    if(t.profile==='just'&&!availableCasusBelli(g,world,realm,id).some(c=>['county_claim','duchy_claim','kingdom_claim','dejure_claim','liberation'].includes(c.cb)))return false;
@@ -298,7 +303,8 @@ export function choosePlan(g,world,realm,old=null){
    const fb=(t.profile==='zealous'&&realmFaith(g,realm)&&realmFaith(g,b)&&realmFaith(g,realm)!==realmFaith(g,b))?-200:0;
    const ca=(g.politics?.realms?.[a]?.claimantCrisis?.active||(ruler(g,a)?.age??25)<18||Object.values(g.conflict?.factions||{}).some(fx=>fx.realm===a&&fx.status==='civil war'))?-180:0;
    const cb=(g.politics?.realms?.[b]?.claimantCrisis?.active||(ruler(g,b)?.age??25)<18||Object.values(g.conflict?.factions||{}).some(fx=>fx.realm===b&&fx.status==='civil war'))?-180:0;
-   return (militaryStrength(g,a)+fa+ca+(battleLesson(g,realm,a)?.streak||0)*150)-(militaryStrength(g,b)+fb+cb+(battleLesson(g,realm,b)?.streak||0)*150)||a.localeCompare(b);
+   const ja=aiJitter(g,realm,'cand:'+a,120),jb=aiJitter(g,realm,'cand:'+b,120);
+   return (militaryStrength(g,a)+fa+ca+ja+(battleLesson(g,realm,a)?.streak||0)*150)-(militaryStrength(g,b)+fb+cb+jb+(battleLesson(g,realm,b)?.streak||0)*150)||a.localeCompare(b);
   });
   if(candidates.length){
    goal='conquer';target=candidates[0];
@@ -306,9 +312,9 @@ export function choosePlan(g,world,realm,old=null){
    cbHint=cbs[0]?.cb||null;
    objKind=t.profile==='zealous'&&cbs.some(c=>c.cb==='religious_war')?'religious_campaign':'conquer_target';
   }
- }else if(t.diplomacy>=58||['diplomatic','just'].includes(t.profile)){
+ }else if(effectiveDiplomacy>=58||['diplomatic','just'].includes(t.profile)){
   goal='diplomacy';target=top?.id||borders[0]||null;objKind='build_alliances';
- }else if(t.profile==='greedy'&&borders.length){
+ }else if((t.profile==='greedy'||postureRoll<-4)&&borders.length){
   goal='prosper';target=borders[0];objKind='commercial_hegemony';
  }
 

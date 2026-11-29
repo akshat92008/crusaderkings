@@ -3,12 +3,16 @@ import {successionPreview} from './dynastic-politics.js';
  const num=n=>Number.isFinite(n)?n:0,total=a=>(a.infantry||0)+(a.archers||0)+(a.cavalry||0),fmtInt=n=>Math.round(num(n)).toLocaleString('en-US');
 export function formatTreasuryTooltip(f,stats){
  const treasury=Math.round(num(f?.treasury));
- const trade=Math.round(num(stats?.trade)+num(stats?.tradePosts));
- const tax=stats?.taxIncome!=null?Math.round(num(stats.taxIncome)):Math.round(num(stats?.income)-trade);
+ const sum=stats?.ledger?.summary;
+ const trade=sum?Math.round(num(sum.trade)+num(sum.trade_posts)):Math.round(num(stats?.trade)+num(stats?.tradePosts));
+ const tax=sum?Math.round(num(sum.taxes)):(stats?.taxIncome!=null?Math.round(num(stats.taxIncome)):Math.round(num(stats?.income)-trade));
  const upkeep=Math.round(num(stats?.upkeep));
+ const admin=sum?Math.round(num(sum.administration)):0;
+ const leak=sum?Math.round(num(sum.reserve_leakage)):0;
  const balance=stats?.balance!=null?Math.round(num(stats.balance)):(tax+trade-upkeep);
  const sign=balance>=0?'+':'';
- return `Treasury ${fmtInt(treasury)}g · +${fmtInt(tax)} Tax +${fmtInt(trade)} Trade -${fmtInt(upkeep)} Army Upkeep = ${sign}${fmtInt(balance)} Net Balance/mo`;
+ const costNote=(admin||leak)?` (Mil −${fmtInt(Math.max(0,upkeep-admin-leak))}, Admin −${fmtInt(admin)}${leak?`, Reserve −${fmtInt(leak)}`:''})`:'';
+ return `Treasury ${fmtInt(treasury)}g · +${fmtInt(tax)} Tax +${fmtInt(trade)} Trade -${fmtInt(upkeep)} Upkeep${costNote} = ${sign}${fmtInt(balance)} Net/mo`;
 }
 export function formatStabilityTooltip(f,stats){
  const stability=Math.round(num(f?.stability));

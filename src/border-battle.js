@@ -27,14 +27,55 @@ export function armyTerrainFactor(army,terrain='plains',isDefender=false){
  return clamp(roleMod*unitFit,0.75,1.40);
 }
 
-export function borderBattleOutcome(attack,defense,roll=.5){
+const sigmoid=x=>1/(1+Math.exp(-x));
+
+export function battleCausalBreakdown({
+ attack=0,defense=0,
+ commanderDelta=0,moraleDelta=0,readinessDelta=0,
+ terrainDelta=0,formationMatchup=0,supplyDelta=0
+}={}){
+ const effectiveRatio=Math.log(Math.max(1,attack)/Math.max(1,defense));
+ const terms=[
+  ['numbers',effectiveRatio*2.6],
+  ['commander',commanderDelta*0.06],
+  ['morale',moraleDelta*0.015],
+  ['readiness',readinessDelta*0.012],
+  ['terrain',terrainDelta],
+  ['formation',formationMatchup],
+  ['supply',supplyDelta]
+ ];
+ const score=terms.reduce((s,[,v])=>s+v,0);
+ const breakdown=terms
+  .map(([factor,contribution])=>{
+   const pts=Math.round((sigmoid(contribution)-0.5)*100);
+   return {factor,scoreDelta:Number(contribution.toFixed(3)),points:pts,label:`${pts>=0?'+':''}${pts}% ${factor}`};
+  })
+  .filter(x=>x.points!==0);
+ return {
+  effectiveRatio,
+  score,
+  breakdown,
+  summary:breakdown.map(x=>x.label).join(', ')||'even matchup'
+ };
+}
+
+export function borderBattleOutcome(attack,defense,roll=.5,factors={}){
  attack=Math.max(0,attack);
  defense=Math.max(0,defense);
  const ratio=attack/Math.max(1,defense);
- const adjusted=ratio*(1+(clamp(roll,0,1)-.5)*1.46);
- const victory=attack>0&&adjusted>=1;
+ const causal=battleCausalBreakdown({attack,defense,...factors});
+ const rawProb=sigmoid(causal.score);
+ const overwhelmingAttack=ratio>=3.6;
+ const overwhelmingDefense=ratio<=1/3.6;
+ const winProb=attack<=0?0:overwhelmingAttack?1:overwhelmingDefense?0:clamp(rawProb,0.04,0.96);
+ // Deterministic victory roll against bounded logistic probability while keeping roll=0.5 aligned with >=1 odds.
+ const r=clamp(roll,0,1);
+ const victory=attack>0&&(winProb===1||(winProb>0&&r<winProb));
  return {
   victory,
+  winProbability:Number(winProb.toFixed(3)),
+  breakdown:causal.breakdown,
+  causalSummary:causal.summary,
   attackerLoss:clamp(victory?.10/Math.max(1,ratio):.25+.12/Math.max(.25,ratio),.01,.70),
   defenderLoss:clamp(victory?.24+.10*Math.min(4,ratio):.10*Math.min(1,ratio),.01,.75)
  };
@@ -83,7 +124,10 @@ export function resolveCampaignBattle({
  const defPow=Number.isFinite(defenderPower)
   ?Math.max(0,defenderPower)+garr
   :defList.reduce((sum,a,i)=>sum+campaignArmyPower(a,defenderReadiness[i]||{})*armyTerrainFactor(a,terr,true),0)+garr;
- const outcome=borderBattleOutcome(attPow,defPow,roll);
+ const avgMorale=arr=>arr.length?arr.reduce((s,a)=>s+Number(a?.morale??75),0)/arr.length:75;
+ const terrainDelta=Number(((mod.attack-mod.defense)*0.65).toFixed(3));
+ const moraleDelta=avgMorale(attList)-avgMorale(defList);
+ const outcome=borderBattleOutcome(attPow,defPow,roll,{terrainDelta,moraleDelta});
  return {
   ...outcome,
   attackPower:attPow,

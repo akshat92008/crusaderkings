@@ -8,19 +8,27 @@ const OUT = path.join(ROOT, 'dist', 'mobile-www');
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 
+const COMMERCIAL_CLEAN = !process.argv.includes('--include-unverified-music');
+
 const topFiles = [
- 'index.html', 'styles.css', 'manifest.webmanifest', 'sw.js',
- 'docs/HISTORICAL_CONTEXT.md', 'docs/COMMERCIAL_LICENSING.md', 'docs/HOMETOWN.md'
+ 'index.html', 'styles.css', 'manifest.webmanifest', 'sw.js', 'LICENSE', 'THIRD_PARTY_LICENSES.txt',
+ 'docs/HISTORICAL_CONTEXT.md', 'docs/COMMERCIAL_LICENSING.md', 'docs/HOMETOWN.md',
+ 'docs/production/ASSET_LICENSE_REGISTER.md',
+ 'docs/production/AUDIO_RIGHTS_LEDGER.md',
+ 'docs/production/0ad_asset_provenance.json'
 ];
 
 const copyDirs = [
- 'src', 'data', 'assets/branding', 'assets/game-art', 'assets/hometown', 'assets/audio/music', 'assets/audio/sfx',
+ 'src', 'data', 'assets/branding', 'assets/game-art', 'assets/hometown',
+ ...(COMMERCIAL_CLEAN ? ['assets/audio/sfx/kenney'] : ['assets/audio/music', 'assets/audio/sfx']),
  'assets/battle/0ad', 'assets/battle/arenas', 'assets/battle/characters', 'assets/battle/sprites',
  'assets/terrain', 'assets/ui/parchment'
 ];
 
 const explicitAssets = [
  'assets/favicon.svg', 'assets/court-theme.css', 'assets/hometown.css', 'assets/court-compass.svg', 'assets/monarch-crest.svg',
+ 'assets/audio/sfx/kenney_impact-sounds-LICENSE.txt',
+ 'assets/audio/sfx/kenney_interface-sounds-LICENSE.txt',
  'assets/archery_range.png', 'assets/barracks.png', 'assets/blacksmith.png', 'assets/castle.png',
  'assets/stable.png', 'assets/watchtower_wooden_full_size.png', 'assets/house1.png', 'assets/house1b.png', 'assets/house1c.png',
  'assets/icons/Strategy_game_trait_icon_sheet_807567b6.jpg',

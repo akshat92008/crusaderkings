@@ -75,7 +75,8 @@ export const GRAPHICS_PRESETS={
 export function regionalAliasFallback(fam){
  if(fam==='south_india'||fam==='north_india')return 'india';
  if(fam==='china'||fam==='japan'||fam==='southeast_asia')return 'east_asia';
- if(fam==='ottoman'||fam==='steppe'||fam==='persia')return 'persia';
+ if(fam==='ottoman'||fam==='steppe'||fam==='persia'||fam==='africa')return 'persia';
+ if(fam==='mesoamerica'||fam==='andean')return fam;
  return 'europe';
 }
 
@@ -346,7 +347,7 @@ export class ThreeBattleScene {
      this.siegeReady=Boolean(this.siegeTemplates.gate||this.siegeTemplates.wall||this.siegeTemplates.tower);
     }
    }catch(e){console.warn('0 A.D. manifest load fallback:',e);}
-   if(Object.values(this.regionalRealms).includes('ashikaga')){const optional=await Promise.allSettled([loader.loadAsync('assets/characters_3d/ashigaru-foot-soldier-806707.glb'),loader.loadAsync('assets/characters_3d/daimyo-lord-78364a.glb')]);if(this.disposed)return;for(const [i,key] of ['ashigaru','daimyo'].entries())if(optional[i].status==='fulfilled')this.templates[key]=optional[i].value;}
+   if(Object.values(this.regionalRealms).some(r=>detailedRegionalFamilyForRealm(r)==='japan')){const optional=await Promise.allSettled([loader.loadAsync('assets/characters_3d/ashigaru-foot-soldier-806707.glb'),loader.loadAsync('assets/characters_3d/daimyo-lord-78364a.glb')]);if(this.disposed)return;for(const [i,key] of ['ashigaru','daimyo'].entries())if(optional[i].status==='fulfilled')this.templates[key]=optional[i].value;}
    this.modelsReady=true;this.loadingStatus='Animated 3D armies ready (0 A.D. & KayKit)';
   }catch(err){
    this.modelsReady=false;this.loadingStatus='Using geometric soldiers: '+String(err);

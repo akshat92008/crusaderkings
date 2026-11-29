@@ -325,9 +325,10 @@ function aiMonthly(g,world){
   if(!nation||!land.length)continue;
   const plan=strategicPlan(g,f.id);
   const goal=plan?.goal;
-  if(g.turn%3===0&&nation.treasury>380){
-   const ownedControlled=land.filter(p=>controller(g,p.id)===f.id);
-   const p=ownedControlled.length?choose(ownedControlled,hash(f.id+g.turn)):null;
+  const atWar=Object.values(g.conflict?.wars||{}).some(w=>w.status==='active'&&[w.attacker,w.defender].includes(f.id));
+  const ownedControlled=land.filter(p=>controller(g,p.id)===f.id).sort((a,b)=>b.development-a.development||a.id.localeCompare(b.id));
+  if(g.turn%3===0&&nation.treasury>360&&ownedControlled.length){
+   const p=choose(ownedControlled,hash(f.id+g.turn));
    if(p){
     const neighbor=provMap.get(p.id)?.neighbors||[];
     const frontier=neighbor.some(id=>g.provinces[id]?.owner!==f.id);
@@ -336,8 +337,65 @@ function aiMonthly(g,world){
     if(level<3&&nation.treasury>cost+140){nation.treasury-=cost;p.buildings[kind]++;p.development=clamp(p.development+1,1,20);}
    }
   }
+  // Surplus royal investment sinks: provincial charters, stability relief, and food provisioning.
+  if(g.turn%6===0&&nation.treasury>1050&&ownedControlled.length){
+   if(nation.stability<62){
+    nation.treasury-=220;
+    nation.stability=clamp(nation.stability+6,0,100);
+    for(const pr of ownedControlled.slice(0,3))pr.unrest=clamp(pr.unrest-8,0,100);
+   }else if(nation.food<180){
+    nation.treasury-=180;
+    nation.food=clamp(nation.food+140,0,50000);
+   }else{
+    const targetP=choose(ownedControlled.filter(p=>p.development<16),hash(f.id+':dev:'+g.turn))||ownedControlled[0];
+    const devCost=260+targetP.development*25;
+    if(targetP.development<20&&nation.treasury>devCost+450){
+     nation.treasury-=devCost;
+     targetP.development=clamp(targetP.development+1,1,20);
+     targetP.population=clamp(targetP.population+2,4,800);
+    }
+   }
+  }
+  const all=armiesByOwner.get(f.id)||[];
+  // Return stranded peacetime armies to controlled territory so they do not starve to 0.
+  if(!atWar&&ownedControlled.length){
+   for(const a of all){
+    if(!a.contingent&&!embarked(g,a.id)&&controller(g,a.province)!==f.id){
+     a.province=ownedControlled[0].id;
+     a.supplyStatus='supplied';
+    }
+   }
+  }
+  const totalTroops=all.reduce((n,a)=>n+size(a),0);
+  const minDefense=Math.max(120,land.length*45);
+  // Emergency peacetime defense recovery & excess demobilization.
+  if(!atWar&&totalTroops<minDefense&&ownedControlled.length&&nation.treasury>=110&&nation.food>=-80){
+   const eligibleRec=all.filter(a=>!a.contingent&&!embarked(g,a.id)&&controller(g,a.province)===f.id&&!invasionReserved(g,a.id)).sort((a,b)=>size(a)-size(b)||a.id.localeCompare(b.id));
+   let a=eligibleRec[0];
+   if(!a){
+    const id='a'+g.nextId++;
+    a={id,owner:f.id,province:ownedControlled[0].id,infantry:0,archers:0,cavalry:0,experience:0.04,morale:72,commander:allocateCommanderName(g,f.id,id),doctrine:militaryDoctrine(f).id};
+    g.armies[id]=a;
+    all.push(a);
+   }
+   const batch=Math.min(75,minDefense-totalTroops);
+   const cost=Math.min(Math.max(45,Math.round(batch*1.6)),Math.max(45,nation.treasury-60));
+   if(batch>0&&nation.treasury>=cost+40){
+    nation.treasury-=cost;
+    const mix=startingTroops(f,batch);
+    for(const t of ['infantry','archers','cavalry'])a[t]+=mix[t];
+    a.morale=clamp((a.morale||70)+4,0,100);
+    syncRegiments(g,a);
+   }
+  }else if(!atWar&&g.turn%12===0&&totalTroops>Math.max(950,land.length*190)){
+   for(const a of all){
+    if(a.contingent||size(a)<120)continue;
+    for(const t of ['infantry','archers','cavalry'])a[t]=Math.max(0,Math.floor((a[t]||0)*0.92));
+    syncRegiments(g,a);
+   }
+  }
   if(g.turn%recruitMod===0){
-   const all=armiesByOwner.get(f.id)||[],friendly=land.filter(p=>controller(g,p.id)===f.id).sort((a,b)=>b.development-a.development||a.id.localeCompare(b.id));
+   const friendly=ownedControlled;
    const eligible=all.filter(a=>!a.contingent&&!embarked(g,a.id)&&controller(g,a.province)===f.id&&!invasionReserved(g,a.id)).sort((a,b)=>size(a)-size(b)||a.id.localeCompare(b.id));
    const budget=aiRecruitmentBudget({
     treasury:nation.treasury,food:nation.food,population:land.reduce((n,p)=>n+p.population,0),

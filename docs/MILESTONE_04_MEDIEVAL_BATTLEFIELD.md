@@ -1,3 +1,6 @@
+> [!NOTE]
+> **Historical Archive Document:** Early prototype milestone. For current canonical runtime state and P3 exclusions, see [docs/CAPABILITY_REPORT.md](CAPABILITY_REPORT.md).
+
 # Milestone 04 — Medieval Battlefields and Instant Battle Showcase
 
 ## Implemented in the existing playable game

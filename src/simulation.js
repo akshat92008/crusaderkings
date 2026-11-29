@@ -2,9 +2,10 @@ import {homeRealm,queueHome,tickHometown,hometownModifiers,homeFoodOutput,homeRe
 import {invasionReserved} from './invasion-reservations.js';
 import {allocateCommanderName} from './name-pools.js';
 import {humanControlsRealm,reconcileCareer} from './player-career.js';
-import {defaultPersonality,PERSONALITY_AXES,actAgainstNatureStress,evolveCharacterTraits} from './character-agency.js';
+import {defaultPersonality,PERSONALITY_AXES,actAgainstNatureStress,evolveCharacterTraits,recordChoiceMemory} from './character-agency.js';
 import {inflictCharacterCondition} from './living-systems.js';
 import {realmTradeRouteIncome} from './trade-routes.js';
+import {buildMonthlyLedger,softCapTaxMultiplier} from './economy-ledger.js';
 import {borderBattleOutcome,proportionalLoss,campaignArmyPower,campaignGarrison,terrainCombatModifiers} from './border-battle.js';
 import {participatingArmies,applyFieldForceLosses} from './field-forces.js';
 import {capitalDistrict} from './historical-world.js';
@@ -73,7 +74,10 @@ export function empireStats(g,owner,cache=null){
  const tradePosts=landed?(tradePostIncome(g,owner)+independentPolityTradeIncome(g,owner)):0;
  const gw=greatWorkModifiers(g,owner),bl=bloodlineModifiers(g,owner),dlcMod=dlcModifiers(g,owner);
  const stewardship=g.kingdom?.courts?.[owner]?.steward||0;
- const homeMod=hometownModifiers(g,owner);const taxIncome=landed?Math.round(xr.tax*homeMod.tax*dlcMod.tax*economyModifiers(g,owner).tax*heritageModifiers(g,owner).tax*civicModifiers(g,owner).tax*politicalRevenue(g,owner)*gw.tax*bl.taxMod*p.reduce((sum,pr)=>sum+(pr.population*(1+pr.development*.14)+pr.buildings.market*28)*.35*tax*(1-pr.unrest/170)*occupationTax(g,pr.id)*(portBlocked(g,pr.id)?.75:1)*(1+getProvinceProsperity(g,pr.id)*.10),0)*(1+stewardship*.025+(Math.max(1,f?.tech||1)-1)*.018)):0;
+ const homeMod=hometownModifiers(g,owner);
+ const rawTaxStack=xr.tax*homeMod.tax*dlcMod.tax*economyModifiers(g,owner).tax*heritageModifiers(g,owner).tax*civicModifiers(g,owner).tax*politicalRevenue(g,owner)*gw.tax*bl.taxMod;
+ const effectiveTaxMult=softCapTaxMultiplier(rawTaxStack);
+ const taxIncome=landed?Math.round(effectiveTaxMult*p.reduce((sum,pr)=>sum+(pr.population*(1+pr.development*.14)+pr.buildings.market*28)*.35*tax*(1-pr.unrest/170)*occupationTax(g,pr.id)*(portBlocked(g,pr.id)?.75:1)*(1+getProvinceProsperity(g,pr.id)*.10),0)*(1+stewardship*.025+(Math.max(1,f?.tech||1)-1)*.018)):0;
  const income=taxIncome+trade+tradePosts;
  let rawUpkeep=0,supplySurcharge=0,rawFoodDrain=0,troops=0;
  for(const a of ownArmies){
@@ -91,10 +95,46 @@ export function empireStats(g,owner,cache=null){
   troops+=sz;
  }
  const supplyLineUpkeep=Math.round(supplySurcharge);
- const treasuryOverhead=landed?Math.round(Math.max(0,(f?.treasury||0)-8000)*0.0025):0;
- const upkeep=Math.round(rawUpkeep)+supplyLineUpkeep+navalUpkeep(g,owner)+treasuryOverhead;
- const grossFood=p.reduce((s,pr)=>s+homeFoodOutput(g,pr),0);const food=Math.round(grossFood-rawFoodDrain);
- return {provinces:p.length,income,trade,tradeRouteIncome,tradePosts,taxIncome,upkeep,supplyLineUpkeep,balance:income-upkeep,foodDelta:food,grossFood:Math.round(grossFood),foodUpkeep:Math.round(rawFoodDrain),troops,population:p.reduce((s,a)=>s+a.population,0)};
+ const navalCost=navalUpkeep(g,owner);
+ const grossFood=p.reduce((s,pr)=>s+homeFoodOutput(g,pr),0);
+ const totalPop=p.reduce((s,a)=>s+a.population,0);
+ const ledger=buildMonthlyLedger({
+  realm:owner,
+  turn:g.turn||0,
+  landed,
+  provinces:p.length,
+  population:totalPop,
+  treasury:f?.treasury||0,
+  stewardship,
+  tech:Math.max(1,f?.tech||1),
+  taxIncome,
+  tradeIncomeTotal:trade,
+  tradePosts,
+  militaryPay:Math.round(rawUpkeep),
+  logistics:supplyLineUpkeep,
+  navalUpkeep:navalCost,
+  foodUpkeep:Math.round(rawFoodDrain),
+  grossFood
+ });
+ return {
+  provinces:p.length,
+  income:ledger.income,
+  trade,
+  tradeRouteIncome,
+  tradePosts,
+  taxIncome,
+  upkeep:ledger.upkeep,
+  supplyLineUpkeep,
+  administration:ledger.administration,
+  reserveLeakage:ledger.reserveLeakage,
+  balance:ledger.balance,
+  ledger,
+  foodDelta:ledger.foodDelta,
+  grossFood:Math.round(grossFood),
+  foodUpkeep:Math.round(rawFoodDrain),
+  troops,
+  population:totalPop
+ };
 }
 export function setPolicy(g,key,value){
  if(!humanControlsRealm(g,g.player))return {ok:false,msg:'This is a sovereign action, unavailable during a vassal career.'};
@@ -279,7 +319,7 @@ export function negotiate(g,other,action,world={factions:[]}){
   if(f.treaties?.[other]==='alliance')return {ok:false,msg:`An alliance already exists with ${o.name}.`};
   const terms=allianceTerms(g,g.player,other,world);
   if(!terms.accepted)return {ok:false,msg:terms.reason,terms};
-  f.treaties[other]='alliance';o.treaties[g.player]='alliance';makeLog(g,`Alliance sealed with ${o.name}.`);return {ok:true,msg:'Alliance signed',terms};
+  f.treaties[other]='alliance';o.treaties[g.player]='alliance';recordChoiceMemory(g,g.player,'alliance',other,`Sealed a royal alliance with ${o.name}`,`Alliance with ${o.name}`);makeLog(g,`Alliance sealed with ${o.name}.`);return {ok:true,msg:'Alliance signed',terms};
  }
  if(action==='non_aggression'||action==='pact'){if(activeWar(g,g.player,other))return {ok:false,msg:'Negotiate peace before seeking a non-aggression pact.'};
   if((g.diplomacy?.pacts?.[[g.player,other].sort().join('|')]?.until||0)>g.turn)return {ok:false,msg:'A non-aggression pact is already active.'};
@@ -290,7 +330,7 @@ export function negotiate(g,other,action,world={factions:[]}){
   g.diplomacy.pacts[[g.player,other].sort().join('|')]={members:[g.player,other],until:g.turn+48};
   makeLog(g,`Non-aggression pact sealed with ${o.name}.`);return {ok:true,msg:'Non-aggression pact signed',terms};
  }
- if(action==='insult'){f.relations[other]=clamp(relation-30,-100,100);o.relations[g.player]=clamp((o.relations[g.player]||0)-30,-100,100);makeLog(g,`Court relations worsened with ${o.name}.`);return {ok:true,msg:'Insult delivered'};}
+ if(action==='insult'){f.relations[other]=clamp(relation-30,-100,100);o.relations[g.player]=clamp((o.relations[g.player]||0)-30,-100,100);recordChoiceMemory(g,g.player,'insult',other,`Publicly insulted ${o.name}`,`Court insult to ${o.name}`);makeLog(g,`Court relations worsened with ${o.name}.`);return {ok:true,msg:'Insult delivered'};}
  return {ok:false,msg:'Unknown diplomatic action'};
 }
 // Reproducible pseudo-random outcomes. No Math.random in the simulation core.

@@ -1,28 +1,29 @@
 # Asset & Content Manifest — Sovereign: 1450
 
 > **Machine-generated audit** produced by `python3 scripts/audit_release_assets.py`.
-> Audit timestamp (UTC): `2026-11-27T20:06:22Z`
+> Audit timestamp (UTC): `2026-11-29T04:58:26Z`
 
 ## 1. Tracked Asset Summary (`assets/`)
 
-- **Total tracked files under `assets/`:** `2435` (1991.75 MB)
+- **Total tracked files under `assets/`:** `3646` (2865.27 MB)
 - **Tracked `src/content/` modules:** `14`
-- **Local untracked files under `assets/` (excluded from tracked counts):** `6`
+- **Local untracked files under `assets/` (excluded from tracked counts):** `0`
 
 | Category | Tracked Files | Total Size | Formats | Sprite / Image Dimensions (WxH) |
 | :--- | ---: | ---: | :--- | :--- |
-| `assets/game-art` | 537 | 10.01 MB | `.webp` (536), `.json` (1) | `239x320` (256), `192x192` (160), `768x429` (84), `192x81` (16), `143x192` (16), `384x215` (4) |
+| `assets/game-art` | 1418 | 29.64 MB | `.webp` (1417), `.json` (1) | `239x320` (256), `192x192` (160), `384x285` (98), `768x429` (84), `384x282` (69), `128x127` (28) (+207 more) |
 | `assets/battle/sprites` | 26 | 158.7 KB | `.webp` (25), `.json` (1) | `384x96` (7), `96x96` (7), `64x64` (4), `120x120` (3), `472x102` (2), `512x110` (1) (+1 more) |
 | `assets/battle/sprites/cultures` | 91 | 970.6 KB | `.webp` (91) | `384x96` (66), `472x102` (19), `512x110` (6) |
 | `assets/ui/parchment` | 5 | 172.4 KB | `.webp` (5) | `1024x1024` (5) |
 | `assets/ui` | 3 | 5.51 MB | `.zip` (3) | — |
-| `assets/hometown` | 50 | 545.9 KB | `.webp` (47), `.txt` (2), `.json` (1) | `114x135` (1), `101x99` (1), `134x140` (1), `44x65` (1), `128x197` (1), `250x266` (1) (+41 more) |
+| `assets/hometown` | 73 | 5.12 MB | `.webp` (47), `.png` (23), `.txt` (2), `.json` (1) | `408x200` (2), `536x292` (1), `456x248` (1), `528x300` (1), `448x276` (1), `440x200` (1) (+63 more) |
 | `assets/icons` | 7 | 3.97 MB | `.jpg` (6), `.png` (1) | `1024x1024` (7) |
-| `assets/audio` | 26 | 164.60 MB | `.mp3` (18), `.txt` (3), `.zip` (2), `.7z` (2), `.ogg` (1) | — |
+| `assets/audio` | 68 | 164.95 MB | `.ogg` (43), `.mp3` (18), `.txt` (3), `.zip` (2), `.7z` (2) | — |
 | `assets/branding` | 4 | 619.7 KB | `.png` (3), `.webp` (1) | `180x180` (1), `192x192` (1), `512x512` (1), `960x540` (1) |
 | `assets/packs` | 47 | 318.47 MB | `.zip` (39), `.rar` (6), `.txt` (2) | — |
 | `assets (root)` | 24 | 3.65 MB | `.png` (16), `.txt` (3), `.svg` (3), `.css` (2) | `512x1024` (2), `500x422` (2), `178x141` (2), `175x140` (2), `178x137` (2), `305x222` (1) (+5 more) |
-| `assets/battle` | 61 | 45.81 MB | `.glb` (44), `.webp` (11), `.txt` (2), `.jpg` (2), `.md` (1), `.json` (1) | `1280x720` (11), `1376x768` (2) |
+| `assets/artwork-downloads-2026-11-28` | 89 | 672.80 MB | `.png` (88), `.json` (1) | `1792x2400` (29), `2400x1792` (19), `2752x1536` (19), `2048x2048` (18), `1254x1254` (2), `2816x1536` (1) |
+| `assets/battle` | 234 | 219.64 MB | `.glb` (217), `.webp` (11), `.txt` (2), `.jpg` (2), `.md` (1), `.json` (1) | `1280x720` (11), `1376x768` (2) |
 | `assets/characters_3d` | 5 | 4.91 MB | `.glb` (3), `.txt` (1), `.zip` (1) | — |
 | `assets/cliopatria` | 519 | 294.54 MB | `.png` (507), `.md` (4), `.ipynb` (3), `.py` (2), `<none>` (1), `.zip` (1), `.txt` (1) | `4800x2400` (507) |
 | `assets/documents` | 5 | 293.78 MB | `.part00` (2), `.part01` (2), `.sh` (1) | — |
@@ -34,12 +35,13 @@
 | `assets/naturalearth` | 5 | 226.0 KB | `.cpg` (1), `.dbf` (1), `.prj` (1), `.shp` (1), `.shx` (1) | — |
 | `assets/notes` | 6 | 316.6 KB | `.txt` (5), `.md` (1) | — |
 | `assets/portraits` | 55 | 451.26 MB | `.png` (55) | `2752x1536` (22), `1792x2400` (18), `2048x2048` (13), `1024x1024` (1), `3168x1344` (1) |
+| `assets/terrain` | 3 | 2.29 MB | `.webp` (2), `.png` (1) | `1024x512` (1), `4096x2048` (1), `2048x1024` (1) |
 | `assets/video` | 5 | 19.24 MB | `.mp4` (5) | — |
 
 ## 2. Runtime Manifest Verification
 
 - **2D Banner Lines (`assets/battle/sprites/manifest.json` v2):** `8` default unit sheets, `13` culture rosters (`91` culture-unit sheets), `17` FX sprites.
-- **2D Living Capital (`assets/hometown/manifest.json` v3):** `33` building sprites, `14` prop/FX sprites, `35` recorded source mappings.
+- **2D Living Capital (`assets/hometown/manifest.json` v2):** `23` building sprites, `4` prop/FX sprites, `27` recorded source mappings.
 - **Game Art (`assets/game-art/manifest.json`):** portraits `256`, events `84`, realms `64`, dynasties `64`, ui `68`.
 
 ### 2.1 Battle Sprite Sheet Frame Geometry (`assets/battle/sprites/manifest.json`)
@@ -68,7 +70,7 @@
 | `assets/battle/sprites/cavalry.webp` | Yes | 9.1 KB | `c120193982aa689696b2f4a054b72e58e0da97604fd628e3f50d748fae4ad976` |
 | `assets/battle/sprites/commander.webp` | Yes | 12.3 KB | `7a580fdb7b5de282ca0e07ba974c606cf6836bdd9e4e82518b8791722f4ce13d` |
 | `assets/battle/sprites/elephants.webp` | Yes | 16.0 KB | `7299c94eb15a576d22d1c72044463bc5841fde701596912ac215ed269599cb24` |
-| `assets/hometown/manifest.json` | Yes | 5.5 KB | `9d66b8750fc1f3ce58deaa5b63b70f55de35d9f1fb0711087fc70867ce791201` |
+| `assets/hometown/manifest.json` | Yes | 3.5 KB | `617a8cad4baaca4c78043c42564190b27b5fb1bb1e823ebdeef7e08fe251217d` |
 | `assets/game-art/manifest.json` | Yes | 86 B | `0ddc7e43b8b876ad836202ecdf7fbd90331c36edec34e707d56f1d0640107f4f` |
 | `assets/ui/kenney_fantasy-ui-borders.zip` | Yes | 350.4 KB | `59532da3bd61195a425585455b40baa6cbf1eda8227c42adcef31a535a737769` |
 | `assets/ui/kenney_ui-pack.zip` | Yes | 1.17 MB | `a8a14a234911eb648c062622915c93e79e94e97cb7f9f375a70f6617f1174318` |
@@ -83,22 +85,11 @@
 
 ## 4. Downloads & Source Archive Integration Status
 
-- **Host `~/Downloads` directory:** scanned (`1684` top-level files).
-- **Tracked archive packs across `assets/`:** `59` (all archives including untracked local packs: `62`).
-- **Archive packs matched in `~/Downloads`:** `61 / 62`.
-- **Archive packs in `assets/` with no matching filename in `~/Downloads`:** `1` (`cliopatria.geojson.zip`)
+- **Host `~/Downloads` directory:** scanned (`967` top-level files).
+- **Tracked archive packs across `assets/`:** `59` (all archives including untracked local packs: `59`).
+- **Archive packs matched in `~/Downloads`:** `57 / 59`.
+- **Archive packs in `assets/` with no matching filename in `~/Downloads`:** `2` (`NE2_50M_SR_W.zip`, `cliopatria.geojson.zip`)
 - **Game-related archives in `~/Downloads` not in `assets/` archives:** `1` (`Meshy_AI_Sovereign_of_the_Eternal_Wheel_20261031_texture_fbx.zip`)
-
-### 4.1 Local Untracked Assets (Excluded from Tracked Totals)
-
-| Local Path | Size | Format |
-| :--- | ---: | :--- |
-| `assets/packs/City_Builder_Village_Buildings_part_1.zip` | 237.76 MB | `.zip` |
-| `assets/packs/City_Builder_Village_Buildings_part_2.zip` | 209.33 MB | `.zip` |
-| `assets/packs/Foozle_2DS0008_Isometric_Gold_Mine_1.zip` | 531.93 MB | `.zip` |
-| `assets/terrain/natural-earth-relief-low.webp` | 44.3 KB | `.webp` |
-| `assets/terrain/natural-earth-relief.webp` | 1.16 MB | `.webp` |
-| `assets/terrain/terrain-height.png` | 1.09 MB | `.png` |
 
 ## 5. Narrative Event & Mandate Content Audit (`src/content/`)
 

@@ -139,6 +139,11 @@ export function initReignChapters(g) {
      mons.unshift({ year: g.year || 1450, title: `Memorial of ${cur.rulerName}${cur.epithet ? ' ' + cur.epithet : ''}`, bonus: `+${Math.round(doneCount * 1.5)}% tax & trade tradition` });
      if (mons.length > 10) mons.length = 10;
     }
+    const curProvs = Object.values(g.provinces || {}).filter(p => p.owner === realm).length;
+    const memories = (g.politics?.people?.[cur.rulerId]?.memories || []).slice(-4);
+    const completedList = (cur.objectives || []).filter(o => o.completed).map(o => o.title);
+    const missedList = (cur.objectives || []).filter(o => !o.completed).map(o => o.title);
+    const retrospective = `${cur.rulerName}${cur.epithet ? ' ' + cur.epithet : ''} ruled ${cur.startYear}–${g.year || 1450} (${doneCount}/${(cur.objectives || []).length} objectives fulfilled; realm delta ${curProvs - (cur.startProvinces || curProvs) >= 0 ? '+' : ''}${curProvs - (cur.startProvinces || curProvs)} provinces).`;
     rc.legacyLog.unshift({
      realm,
      rulerId: cur.rulerId,
@@ -147,6 +152,11 @@ export function initReignChapters(g) {
      startYear: cur.startYear,
      endYear: g.year || 1450,
      objectivesCompleted: doneCount,
+     completedObjectives: completedList,
+     missedObjectives: missedList,
+     provinceDelta: curProvs - (cur.startProvinces || curProvs),
+     highlights: memories,
+     retrospective,
      debtNote: inDebt ? 'Inherited crown strain' : null,
      score: doneCount * 150 + Math.max(1, (g.year || 1450) - cur.startYear) * 15
     });

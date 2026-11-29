@@ -68,9 +68,21 @@ function historyChart(g) {
 }
 
 function treasury(g, stats) {
- const lines = [['Provincial taxes',stats.taxIncome],['Treaty revenue',stats.trade],['Trade posts and local commerce',stats.tradePosts],['Army and navy upkeep',-stats.upkeep]];
+ const sum = stats.ledger?.summary;
+ const lines = sum
+  ? [
+     ['Provincial taxes', sum.taxes],
+     ['Treaty & route revenue', sum.trade],
+     ['Trade posts & commerce', sum.trade_posts],
+     ['Military pay', -sum.military_pay],
+     ['Supply line logistics', -sum.logistics],
+     ['Naval upkeep', -sum.naval_upkeep],
+     ['Realm administration', -sum.administration],
+     ['Court & reserve leakage', -sum.reserve_leakage]
+    ].filter(([, value]) => value !== 0)
+  : [['Provincial taxes',stats.taxIncome],['Treaty revenue',stats.trade],['Trade posts and local commerce',stats.tradePosts],['Army and navy upkeep',-stats.upkeep]];
  return '<div class="royal-cash"><span>Royal treasury</span><strong>'+fmt(g.factions[g.player].treasury)+' <small>gold</small></strong><span>'+signed(stats.balance)+'g monthly operating balance</span></div>'+historyChart(g)+
- '<h3>Monthly accounts</h3><dl class="royal-accounts">'+lines.map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+signed(value)+'g</dd></div>').join('')+'</dl><p class="smallnote">Purchases, loans and shipments also change your treasury.</p>'+
+ '<h3>Monthly accounts</h3><dl class="royal-accounts">'+lines.map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+signed(value)+'g</dd></div>').join('')+'</dl><p class="smallnote">Authoritative monthly ledger (purchases, loans and shipments apply immediately).</p>'+
  '<label class="royal-tax">Tax policy <select class="policy-select" data-policy="tax">'+POLICY.tax.map((name,i)=>'<option value="'+i+'"'+(g.factions[g.player].policies.tax===i?' selected':'')+'>'+name+'</option>').join('')+'</select></label><p class="smallnote">Changing policy costs 80g. Higher taxes raise income and unrest.</p>';
 }
 

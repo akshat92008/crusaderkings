@@ -1,3 +1,6 @@
+> [!NOTE]
+> **Historical Archive Document:** Original 44-faction prototype blueprint (`Crown of Nations`). For current canonical **Reign 1450** capabilities (`929` districts, `122` realms, `3,051+18` events, `136` test suites), see [docs/CAPABILITY_REPORT.md](CAPABILITY_REPORT.md).
+
 # Crown of Nations — long-term game blueprint
 
 ## Genre and scenario

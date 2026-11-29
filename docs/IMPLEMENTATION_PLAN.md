@@ -1,3 +1,6 @@
+> [!NOTE]
+> **Historical Archive Document:** Early prototype stage roadmap. For current canonical verification and release status, see [docs/CAPABILITY_REPORT.md](CAPABILITY_REPORT.md) and [docs/RELEASE_EVIDENCE.md](RELEASE_EVIDENCE.md).
+
 # Implementable project roadmap after prototype
 
 Each milestone must be individually testable before advancing.

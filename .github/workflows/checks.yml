@@ -13,5 +13,20 @@ jobs:
         with:
           node-version: '22'
       - run: npm run verify:guard
-      - run: npm test
       - run: npm run check
+      - run: node scripts/audit_audio_rights.mjs
+      - run: node scripts/audit_0ad_obligations.mjs
+      - run: node scripts/audit_battle_assets.mjs
+      - run: npm run audit:events
+      - run: npm run build:metadata
+      - run: npm test
+      - run: node scripts/verify_release.mjs --skip-tests
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reign-1450-release-evidence-${{ github.sha }}
+          path: |
+            data/build-metadata.json
+            data/runtime-asset-manifest.json
+            verification/
+            docs/RELEASE_EVIDENCE.md

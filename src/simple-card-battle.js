@@ -303,11 +303,11 @@ export function cardBattleOutcome(groups,elapsed,defenseMode=false,siege=null){
 export function cardCounter(g,e){
  const a=cardRole(g),b=cardRole(e);
  const gs=g.specialistId||g.kind||g.type,es=e.specialistId||e.kind||e.type;
- if((gs==='handgun'||gs==='crossbow')&&['guard','shieldmen','heavy_infantry'].includes(es))return 1.28;
- if(gs==='elephants'&&b==='foot'&&!(es==='pikes'||e.kind==='pikemen'||e.formationId==='pike_square'))return 1.28;
- if(a==='mounted'&&b==='ranged')return 1.38;
+ if((gs==='handgun'||gs==='crossbow')&&['guard','shieldmen','heavy_infantry'].includes(es))return 1.24;
+ if(gs==='elephants'&&b==='foot'&&!(es==='pikes'||e.kind==='pikemen'||e.formationId==='pike_square'))return 1.22;
+ if(a==='mounted'&&b==='ranged')return 1.32;
  if(a==='ranged'&&b==='foot')return 1.12;
- if(a==='foot'&&b==='mounted'&&(g.kind==='pikemen'||g.kind==='spearmen'||gs==='pikes'||e.formationId==='pike_square'||g.formationId==='pike_square'||g.fieldOrder==='brace'))return 1.55;
+ if(a==='foot'&&b==='mounted'&&(g.kind==='pikemen'||g.kind==='spearmen'||gs==='pikes'||e.formationId==='pike_square'||g.formationId==='pike_square'||g.fieldOrder==='brace'))return 1.42;
  return 1;
 }
 export function stepCardBattle(state,dt,terrainInfo=null){
@@ -388,7 +388,7 @@ export function stepCardBattle(state,dt,terrainInfo=null){
   const enemyTerrain=terrainInfo?.(e);
   const pace=(fieldOrder==='charge'||form==='flank'||form==='encirclement')&&role==='mounted'?speed*1.18:speed;
   const travel=anchored?moveDistance:Math.max(0,d-reach*.88);
-  let step=(fieldOrder==='hold'||fieldOrder==='brace')?0:Math.min(travel,pace*dt),moveDir=1;
+  let step=(fieldOrder==='hold')?0:(fieldOrder==='brace'?(d<=14?Math.min(travel,pace*dt*0.45):0):Math.min(travel,pace*dt)),moveDir=1;
   if(!anchored&&fieldOrder!=='hold'&&fieldOrder!=='brace'&&form==='skirmish'&&role==='ranged'&&cardRole(e)==='foot'&&d>0.01&&d<reach*.48){step=Math.min(reach*.48-d,speed*dt*.75);moveDir=-1;g.skirmishing=true;}
   g.moving=step>0.01;
   g.vx=moveDistance?moveDir*moveX/moveDistance*step/dt:0;
@@ -424,21 +424,28 @@ export function stepCardBattle(state,dt,terrainInfo=null){
   const highGround=(terrain?.height??0)-(enemyTerrain?.height??0)>.75?(form==='longbow_line'||form==='volley_line'?1.16:1.1):1;
   const chargeReady=(form==='cavalry_wedge'||form==='elephant_push')&&!g.chargeSpent&&(g.distanceMoved||0)>=6;
   const flanking=(form==='flank'||form==='encirclement')&&((targetLoad.get(e.id)||0)>soldiers(g)*1.05||Math.abs(pos.x-target.x)>=12);
-  const rangedPinPenalty=role==='ranged'&&cardRole(e)!=='ranged'&&d<=4?0.72:1;
-  const exposedRangedBonus=role!=='ranged'&&cardRole(e)==='ranged'&&d<=4?1.2:1;
+  const rangedPinPenalty=role==='ranged'&&cardRole(e)!=='ranged'&&d<=4?0.78:1;
+  const exposedRangedBonus=role!=='ranged'&&cardRole(e)==='ranged'&&d<=4?1.15:1;
   const offMult=(chargeReady?(form==='elephant_push'?1.36:1.28):1)*(flanking?(form==='encirclement'?1.26:1.2):1)*(form==='ambush'&&terrain?.inForestCover?1.24:1)*(form==='longbow_line'&&cardRole(e)==='foot'?1.1:1)*rangedPinPenalty*exposedRangedBonus*(1+clamp(g.commanderMartial||0,0,25)*.015);
   const defForm=e.formationId||'';
   const defBraced=e.fieldOrder==='brace';
-  const defMult=(defForm==='shield_wall'&&role==='ranged'?.78:defBraced&&role==='ranged'?.84:1)*(defForm==='skirmish'&&role==='ranged'?.75:1)*(defForm==='ambush'&&enemyTerrain?.inForestCover?.84:1)*(defBraced&&role!=='ranged'?.78:1);
-  const moraleMult=(chargeReady?1.45:1)*(flanking?1.3:1)*(defForm==='shield_wall'||defBraced?.78:1);
+  const defMult=(defForm==='shield_wall'&&role==='ranged'?.78:defBraced&&role==='ranged'?.84:1)*(defForm==='skirmish'&&role==='ranged'?.75:1)*(defForm==='ambush'&&enemyTerrain?.inForestCover?.84:1)*(defBraced&&role!=='ranged'?.88:1);
+  const moraleMult=(chargeReady?1.45:1)*(flanking?1.3:1)*(defForm==='shield_wall'||defBraced?.82:1);
   if(chargeReady)g.chargeSpent=true;
   if(flanking)g.statusFlags.push('FLANK');
-  const loss=soldiers(g)*rate*quality*cardCounter(g,e)*cover*highGround*offMult*defMult/protection;
+  const moraleSwing=0.88+0.24*clamp((g.morale??75)/100,0.2,1);
+  let battleVar=1;
+  if(Number.isFinite(state.battleSeed)){
+   const h=Math.imul((state.battleSeed|0)^Math.round((state.fieldTime||0)*10)^g.id.length,1664525)+1013904223;
+   const u=((h>>>0)%1000)/1000;
+   battleVar=0.86+u*0.28;
+  }
+  const loss=soldiers(g)*rate*quality*cardCounter(g,e)*cover*highGround*offMult*defMult*moraleSwing*battleVar/protection;
   const prev=hits.get(e)||{loss:0,morale:0};
   hits.set(e,{loss:prev.loss+loss,morale:prev.morale+loss*moraleMult});
   if((defForm==='pike_square'||defBraced)&&role==='mounted'){
    const selfPrev=hits.get(g)||{loss:0,morale:0};
-   hits.set(g,{loss:selfPrev.loss+loss*.45,morale:selfPrev.morale+loss*.55});
+   hits.set(g,{loss:selfPrev.loss+loss*.16,morale:selfPrev.morale+loss*.24});
   }
   if(role==='ranged')state.projectiles.push({sx:pos.x,sz:pos.z,tx:target.x,tz:target.z,t:0,kind:'arrow'});
   else state.effects.push({kind:'impact',x:target.x,z:target.z,age:0,duration:.32});

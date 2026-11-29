@@ -1,0 +1,68 @@
+{
+  "generatedAt": "2026-11-29T04:52:40.034432+00:00",
+  "environment": "Headless Chromium + SwiftShader Software WebGL2 (CDP CPU Throttling Emulation)",
+  "caveat": "Physical Windows 8 GB integrated-GPU & macOS M3 native Electron runs remain external hardware validation steps.",
+  "ok": true,
+  "profiles": [
+    {
+      "profile": "Desktop Baseline (SwiftShader 1x CPU)",
+      "cpuThrottleRate": 1,
+      "graphicsQuality": "medium",
+      "coldLoadMs": 13553,
+      "battleTransitionMs": 5776,
+      "campaign": {
+        "frames": 3,
+        "avgFrameMs": 401.4,
+        "p95FrameMs": 970.8,
+        "fps": 2.5,
+        "jsHeapMB": 55
+      },
+      "capital": {
+        "frames": 2,
+        "avgFrameMs": 714.3,
+        "p95FrameMs": 845.3,
+        "fps": 1.4,
+        "jsHeapMB": 94
+      },
+      "battle3d": {
+        "frames": 1,
+        "avgFrameMs": 2739.84,
+        "p95FrameMs": 2739.84,
+        "fps": 0.4,
+        "jsHeapMB": 280
+      },
+      "errors": [],
+      "pass": true
+    },
+    {
+      "profile": "Low-End 8GB iGPU Emulation (SwiftShader 4x CPU)",
+      "cpuThrottleRate": 4,
+      "graphicsQuality": "low",
+      "coldLoadMs": 3589,
+      "battleTransitionMs": 8056,
+      "campaign": {
+        "frames": 54,
+        "avgFrameMs": 22.53,
+        "p95FrameMs": 16.7,
+        "fps": 44.4,
+        "jsHeapMB": 59
+      },
+      "capital": {
+        "frames": 29,
+        "avgFrameMs": 34.79,
+        "p95FrameMs": 125.7,
+        "fps": 28.7,
+        "jsHeapMB": 93
+      },
+      "battle3d": {
+        "frames": 5,
+        "avgFrameMs": 310.18,
+        "p95FrameMs": 533.3,
+        "fps": 3.2,
+        "jsHeapMB": 260
+      },
+      "errors": [],
+      "pass": true
+    }
+  ]
+}

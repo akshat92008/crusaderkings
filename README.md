@@ -4,7 +4,7 @@
 
 ![World map preview](docs/world-preview.png)
 
-> **Release status & docs:** See [Release Acceptance](docs/RELEASE_ACCEPTANCE.md), [Known Limitations](docs/KNOWN_LIMITATIONS.md), [Commercial Licensing](docs/COMMERCIAL_LICENSING.md), and [Asset License Register](docs/production/ASSET_LICENSE_REGISTER.md). Note: **`134` automated test suites (`tests/*.test.mjs`)** plus Playwright browser smokes verify core mechanics, 3D battles, subholdings, saves, and multi-century endurance; physical iOS/Android/Windows store hardware signing remains a pre-launch release step.
+> **Release status & docs:** See [Release Acceptance](docs/RELEASE_ACCEPTANCE.md), [Known Limitations](docs/KNOWN_LIMITATIONS.md), [Commercial Licensing](docs/COMMERCIAL_LICENSING.md), and [Asset License Register](docs/production/ASSET_LICENSE_REGISTER.md). Note: **`135` automated test suites (`tests/*.test.mjs`)** plus Playwright browser smokes verify core mechanics, 3D battles, subholdings, saves, and multi-century endurance; physical iOS/Android/Windows store hardware signing remains a pre-launch release step.
 
 ## Play locally or install as Mobile PWA — zero server required
 
@@ -51,7 +51,7 @@ assets/naturalearth/           Bundled Natural Earth public-domain shapefile
 assets/favicon.svg             Original icon
 scripts/build_world.py         Rebuild province layout from bundled data
 scripts/verify_guard.mjs       Syntax check & battle-code exclusion guard
-tests/*.test.mjs               134 Node.js simulation, UI, storage & endurance test suites
+tests/*.test.mjs               135 Node.js simulation, UI, storage & endurance test suites
 docs/GAME_BLUEPRINT.md         Architecture and extended design specification
 docs/ASSET_MANIFEST.md         Verified CC0/public-domain assets and import priorities
 docs/IMPLEMENTATION_PLAN.md    Concrete next implementation milestones
@@ -90,6 +90,12 @@ Create an empty repository in GitHub first, **without** initializing README/lice
 ## Credits
 
 Design and implementation: AI-assisted prototype built for the requester. Map base data: Natural Earth (public domain). No assets from Crusader Kings, Europa Universalis or Total War are distributed with this project; their names describe genre references only.
+
+---
+
+## Historical Development Archive (Milestones 01–06)
+
+> *Note: The sections below preserve historical milestone notes from earlier development checkpoints (`44` factions, `23` events, prototype caveats) and do not represent current `main` totals (`122` realms, `929` districts, `3,051` events, `437` decisions).*
 
 ## Milestone 01 — Real GLB battlefield scenery
 

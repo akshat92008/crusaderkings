@@ -1,0 +1,150 @@
+{
+  "product": "Reign 1450",
+  "generatedAt": "2026-11-29T04:51:28.591Z",
+  "steps": [
+    {
+      "step": "build:metadata",
+      "ok": true,
+      "status": 0,
+      "durationMs": 497
+    },
+    {
+      "step": "check",
+      "ok": true,
+      "status": 0,
+      "durationMs": 5202
+    },
+    {
+      "step": "verify:guard",
+      "ok": true,
+      "status": 0,
+      "durationMs": 5702
+    },
+    {
+      "step": "audit:events",
+      "ok": true,
+      "status": 0,
+      "durationMs": 48
+    },
+    {
+      "step": "determinism:year10",
+      "ok": true,
+      "status": 0,
+      "durationMs": 216439
+    },
+    {
+      "step": "economy:100y-observer",
+      "ok": true,
+      "status": 0,
+      "durationMs": 356481
+    },
+    {
+      "step": "npm:test",
+      "ok": true,
+      "status": 0,
+      "durationMs": 387316
+    },
+    {
+      "step": "package:check",
+      "ok": true,
+      "status": 0,
+      "durationMs": 727
+    }
+  ],
+  "determinism": {
+    "realm": "vijayanagara",
+    "districts": 929,
+    "realms": 122,
+    "months": 120,
+    "hashA": "761a502ca41d9a70:14097680",
+    "hashB": "761a502ca41d9a70:14097680",
+    "identical": true,
+    "zeroTerritoryZeroIncome": true
+  },
+  "economyObserver": [
+    {
+      "seed": 2948404374,
+      "realm": "england",
+      "months": 1200,
+      "endProvinces": 1,
+      "endTreasury": 27832,
+      "annualIncome": 5508,
+      "treasuryToAnnualRatio": 5.05,
+      "worstNegFoodStreak": 0,
+      "negFoodMonthsOver24": 0
+    },
+    {
+      "seed": 3280042890,
+      "realm": "ottomans",
+      "months": 600,
+      "endProvinces": 1,
+      "endTreasury": 10637,
+      "annualIncome": 1572,
+      "treasuryToAnnualRatio": 6.77,
+      "worstNegFoodStreak": 0,
+      "negFoodMonthsOver24": 0
+    }
+  ],
+  "eventAudit": {
+    "totalIds": 3051,
+    "uniqueIds": 3051,
+    "duplicateIds": 0,
+    "orphanFollowUps": 0,
+    "qualityTiers": {
+      "tierA": 1863,
+      "tierB": 986,
+      "tierC": 3,
+      "utility": 217
+    },
+    "simulatedEncounters": {
+      "realm": "vijayanagara",
+      "months": 120,
+      "unique10y": 7,
+      "repeatCount10y": 0
+    }
+  },
+  "ok": true,
+  "buildMetadata": {
+    "product": "Reign 1450",
+    "version": "0.1.0",
+    "branch": "main",
+    "commit": "99a8f6a",
+    "fullCommit": "99a8f6a0d89d52caf7d3ecdba832cfb30b150fde",
+    "tag": "unknown",
+    "dirty": true,
+    "generatedAt": "2026-11-29T04:56:46.859Z",
+    "mapVersion": "atlas-1450-v5",
+    "schemaVersion": 2,
+    "counts": {
+      "districts": 929,
+      "realms": 122,
+      "totalFactionsIncludingIndependent": 122,
+      "events": 3051,
+      "decisions": 437,
+      "testSuites": 136,
+      "v3BaseDistricts": 486,
+      "v3BaseRealms": 56
+    },
+    "contentBreakdown": {
+      "expandedEvents": 2891,
+      "baselineEvents": 512,
+      "sovereignEvents": 2379,
+      "emergentEvents": 160,
+      "totalEvents": 3051,
+      "expandedDecisions": 421,
+      "emergentDecisions": 16,
+      "totalDecisions": 437
+    },
+    "digests": {
+      "srcTree": "73c27cbf12d3edb2141f1474",
+      "dataTree": "6dad4e21a147971c1e99d51e"
+    },
+    "hashes": {
+      "worldJson": "91dc4831e8bd947d",
+      "historicalPolitiesJson": "44974f5d594da238",
+      "simulationJs": "b756e8901533e972",
+      "economyLedgerJs": "3f380dcee1941b2a",
+      "borderBattleJs": "54032f228568d1ce"
+    }
+  }
+}

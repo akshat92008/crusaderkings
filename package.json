@@ -9,6 +9,10 @@
     "test": "node --test tests/*.test.mjs",
     "check": "node scripts/check-sources.mjs",
     "verify:guard": "node scripts/verify_guard.mjs",
+    "audit:events": "node scripts/audit_events.mjs",
+    "audit:capability": "node scripts/generate_capability_report.mjs",
+    "build:metadata": "node scripts/generate_build_metadata.mjs",
+    "verify:release": "node scripts/verify_release.mjs",
     "build:battle": "node scripts/build_3d_battle.mjs"
   },
   "license": "MIT",

@@ -1,4 +1,4 @@
-# Release Acceptance — Sovereign: 1450
+# Release Acceptance — Reign 1450
 
 Run from the repository root with Node 22 and Python 3.11+:
 
@@ -6,9 +6,11 @@ Run from the repository root with Node 22 and Python 3.11+:
 npm ci
 npm run verify:guard
 npm run check
-npm test
+npm run audit:events
+npm run audit:capability
+npm run verify:release
 python3 scripts/audit_release_assets.py
-python3 scripts/package_playable.py
+python3 scripts/package_playable.py --commercial-clean
 python3 scripts/check_release_package.py
 node scripts/build_mobile_www.mjs
 node scripts/package_desktop.mjs
@@ -16,9 +18,9 @@ node scripts/package_desktop.mjs
 
 ## Architecture Scope Covered by Acceptance
 
-- **CK2 Parchment UI & Grand Strategy Campaign:** `assets/court-theme.css`, `assets/ui/parchment/*`, economic transparency tooltips (`formatTreasuryTooltip`, `formatStabilityTooltip`), 5-tier feudal titles, council voting, dynastic succession, royal court & 3,051 events / 437 decisions & mandates, plus the **2D Living Capital** (`Hometown`) settlement loop.
-- **2D Isometric Banner Lines Field Battles:** `src/banner-renderer.js` + `src/simple-card-battle.js` + `assets/battle/sprites/manifest.json` cultural unit spritesheets (default + regional rosters), deployment presets, reserves, and directional formations.
-- **2D Playable Fortress Sieges:** `#battle-siege-showcase` (`siegeMode: true, fortLevel: 2`) and fortified campaign province battles (`fort > 0`), tracking gate/tower structure HP (`#battle-fort-status`), breach resolution, and post-siege fort damage (`applyFortDamage`).
+- **Grand Strategy Campaign (`atlas-1450-v5`):** `929` playable districts across `122` historical 1450 polities (`src/world-kingdoms-1450.js`), CK2-inspired parchment court HUD (`assets/court-theme.css`), economic transparency tooltips (`formatTreasuryTooltip`, `formatStabilityTooltip`), 5-tier feudal titles, council voting, dynastic succession, royal court & `3,051` canonical (`+18` reactive/DLC supplemental = `3,069`) events / `437` canonical (`+56` regional charter) decisions & mandates, plus the **2D Living Capital** (`Hometown`) settlement loop.
+- **Three.js 3D Tactical Open-Field Battles & 2D Banner Fallback:** `src/three-battle-scene.js` (0 A.D. CC BY-SA 3.0 + Polyfork + KayKit GLBs) + `src/simple-card-battle.js` + `src/banner-renderer.js` (`assets/battle/sprites/manifest.json` 13 cultural rosters), 5 deployment presets, reserves, and directional formations.
+- **Deliberate Initial-Release Exclusions (P3):** Campaign launch keeps playable 3D/2D tactical siege battles abstract/disabled, uses 2D/limited court character presentation, remains on the native JS + Three.js stack, and is strictly offline-first single-player (no multiplayer). See [docs/CAPABILITY_REPORT.md](CAPABILITY_REPORT.md) for machine-generated canonical counts.
 
 ## Endurance Verification Commands
 

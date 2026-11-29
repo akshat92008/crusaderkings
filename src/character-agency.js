@@ -463,6 +463,44 @@ export function personalDilemmas(g,id){return Object.values(g.agency?.dilemmas||
 function dilemma(g,p,q,kind){const root=initAgency(g),recipient=live(g,g.politics.realms[p.realm]?.ruler);if(!recipient?.alive||!free(g,recipient)||!controlled(g,recipient)||personalDilemmas(g,recipient.id).length>=3||Object.values(root.dilemmas).some(x=>x.status==='pending'&&x.actor===p.id))return false;const id='life'+root.next++;root.dilemmas[id]={id,recipient:recipient.id,realm:p.realm,actor:p.id,target:q.id,kind,started:g.turn,deadline:g.turn+9,status:'pending'};note(g,p,p.name+' asked '+recipient.name+' to settle a '+kind+'.','petition',q.id);g.log?.unshift({date:g.year+' · month '+(g.month+1),text:p.name+' requests a personal decision; inspect your character.'});if(g.log)g.log=g.log.slice(0,45);return true;}
 export function resolvePersonalDilemma(g,id,choice){const x=initAgency(g).dilemmas[id],p=x&&live(g,x.actor),q=x&&live(g,x.target),r=x&&live(g,x.recipient);if(!x||x.status!=='pending'||x.deadline<g.turn||!free(g,r)||!controlled(g,r)||!free(g,p)||!free(g,q)||p.realm!==x.realm||q.realm!==x.realm||r.realm!==x.realm||r.id!==g.politics.realms[x.realm]?.ruler)return no('Personal decision is no longer available.');if(!['mediate','support','decline'].includes(choice))return no('Unknown decision.');if(choice==='mediate'){if(num(r.wealth)<40)return no('Requires 40 personal gold.');r.wealth-=40;p.wealth=num(p.wealth)+20;q.wealth=num(q.wealth)+20;relation(g,p,q,25);relation(g,r,p,10);relation(g,r,q,10);stress(p,-12);stress(q,-12);}else if(choice==='support'){if(num(r.wealth)<60)return no('Requires 60 personal gold.');r.wealth-=60;p.wealth=num(p.wealth)+60;relation(g,r,p,20);relation(g,r,q,-16);relation(g,p,q,-10);stress(q,10);}else{relation(g,r,p,-12);stress(p,8);}x.status=choice;x.ended=g.turn;note(g,p,r.name+' resolved the '+x.kind+': '+choice+'.','resolution',q.id);return ok('Personal decision resolved.');}
 export function recordLifeEvent(g,p,kind,target,text){if(!p?.id)return;note(g,p,text,kind,target?.id||target||null);}
+export function recordChoiceMemory(g,realm,kind,targetId,summary,callbackHint=''){
+ const rId=g.politics?.realms?.[realm]?.ruler;
+ const head=live(g,rId);
+ if(!head?.alive)return null;
+ note(g,head,summary,kind,targetId||null);
+ g.storyFlags??=[];
+ if(callbackHint){
+  g.storyFlags.unshift({
+   id:'mem_'+realm+'_'+(g.turn||0)+'_'+g.storyFlags.length,
+   realm,turn:g.turn||0,year:g.year||1450,
+   kind,targetRealm:g.factions?.[targetId]?targetId:null,targetPerson:live(g,targetId)?targetId:null,
+   summary,callbackTitle:`Memory of ${g.year||1450}: ${callbackHint}`,
+   callbackText:`Your earlier choice ("${summary}") echoes through the court of ${head.name}.`,
+   delayYears:4,triggered:false
+  });
+  if(g.storyFlags.length>60)g.storyFlags.length=60;
+ }
+ return head.memories?.at(-1)||summary;
+}
+export function rulerMemoryDilemma(g,realm=g.player){
+ const rId=g.politics?.realms?.[realm]?.ruler;
+ const head=live(g,rId);
+ if(!head?.alive)return null;
+ const traits=head.traits||[];
+ const memories=characterLifeView(g,rId)?.memories||[];
+ const recentMem=memories.find(m=>m?.text)||null;
+ const callback=(g.chronicles?.pendingCallbacks||[]).find(c=>!c.resolved)||null;
+ const rel=characterLifeView(g,rId)?.relations?.[0]||null;
+ const other=rel?live(g,rel.other):null;
+ if(!recentMem&&!callback&&!other)return null;
+ const traitVoice=traits.includes('cruel')?'rules by fear':traits.includes('just')?'honors sworn charters':traits.includes('ambitious')?'seeks lasting renown':traits.includes('cautious')?'weighs every risk':'guards the crown';
+ return {
+  rulerId:head.id,rulerName:head.name,traits,traitVoice,
+  memoryRef:callback?.description||recentMem?.text||null,
+  relationshipRef:other?{id:other.id,name:other.name,opinion:rel.opinion,kind:rel.kind}:null,
+  prompt:`${head.name} (${traitVoice}) reflects on ${callback?callback.title:recentMem?recentMem.text:`ties with ${other?.name}`}.`
+ };
+}
 export function rememberBereavement(g,p,extraIds=[]){
  if(!p?.id||p._bereavedTurn===g.turn)return;
  p._bereavedTurn=g.turn;

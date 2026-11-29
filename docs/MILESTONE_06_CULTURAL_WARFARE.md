@@ -1,3 +1,6 @@
+> [!NOTE]
+> **Historical Archive Document:** Early 44-faction milestone (`Crown of Nations`). Campaign sieges are deliberately kept abstract/excluded per P3 scope; see [docs/CAPABILITY_REPORT.md](CAPABILITY_REPORT.md).
+
 # Crown of Nations — Milestone 06: Kingdom Military Identity and Playable Enemy Sieges
 
 ## Actual changes

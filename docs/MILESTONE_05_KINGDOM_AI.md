@@ -1,3 +1,6 @@
+> [!NOTE]
+> **Historical Archive Document:** Early 44-faction / 23-event milestone (`Crown of Nations`). For current canonical counts (`122` realms, `3,051+18` events, `437+56` decisions), see [docs/CAPABILITY_REPORT.md](CAPABILITY_REPORT.md).
+
 # Milestone 05 — Kingdom AI, Court, Trade and Campaign Content
 
 ## Delivered in the existing playable Crown of Nations: 1450 game
