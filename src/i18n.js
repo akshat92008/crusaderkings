@@ -28,7 +28,7 @@ export const BASE_STRINGS = Object.freeze({
   'nav.court': 'Court & Vassals',
   'nav.economy': 'Economy',
   'nav.diplomacy': 'Diplomacy',
-  'nav.military': 'War & Army',
+  'nav.military': 'Military',
   'nav.chronicle': 'Chronicle',
   'nav.hometown': 'Capital',
   'nav.search': 'Search',

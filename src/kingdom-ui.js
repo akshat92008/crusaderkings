@@ -85,14 +85,13 @@ function decision(action,name,desc,price){const icon={audience:'diplomacy',stewa
   }
  const royal=g.politics?.people?.[g.politics?.realms?.[g.player]?.ruler];
  const heir=adults.find(p=>p.name===c.heir.name)||Object.values(g.politics?.people||{}).find(p=>p.alive&&p.realm===g.player&&p.name===c.heir.name);
- const royalCard=(person,label,name)=>'<div class="court-royal-person"><small>'+esc(label)+'</small>'+(person?portrait(person,esc):'<img class="court-vacant-portrait" src="assets/ui-v2/icons/painted-crown.png" alt="">')+'<b>'+(person?characterLink(person,esc):esc(name||'Unassigned'))+'</b></div>';
- let html='<div class="label">THE ROYAL HOUSE</div><div class="court-royal-gallery">'+royalCard(royal,'Sovereign',c.ruler.name)+royalCard(heir,'Designated heir',c.heir.name)+'</div>'+
-  '<div class="rule"><h3>'+assetImage(dynastyArt(g.politics?.people?.[g.politics?.realms?.[g.player]?.ruler]),'dynasty-emblem')+esc(c.dynasty)+'</h3><div class="statlist">'+
-  stat('Sovereign',characterLink(g.politics?.people?.[g.politics?.realms?.[g.player]?.ruler],esc,c.ruler.name))+stat('Ruler age',fmt(c.ruler.age))+
-  stat('Designated heir',esc(c.heir.name))+stat('Heir age',fmt(c.heir.age))+
+ const consort=g.politics?.people?.[royal?.spouse];
+ let html='<div class="label">THE ROYAL HOUSE</div><div class="royal-household court-royal-gallery">'+
+  royalPortrait(royal?{...royal,_isRuler:true}:null,'Sovereign',esc)+royalPortrait(consort,'Consort',esc)+royalPortrait(heir,'Designated heir',esc)+'</div>'+
+  '<details class="rule"><summary>'+esc(c.dynasty)+'</summary><div class="statlist">'+
   stat('Stewardship',fmt(c.ruler.stewardship)+'/5')+stat('Martial ability',fmt(c.ruler.martial)+'/5')+
   stat('Diplomatic ability',fmt(c.ruler.diplomacy)+'/5')+stat('Successions',fmt(c.successions))+
-  '</div></div>'+section('ROYAL ADVISORS')+
+  '</div></details>'+section('ROYAL ADVISORS')+
   '<div class="rule"><div class="statlist">'+stat('Chief steward',fmt(c.steward)+'/5')+stat('Royal marshal',fmt(c.marshal)+'/5')+
   stat('Prestige',fmt(f.prestige))+stat('Legitimacy',fmt(f.legitimacy)+'%')+stat('Technology',fmt(f.tech)+'/10')+'</div></div>'+
   section('ISSUE A COURT DECISION')+'<div class="decision-list">'+
@@ -626,8 +625,20 @@ export function renderIdentity(g,world,esc){
  const techSource=g.economy?.tech?.[realm]||g.identity?.tech?.[realm]||g.tech?.realms?.[realm]||{};
  const baseTech=(g.factions[realm]?.tech||0)*0.4+(s.innovations?.length||0)*0.35;
  const tracks=[['military_org','Military Organization','Increases levy morale, organization & supply'],['construction','Construction & Fortification','Reduces building costs and strengthens holdings'],['agriculture','Agrarian Economy','Improves food output and population recovery'],['trade','Commercial Networks','Increases trade route yield and merchant revenue'],['legal_admin','Legal & Administration','Raises domain limit and tax efficiency'],['cultural_dev','Cultural & Scholarship','Accelerates research and institutional trust'],['naval_tech','Naval Architecture','Improves fleet speed, capacity and port trade']];
- html+=section('REGIONAL TECHNOLOGY TRACKS')+'<p class="paragraph">Seven regional technologies advance and diffuse passively across neighboring provinces.</p>';
- for(const [tid,tname,tdesc] of tracks){const entry=techSource[tid];const lv=typeof entry==='number'?entry:entry?.level??Math.min(10,Math.floor(baseTech));const prog=typeof entry==='object'&&entry?Math.round(entry.progress??0):Math.round((baseTech-Math.floor(baseTech))*100);html+='<div class="rule"><b>'+esc(tname)+' · Lv. '+lv+'/10</b><div class="smallnote">'+esc(tdesc)+' · Spread '+prog+'%</div><div class="tech-bar"><div style="width:'+Math.max(4,Math.min(100,prog||lv*10))+'%"></div></div></div>';}
+ html+=section('REGIONAL TECHNOLOGY TRACKS')+'<div class="research-tracks">';
+ const trackArt={military_org:'war',construction:'build',agriculture:'food',trade:'trade',legal_admin:'crown',cultural_dev:'tech',naval_tech:'truce'};
+ for(const [tid,tname,tdesc] of tracks){
+  const entry=techSource[tid];
+  const level=typeof entry==='number'?entry:entry?.level??Math.min(10,Math.floor(baseTech));
+  const progress=typeof entry==='object'&&entry?Math.round(entry.progress??0):Math.round((baseTech-Math.floor(baseTech))*100);
+  html+=`<div class="research-track">
+   <img src="assets/ui-v2/icons/painted-${trackArt[tid]}.png" alt="" loading="lazy">
+   <div><b>${esc(tname)}</b><small>${esc(tdesc)}</small>
+   <progress max="100" value="${Math.max(0,Math.min(100,progress))}" aria-label="${esc(tname)} spread">${progress}%</progress></div>
+   <span>Lv. ${level}/10<small>${progress}% spread</small></span>
+  </div>`;
+ }
+ html+='</div>';
  return html;
 }
 
@@ -636,13 +647,16 @@ export function renderIntrigue(g,esc){
  if(!s)return '';
  const btn=(type,id,label,input='')=>'<button class="rowbtn" data-action="intrigue" data-type="'+esc(type)+'" data-id="'+esc(id)+'" data-input="'+esc(input)+'">'+esc(label)+'</button>';
  const options=people=>people.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+' · '+esc(g.factions[p.realm]?.name||p.realm)+'</option>').join('');
- let html=section('CHARACTER INTRIGUE')+'<details class="rule"><summary>Plots, secrets and counterespionage ('+Object.keys(PLOTS).length+' schemes)</summary><p class="paragraph">Run one controlled scheme in each category: personal, political and hostile. Agents increase success but may expose hostile schemes.</p>';
  const active=activePlots(g,realm);
+ const threats=knownThreats(g,realm);
+ const hooks=heldHooks(g,realm),whispers=courtWhispers(g,realm),secrets=knownSecrets(g,realm);
+ let html=section('CHARACTER INTRIGUE')+`<div class="intrigue-overview">
+  ${[['spymaster','Active schemes',active.length],['legitimacy','Hooks',hooks.length],['war','Known threats',threats.length]].map(([art,label,value])=>`<div><img src="assets/ui-v2/icons/painted-${art}.png" alt=""><b>${value}</b><small>${label}</small></div>`).join('')}
+ </div>`+'<details class="rule"><summary>Plots, secrets and counterespionage ('+Object.keys(PLOTS).length+' schemes)</summary><p class="paragraph">Run one controlled scheme in each category: personal, political and hostile. Agents increase success but may expose hostile schemes.</p>';
  for(const p of active){const odds=plotOdds(g,p),field='agent-'+p.id,agents=agentOptions(g,p),approach=schemeApproachView(g,p),aid='approach-'+p.id;html+='<div class="rule"><b>'+esc(PLOTS[p.kind].name)+' · '+esc(name(p.target))+'</b><div class="smallnote">'+Math.max(0,p.due-g.turn)+' months · '+odds.chance+'% success · '+odds.exposure+'% exposure · '+p.agents.length+'/3 agents · preparation '+(p.preparation||0)+'</div>'+ (agents.length&&p.agents.length<3?'<select class="select" id="'+field+'">'+options(agents)+'</select>'+btn('agent',p.id,'Recruit agent (60g)',field):'') +'<p class="smallnote">Spent '+(p.spent??PLOTS[p.kind].cost)+'g · Approach '+esc(approach.options.find(x=>x.id===approach.selected)?.name||'Not selected')+'</p>'+(!approach.selected&&approach.options.some(x=>x.ready)?'<select class="select" id="'+aid+'">'+approach.options.filter(x=>x.ready).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+' · '+x.cost+'g · Success '+(x.chance>=0?'+':'')+x.chance+' · Exposure '+(x.exposure>=0?'+':'')+x.exposure+' · '+(x.months>=0?'+':'')+x.months+' months</option>').join('')+'</select>'+btn('approach',p.id,'Commit approach',aid):'')+(p.agents.length?'<select class="select" id="release-'+p.id+'">'+p.agents.map(id=>'<option value="'+esc(id)+'">'+esc(name(id))+'</option>').join('')+'</select>'+btn('release-agent',p.id,'Release selected agent','release-'+p.id):'')+btn('prepare',p.id,'Review preparations (80g)')+btn('cancel',p.id,'Abandon plot')+'</div>';}
  for(const [id,d] of Object.entries(PLOTS)){if(!canStartPlot(g,realm,id))continue;const field='plot-'+id,targets=plotTargets(g,realm,id);if(targets.length)html+='<div class="rule"><b>'+esc(d.name)+'</b><div class="smallnote">' +esc(plotCategory(id))+' · '+d.cost+'g · '+d.months+' months</div><select class="select" id="'+field+'">'+options(targets)+'</select>'+btn('start',id,'Begin plot',field)+'</div>';}
- const network=networkView(g,realm);html+='<div class="rule"><b>Intelligence network</b><p class="paragraph">Retained contacts cost 10g per quarter and can assist controlled schemes.</p>';for(const x of network.members)html+='<div class="smallnote">'+esc(x.name)+' · '+esc(x.motive)+'</div>'+btn('network-dismiss',x.id,'Release contact');if(network.canRecruit&&network.candidates.length)html+='<select class="select" id="intrigue-network-contact">'+network.candidates.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+' · '+esc(agentMotive(g,realm,p.id))+'</option>').join('')+'</select><button class="rowbtn" data-action="intrigue" data-type="network-recruit" data-id="" data-input="intrigue-network-contact">Retain contact (80g)</button>';html+='</div>';for(const p of knownThreats(g,realm))html+='<div class="rule"><b>Discovered foreign scheme</b><p class="paragraph">'+esc(PLOTS[p.kind].name)+' · target '+esc(name(p.target))+' · '+Math.max(0,p.due-g.turn)+' months</p>'+(p.disrupted?'<div class="smallnote">Disrupted</div>':btn('disrupt',p.id,'Disrupt scheme (90g)'))+'</div>';
+ const network=networkView(g,realm);html+='<div class="rule"><b>Intelligence network</b><p class="paragraph">Retained contacts cost 10g per quarter and can assist controlled schemes.</p>';for(const x of network.members)html+='<div class="smallnote">'+esc(x.name)+' · '+esc(x.motive)+'</div>'+btn('network-dismiss',x.id,'Release contact');if(network.canRecruit&&network.candidates.length)html+='<select class="select" id="intrigue-network-contact">'+network.candidates.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+' · '+esc(agentMotive(g,realm,p.id))+'</option>').join('')+'</select><button class="rowbtn" data-action="intrigue" data-type="network-recruit" data-id="" data-input="intrigue-network-contact">Retain contact (80g)</button>';html+='</div>';for(const p of threats)html+='<div class="rule"><b>Discovered foreign scheme</b><p class="paragraph">'+esc(PLOTS[p.kind].name)+' · target '+esc(name(p.target))+' · '+Math.max(0,p.due-g.turn)+' months</p>'+(p.disrupted?'<div class="smallnote">Disrupted</div>':btn('disrupt',p.id,'Disrupt scheme (90g)'))+'</div>';
  html+='<div class="rule"><b>Counterespionage</b><p class="paragraph">'+Math.max(0,(s.security[realm]?.until||0)-g.turn)+' months remaining.</p>'+btn('security','','Strengthen security (120g)')+'</div>';
- const hooks=heldHooks(g,realm),whispers=courtWhispers(g,realm),secrets=knownSecrets(g,realm);
  html+='<div class="rule"><b>SPYMASTER SECRET &amp; HOOK REPORT</b><div class="smallnote">'+hooks.length+' active hook(s) · '+secrets.length+' known secret(s) · '+whispers.length+' court whisper(s)</div>';
  if(hooks.length){
   for(const hk of hooks){
@@ -820,7 +834,52 @@ export function renderCharacter(g,world,id,esc){const x=characterContext(g,id);i
  const ageInfo=characterAgeStage(p.age);
  const gene=geneticAppearance(p,g.politics?.people);
  const geneHtml=gene?'<div class="smallnote" style="margin-top:4px"><span class="gene-badge">Eyes: '+esc(gene.eyes)+'</span><span class="gene-badge">Hair: '+esc(gene.hair)+'</span><span class="gene-badge">'+esc(gene.feature)+'</span>'+(gene.resembles?'<span class="gene-badge">Resembles '+esc(gene.resembles)+'</span>':'')+'</div>':'';
- let h='<button class="rowbtn" data-character-back>‹ Back to previous screen</button>'+renderPinButton(g,'character',p.id,esc)+'<button class="rowbtn" data-quick-character="'+esc(p.id)+'">Quick actions ▾</button><div class="v2-char-quickbar" role="group" aria-label="Character quick links">'+sectionLink('council','Council',esc)+sectionLink('dynasty','Dynasty',esc)+(p.realm!==g.player&&p.realm!=='independent'?'<button class="smallbtn" data-action="show-diplomacy" data-target="'+esc(p.realm)+'">Diplomacy</button>':'')+'</div><div class="character-hero '+esc(ageInfo.cssClass)+'">'+portrait(p,esc)+assetImage(dynastyArt(p),'dynasty-emblem')+'<span class="eyebrow">'+esc(g.factions[p.realm]?.name||p.realm)+'</span><h2>'+esc(p.name)+'</h2><p>'+esc(p.house)+' · '+p.age+' years <span class="age-stage-badge '+esc(ageInfo.cssClass)+'">'+esc(ageInfo.label)+'</span> · '+(p.alive?(x.prisoner?'Imprisoned':'Living'):'Deceased'+(p.deathReason?' — '+esc(p.deathReason):''))+(x.sovereign?' · Sovereign':'')+'</p>'+geneHtml+(eduTrait?'<p class="smallnote">Education: '+esc(eduTrait)+'</p>':'')+'<p>'+traitChips+(congen.length?' '+congen.map(t=>'<span class="trait-chip" data-tooltip="Born congenital trait">'+esc(t)+'<span class="trait-cat-badge">born</span></span>').join(' '):'')+'</p>'+(p.alive?'<div class="stress-meter"><div class="stress-meter-head"><span><b>Stress</b> · '+stressVal+'/300</span><span>'+esc(stressLabel)+'</span></div><div class="stress-bar '+stressClass+'"><span style="width:'+stressPct+'%"></span></div></div>':'')+'</div>'+(dna?'<details class="rule expert-detail"><summary>Character records</summary><p class="smallnote">Genetic identifier: '+esc(dna.slice(0,8))+'</p></details>':'')+(cBls.length?'<div class="rule"><b>Dynastic Bloodlines</b>'+cBls.map(bl=>'<p class="smallnote">'+esc(bl.name)+' (+'+(bl.vassalOpinion||0)+' opinion · +'+(bl.prestigeMonthly||0)+' prestige/mo)</p>').join('')+'</div>':'')+'<div class="character-skills">'+Object.entries(p.skills||{}).map(([skill,value])=>'<div data-skill="'+esc(skill)+'" data-tooltip="'+esc(skill+': '+value+'/5')+'"><small>'+artIcon('skills',skill)+esc(skill)+'</small><b>'+value+'/5</b></div>').join('')+'</div>';
+ const realm=g.factions[p.realm];
+ const household=[
+  ['Consort',p.spouse],
+  ['Expected heir',x.sovereign?successionPreview(g,p.realm)?.id:null]
+ ].filter(([,personId])=>personId&&g.politics.people[personId]);
+ const family=x.family.filter(member=>!household.some(([,personId])=>personId===member.id));
+ const skillLabels={diplomacy:'Diplomacy',martial:'Martial',stewardship:'Stewardship',intrigue:'Intrigue',learning:'Learning'};
+ const skills=Object.entries(p.skills||{}).map(([skill,value])=>`<div data-skill="${esc(skill)}">
+  <dt>${artIcon('skills',skill)}${esc(skillLabels[skill]||skill)}</dt><dd>${value}/5</dd>
+ </div>`).join('');
+ let h=`<section class="character-hero character-folio ${esc(ageInfo.cssClass)}">
+  <div class="folio-identity">
+   <div class="folio-sitter">
+    ${portrait(x.sovereign?{...p,_isRuler:true}:p,esc)}
+    ${assetImage(dynastyArt(p),'folio-shield')}
+   </div>
+   <div class="folio-name">
+    <small>${esc(realm?.name||p.realm)}</small>
+    <h2>${esc(p.name)}</h2>
+    <p>${esc(p.house)} · ${p.age} years${x.sovereign?' · Sovereign':''}</p>
+    ${!p.alive?`<p>Deceased${p.deathReason?' · '+esc(p.deathReason):''}</p>`:x.prisoner?'<p>Imprisoned</p>':''}
+    ${traitChips?'<div class="folio-traits">'+traitChips+'</div>':''}
+   </div>
+  </div>
+  ${skills?'<dl class="character-skills folio-metrics" aria-label="Character skills">'+skills+'</dl>':''}
+  ${household.length?'<div class="folio-household">'+household.map(([label,personId])=>royalPortrait(g.politics.people[personId],label,esc)).join('')+'</div>':''}
+ </section>
+ <div class="folio-actions">
+  <button type="button" class="rowbtn" data-character-back>‹ Back</button>
+  ${renderPinButton(g,'character',p.id,esc)}
+  <button type="button" class="rowbtn" data-quick-character="${esc(p.id)}">Quick actions ▾</button>
+ </div>
+ <div class="v2-char-quickbar" role="group" aria-label="Character quick links">
+  ${sectionLink('council','Council',esc)}${sectionLink('dynasty','Dynasty',esc)}
+  ${realm&&p.realm!==g.player&&p.realm!=='independent'?'<button class="smallbtn" data-action="show-diplomacy" data-target="'+esc(p.realm)+'">Diplomacy</button>':''}
+ </div>
+ ${family.length?section('FAMILY')+'<div class="folio-family">'+family.map(({id,relation})=>royalPortrait(g.politics.people[id],relation,esc)).join('')+'</div>':''}
+ <details class="rule">
+  <summary>Character records</summary>
+  <p class="smallnote">${esc(ageInfo.label)}${eduTrait?' · Education: '+esc(eduTrait):''}</p>
+  ${geneHtml}
+  ${congen.length?'<p class="smallnote">Congenital traits: '+congen.map(esc).join(', ')+'</p>':''}
+  ${dna?'<p class="smallnote">Genetic identifier: '+esc(dna.slice(0,8))+'</p>':''}
+  ${cBls.map(bl=>'<p class="smallnote">'+esc(bl.name)+' · +'+(bl.vassalOpinion||0)+' opinion · +'+(bl.prestigeMonthly||0)+' prestige/mo</p>').join('')}
+ </details>
+ ${p.alive?`<div class="stress-meter"><div class="stress-meter-head"><span><b>Stress</b> · ${stressVal}/300</span><span>${esc(stressLabel)}</span></div><div class="stress-bar ${stressClass}"><span style="width:${stressPct}%"></span></div></div>`:''}`;
  if(x.own&&p.alive&&p.age<16){
   const focusId='child-focus-'+p.id,curFocus=p.childhoodFocus||'etiquette';
   h+='<div class="rule"><b>Childhood Education Focus</b><p class="smallnote">Current: '+esc(CHILDHOOD_FOCUSES[curFocus]?.name||curFocus)+' (determines age-16 education tier)</p><select class="select" id="'+esc(focusId)+'">'+Object.entries(CHILDHOOD_FOCUSES).map(([k,fd])=>'<option value="'+esc(k)+'" '+(curFocus===k?'selected':'')+'>'+esc(fd.name)+' ('+esc(fd.skill)+')</option>').join('')+'</select><button class="rowbtn" data-action="deep" data-type="child-focus" data-id="'+esc(p.id)+'" data-input="'+esc(focusId)+'">Set Childhood Focus</button></div>';
@@ -830,7 +889,6 @@ export function renderCharacter(g,world,id,esc){const x=characterContext(g,id);i
  if(bondGroups.length)h+='<div class="rule"><b>Personal bonds</b>'+bondGroups.map(([label,ids])=>'<p class="smallnote">'+esc(label)+': '+ids.map(bid=>link(bid)).join(', ')+'</p>').join('')+'</div>';if(x.own&&x.canServe&&p.id!==s.ruler&&g.politics.people[s.ruler].age>=18)h+='<div class="rule">'+btn('politics','personal-gift',p.id,'Personal gift (40 personal gold)')+btn('politics','personal-patronage',p.id,'Sponsor patronage (120 treasury gold)')+btn('politics','personal-rebuke',p.id,'Public rebuke (5 influence)')+'<p class="smallnote">Personal actions have a shared yearly cooldown and affect political relationships.</p></div>';
  h+=renderPersonalLife(g,p,esc);
  if(p.id!==s.ruler)h+='<p class="paragraph">Opinion of your ruler: '+personalOpinion(g,s.ruler,p.id)+'</p>';
- h+=section('FAMILY')+(x.family.length?x.family.map(y=>'<div class="rule illustrated-family-member"><small>'+esc(y.relation)+'</small>'+(g.politics.people[y.id]?charCard(g.politics.people[y.id],esc):link(y.id))+'</div>').join(''):'<p class="paragraph">No recorded close relatives.</p>');
  const contract=marriageContract(g,id),divorce=divorceTerms(g,id);if(contract){h+='<div class="rule"><b>Marriage contract</b><p class="smallnote">'+esc(contract.lineage==='maternal'?'Maternal house':'Paternal house')+' · Settlement '+(contract.settlement||0)+' gold</p>'+(x.own&&x.canServe&&!divorce.reason?btn('politics','divorce',id,'Dissolve marriage (120g, 15 prestige)'):divorce.reason?'<p class="smallnote">'+esc(divorce.reason)+'</p>':'')+'</div>';}
  const promise=activeBetrothal(g,id);
  if(promise){
@@ -915,31 +973,41 @@ export function renderProvinceLord(g,world,id,esc){
  }
  return out+'</div>';
 }
-export function renderProvinceBanner(game, province, esc) {
- const state = game.provinces[province.id];
- const realm = game.factions[state?.owner];
- const art = provinceArt(province, realm);
- const flag = provinceFlag(province, realm) || realmEmblem(realm);
- const holding = game.politics?.holdings?.[province.id];
- const lord = game.politics?.people?.[holding?.lord || game.politics?.realms?.[realm?.id]?.ruler];
- const local = game.civic?.provinces?.[province.id];
- const prosperity = ['Depressed','Stable','Thriving','Booming'][getProvinceProsperity(game, province.id)];
- const occupier = occupation(game, province.id);
- const place = [province.terrain, holding?.culture || local?.culture, holding?.faith || local?.faith || local?.religion].filter(Boolean);
+export function renderProvinceBanner(game, province, esc, {name=province.name,own=false}={}) {
+ const state=game.provinces[province.id];
+ const realm=game.factions[state?.owner];
+ const art=provinceArt(province,realm);
+ const flag=provinceFlag(province,realm)||realmEmblem(realm);
+ const holding=game.politics?.holdings?.[province.id];
+ const lord=game.politics?.people?.[holding?.lord||game.politics?.realms?.[realm?.id]?.ruler];
+ const local=game.civic?.provinces?.[province.id];
+ const prosperity=['Depressed','Stable','Thriving','Booming'][getProvinceProsperity(game,province.id)];
+ const occupier=occupation(game,province.id);
+ const place=[province.terrain,holding?.culture||local?.culture,holding?.faith||local?.faith||local?.religion,prosperity].filter(Boolean);
  return `<figure class="province-banner${occupier?' occupied':''}">
   ${assetImage(art,'province-landscape')}
-  <figcaption>${assetImage(flag,'province-emblem')}<div>
-   <b>${esc(prosperity)}</b>
-   <small>${esc(place.join(' · '))}</small>
-   ${occupier?`<small class="occupier">Occupied by ${esc(game.factions[occupier.by]?.name || occupier.by)}</small>`:''}
-  </div>${lord?`<div class="province-lord-mark">${portrait(lord,esc)}${characterLink(lord,esc)}</div>`:''}</figcaption>
+  <figcaption>
+   ${assetImage(flag,'province-emblem')}
+   <div class="province-caption">
+    <small>${esc(realm?.name||'Independent polities')}${own?' · Your realm':''}</small>
+    <h2>${esc(name)}</h2>
+    <small>${esc(place.join(' · '))}</small>
+    ${occupier?`<small class="occupier">Occupied by ${esc(game.factions[occupier.by]?.name||occupier.by)}</small>`:''}
+   </div>
+   ${lord?royalPortrait(lord,'Local lord',esc):''}
+  </figcaption>
  </figure>`;
 }
 
-function royalPortrait(person, label, esc) {
- if (!person) return `<article class="royal-person empty"><small>${esc(label)}</small><strong>None</strong></article>`;
- return `<article class="royal-person">${portrait(person,esc)}<div><small>${esc(label)}</small>
-  ${characterLink(person,esc)}<small>${esc(person.house || '')} · ${person.age} years</small></div></article>`;
+function royalPortrait(person,label,esc) {
+ if(!person)return `<div class="royal-person empty">
+  <span class="portrait-mark"><img src="assets/ui-v2/icons/painted-crown.png" alt=""></span>
+  <small>${esc(label)}</small><span>None</span>
+ </div>`;
+ return `<button type="button" class="royal-person" data-character="${esc(person.id)}">
+  ${portrait(person,esc)}
+  <small>${esc(label)}</small><strong>${esc(person.name)}</strong>
+ </button>`;
 }
 
 export function renderCampaignHub(game, esc) {
@@ -967,7 +1035,7 @@ export function renderCampaignHub(game, esc) {
  const skills = [['diplomacy','Diplomacy'],['martial','Martial'],['stewardship','Stewardship'],['intrigue','Intrigue'],['learning','Learning']];
  return `<section class="royal-overview campaign-hub" aria-label="Your kingdom">
   <header>${assetImage(realmEmblem(realm),'crown-shield')}<div><small>${esc(realm.government || '')}</small><h2>${esc(realm.name)}</h2></div></header>
-  <div class="royal-household">${royalPortrait(ruler,'Sovereign',esc)}${royalPortrait(consort,'Consort',esc)}${royalPortrait(heir,'Expected heir',esc)}</div>
+  <div class="royal-household">${royalPortrait(ruler?{...ruler,_isRuler:true}:null,'Sovereign',esc)}${royalPortrait(consort,'Consort',esc)}${royalPortrait(heir,'Expected heir',esc)}</div>
   ${ruler?`<dl class="royal-attributes">${skills.map(([key,label])=>`<div><dt>${artIcon('skills',key)} ${label}</dt><dd>${ruler.skills?.[key] ?? '—'}</dd></div>`).join('')}</dl>${traits.length?`<ul class="crown-traits">${traits.map(trait=>`<li>${traitIcon(trait)} ${esc(trait)}</li>`).join('')}</ul>`:''}`:''}
   <dl class="royal-vitals">${stats.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
   ${ambition&&goal?`<p class="royal-ambition">${esc(ambition.name)} · ${goal.value} / ${goal.target}</p>`:''}
@@ -985,7 +1053,10 @@ export function renderDiplomacyFacing(game, target, esc, allianceTermsObj, nonAg
  const rel=ours?.relations?.[target] || 0;
  const stance=ours?.atWarWith?.includes(target)?'At War':ours?.treaties?.[target]==='alliance'?'Allied':rel>=35?'Friendly':rel<=-25?'Hostile':'Neutral';
  const meterPct=Math.max(0,Math.min(100,Math.round((rel+100)/2)));
- const sideCard=(realmObj,person,sideLabel)=>`<div class="v2-diplo-side">${assetImage(realmEmblem(realmObj),'diplomatic-realm-emblem')}${portrait(person||{name:realmObj?.name,realm:realmObj?.id},esc)}<b>${esc(realmObj?.name||'Realm')}</b><small>${esc(person?.name||sideLabel)}</small></div>`;
+ const sideCard=(realmObj,person,sideLabel)=>`<div class="v2-diplo-side">
+  ${assetImage(realmEmblem(realmObj),'diplomatic-realm-emblem')}
+  ${royalPortrait(person?{...person,_isRuler:true}:null,realmObj?.name||sideLabel,esc)}
+ </div>`;
  const hint=[];
  if(allianceTermsObj)hint.push('Alliance: '+(allianceTermsObj.accepted?'Likely':'Unlikely')+' ('+allianceTermsObj.score+'/'+allianceTermsObj.threshold+')');
  if(nonAggressionTermsObj)hint.push('Pact: '+(nonAggressionTermsObj.accepted?'Likely':'Unlikely'));
@@ -1040,10 +1111,14 @@ export function renderProvinceConnections(g,world,id,esc){const p=g.provinces[id
  return out;}
 
 const portrait=(p,esc)=>{const a=portraitMark(p),ageInfo=characterAgeStage(p?.age??25);return '<span class="portrait-mark '+ageInfo.cssClass+'" style="background:'+a.color+'">'+(portraitImage(p)||esc(a.initials))+'</span>';};
-const charCard=(p,esc,detail='')=>'<div class="person-row">'+portrait(p,esc)+'<div>'+characterLink(p,esc)+'<small>'+esc(detail||p.house||'')+'</small></div></div>';
+const charCard=(p,esc,detail='')=>`<button type="button" class="person-row portrait-link" data-character="${esc(p.id)}">
+ ${portrait(p,esc)}<span><strong>${esc(p.name)}</strong><small>${esc(detail||p.house||'')}</small></span>
+</button>`;
 export function renderCharacterDirectory(g,esc,state){const rows=characterDirectory(g,state),skills=['martial','diplomacy','stewardship','intrigue','learning'];return section('CHARACTER FINDER')+'<div class="directory-controls"><input id="people-query" type="search" placeholder="Search people, houses or traits" aria-label="Search characters" value="'+esc(state.query)+'"><select id="people-scope" class="select" aria-label="Character scope">'+[['court','Your realm'],['family','Your dynasty'],['foreign','Foreign characters'],['all','All characters']].map(([id,n])=>'<option value="'+id+'" '+(state.scope===id?'selected':'')+'>'+n+'</option>').join('')+'</select><select id="people-sort" class="select" aria-label="Sort characters">'+['name','age',...skills].map(id=>'<option value="'+id+'" '+(state.sort===id?'selected':'')+'>'+id.charAt(0).toUpperCase()+id.slice(1)+'</option>').join('')+'</select></div><p class="smallnote">'+rows.length+' matching characters'+(rows.length>80?' · first 80 shown; narrow search':'')+'</p><div class="directory-list">'+rows.slice(0,80).map(p=>charCard(p,esc,p.age+'y · '+(g.factions[p.realm]?.name||p.realm)+' · Martial '+p.skills.martial+' · Diplomacy '+p.skills.diplomacy)).join('')+'</div>';}
 export function renderDynasty(g,esc){const p=g.politics,s=p.realms[g.player],r=p.people[s.ruler],heir=successionPreview(g,g.player),coa=getRealmCoA(g,g.player),node=id=>p.people[id]?charCard(p.people[id],esc,p.people[id].age+'y · '+(p.people[id].alive?'Living':'Deceased')+(heir?.id===id?' · HEIR':'')+(p.people[id].bastard?' · Bastard':'')+(crownExcluded(p.people[id],g.player)?' · Crown rights revoked':'')):'',row=(label,ids)=>'<div class="family-generation"><small>'+label+'</small>'+ids.map(node).join('')+'</div>';const line=successionCandidates(g,g.player),election=['elective','tanistry','patrician_elective'].includes(s.law)?electionView(g,g.player):null,ballot=election?section('CROWN ELECTION')+'<div class="rule"><p class="paragraph">Landed electors and councillors vote independently. Your nomination influences your own vote and supporters.</p>'+election.candidates.slice(0,20).map(x=>'<div class="rule">'+characterLink(p.people[x.id],esc)+' · '+x.votes+' votes'+(x.id===election.nominee?' · Nominated':'')+(x.id===election.winner?' · Leading':'')+contextualButton('politics','nominate-successor',x.id,'Nominate',esc)+'</div>').join('')+'<details><summary>Elector votes ('+election.electors.length+')</summary>'+election.electors.map(x=>'<p class="smallnote">'+characterLink(p.people[x.id],esc)+' → '+characterLink(p.people[x.vote],esc)+' · Weight '+x.weight+'</p>').join('')+'</details></div>':section('LINE OF SUCCESSION')+'<div class="rule">'+(line.length?line.slice(0,12).map((x,i)=>'<p class="smallnote">'+(i+1)+'. '+characterLink(x,esc)+'</p>').join(''):'<p class="paragraph">No eligible dynastic successor.</p>')+'</div>';const bastards=(r.children||[]).map(id=>p.people[id]).filter(c=>c?.alive&&c.bastard);const heldTitles=titleList(g,g.player).filter(t=>t.holder===r.id&&['crown','kingdom','duchy','regional','empire'].includes(t.tier));const houseBls=characterBloodlines(g,r.id)||[],treeHtml=renderLineage(g,r,heir,esc);return section('DYNASTY AND SUCCESSION')+renderPersonalUnions(g,esc)+'<div class="rule"><div class="legacy-coa-head">'+renderCoASvg(coa,{size:54,showMotto:true,esc})+'<div><h3>'+esc(r.house)+'</h3><p class="paragraph">Succession: '+esc(s.law)+' · '+esc(GENDER_LAWS[crownPolicy(g,g.player).gender])+' · '+esc(FAITH_LAWS[crownPolicy(g,g.player).faith])+' · Expected heir: '+characterLink(heir,esc)+'</p></div></div>'+(houseBls.length?'<div class="smallnote">Bloodlines: '+houseBls.map(b=>esc(b.name)).join(' · ')+'</div>':'')+(bastards.length?bastards.map(b=>contextualButton('politics','legitimize',b.id,'Legitimize '+b.name,esc)).join(''):'')+(heldTitles.length>1?'<details><summary>Per-title succession laws ('+heldTitles.length+')</summary>'+heldTitles.map(t=>'<div class="smallnote">'+esc(t.name)+' · '+esc(titleSuccessionLaw(g,t.id))+' '+['eldest','youngest','partition','seniority','elective'].filter(l=>l!==titleSuccessionLaw(g,t.id)).map(l=>'<button class="rowbtn" data-action="politics" data-type="title-law" data-id="'+esc(t.id)+'" data-extra="'+esc(l)+'">Set '+esc(l)+'</button>').join('')+'</div>').join('')+'</details>':'')+'</div>'+treeHtml+renderCoAStudio(g,esc,g.player)+renderRegency(g,esc)+ballot+'<details class="rule"><summary>Family and inheritance status</summary>'+row('Parents',r.parents||[])+row('Sovereign and consort',[r.id,r.spouse].filter(Boolean))+row('Children',r.children||[])+row('Grandchildren',(r.children||[]).flatMap(id=>p.people[id]?.children||[]))+'</details>'+sectionLink('court','Marriage arrangements and succession laws',esc,'SUCCESSION LAW');}
-export function renderCouncilDirectory(g,esc,world){const p=g.politics,s=p.realms[g.player],r=p.people[s.ruler],skills={chancellor:'diplomacy',marshal:'martial',steward:'stewardship',spymaster:'intrigue',scholar:'learning'},duties={chancellor:'Foreign relations and political negotiations',marshal:'Military training and levies',steward:'Tax efficiency and administration',spymaster:'Intelligence and schemes',scholar:'Scholarship and community reconciliation'},busy=new Set([...Object.values(s.council),...Object.values(g.royalCourt?.realms?.[g.player]?.offices||{}).map(o=>o.person)]);const favors=activeFavors(g,r.id)||[],delegated=!!g.councilTasks?.delegated?.[g.player];return section('ROYAL COUNCIL')+'<div class="rule"><p class="smallnote">Auto-delegation directs idle councilors based on their loyalty & personal agendas.</p>'+contextualButton('council-task','toggle','delegate',delegated?'Disable Council Auto-Delegation':'Enable Council Auto-Delegation',esc)+'</div>'+(favors.length?'<div class="rule"><b>Conclave Favors Owed ('+favors.length+')</b><p class="smallnote">Active favors force councillors to support your law and war votes.</p></div>':'')+Object.entries(s.council).map(([role,id])=>{const skill=skills[role]||'learning',field='council-candidate-'+role,ag=councilorAgenda(g,g.player,role),opts=Object.values(p.people).filter(c=>c.alive&&c.realm===g.player&&c.age>=18&&c.id!==r.id&&!busy.has(c.id)&&!isImprisoned(g,c.id)).sort((a,b)=>b.skills[skill]-a.skills[skill]),hasFav=favors.some(fv=>fv.debtorId===id);const task=g.councilTasks?.realms?.[g.player]?.[role],definition=COUNCIL_TASKS[role]?.[task?.kind],person=p.people[id];
+export function renderCouncilDirectory(g,esc,world){const p=g.politics,s=p.realms[g.player],r=p.people[s.ruler],skills={chancellor:'diplomacy',marshal:'martial',steward:'stewardship',spymaster:'intrigue',scholar:'learning'},duties={chancellor:'Foreign relations and political negotiations',marshal:'Military training and levies',steward:'Tax efficiency and administration',spymaster:'Intelligence and schemes',scholar:'Scholarship and community reconciliation'},busy=new Set([...Object.values(s.council),...Object.values(g.royalCourt?.realms?.[g.player]?.offices||{}).map(o=>o.person)]);const favors=activeFavors(g,r.id)||[],delegated=!!g.councilTasks?.delegated?.[g.player];const seats=Object.entries(s.council);
+ const gallery='<div class="council-gallery">'+seats.map(([role,id])=>royalPortrait(p.people[id],role,esc)).join('')+'</div>';
+ return section('ROYAL COUNCIL')+gallery+'<div class="rule"><p class="smallnote">Auto-delegation directs idle councilors based on their loyalty & personal agendas.</p>'+contextualButton('council-task','toggle','delegate',delegated?'Disable Council Auto-Delegation':'Enable Council Auto-Delegation',esc)+'</div>'+(favors.length?'<div class="rule"><b>Conclave Favors Owed ('+favors.length+')</b><p class="smallnote">Active favors force councillors to support your law and war votes.</p></div>':'')+seats.map(([role,id])=>{const skill=skills[role]||'learning',field='council-candidate-'+role,ag=councilorAgenda(g,g.player,role),opts=Object.values(p.people).filter(c=>c.alive&&c.realm===g.player&&c.age>=18&&c.id!==r.id&&!busy.has(c.id)&&!isImprisoned(g,c.id)).sort((a,b)=>b.skills[skill]-a.skills[skill]),hasFav=favors.some(fv=>fv.debtorId===id);const task=g.councilTasks?.realms?.[g.player]?.[role],definition=COUNCIL_TASKS[role]?.[task?.kind],person=p.people[id];
  const taskLabel=definition?.name||'Awaiting assignment';
  const suggestion=!task&&person&&Object.entries(COUNCIL_TASKS[role]||{}).find(([kind])=>councilTaskTargets(g,g.player,role,kind).length);
  const adv=stewardAdvice(g,world,g.player);
@@ -1074,7 +1149,23 @@ return requests+conflicts+section('CROWN AUTHORITY')+'<div class="rule"><h3>'+es
 
 function renderCouncilAssignments(g,world,role,esc){const r=g.player,t=g.councilTasks?.realms?.[r]?.[role],defs=COUNCIL_TASKS[role]||{},place=id=>world?.provinces?.find(p=>p.id===id)?.name||id;if(t){const d=defs[t.kind],person=g.politics.people[t.person],skill=Math.max(1,person?.skills?.[d?.skill]||1),pct=Math.min(100,Math.round(t.progress/t.required*100));return '<div class="rule"><b>'+esc(d?.name||t.kind)+'</b><p class="smallnote">'+pct+'% complete · approximately '+Math.ceil((t.required-t.progress)/skill)+' months remaining</p><div class="unithealth"><div style="width:'+pct+'%"></div></div>'+contextualButton('council-task','cancel',role,'Cancel assignment',esc)+'</div>';}return '<details class="rule"><summary>Assign council task</summary>'+Object.entries(defs).map(([id,d])=>{const field='task-'+role+'-'+id,targets=councilTaskTargets(g,r,role,id),label=target=>d.target==='foreign'?g.factions[target]?.name:d.target==='realm'?g.factions[r].name:d.target==='army'?place(g.armies[target].province)+' · '+(g.armies[target].infantry+g.armies[target].archers+g.armies[target].cavalry)+' troops':place(target);return '<div class="rule"><b>'+esc(d.name)+'</b><p class="smallnote">'+d.cost+' gold · '+d.months+' months at skill 3</p>'+(targets.length?'<select class="select" id="'+field+'">'+targets.map(x=>'<option value="'+esc(x)+'">'+esc(label(x)||x)+'</option>').join('')+'</select>'+contextualButton('council-task',id,role,'Begin assignment',esc,'',field):'<p class="smallnote">No eligible target.</p>')+'</div>';}).join('')+'</details>';}
 
-export function renderCampaignSearch(g,world,esc,query=''){const rows=campaignSearch(g,world,query);return section('CAMPAIGN FINDER')+'<label for="campaign-query" class="smallnote">Find a character, province, kingdom or management page</label><input id="campaign-query" class="select" type="search" placeholder="Search the campaign" value="'+esc(query)+'"><div class="finder-results">'+(rows.length?rows.map(x=>'<button class="finder-row" '+(x.kind==='page'?'data-priority-tab':x.kind==='province'?'data-province-link':'data-character')+'="'+esc(x.id)+'"><b>'+esc(x.label)+'</b><small>'+esc(x.detail)+'</small></button>').join(''):'<p class="paragraph">No matching results.</p>')+'</div>';}
+export function renderCampaignSearch(g,world,esc,query=''){
+ const rows=campaignSearch(g,world,query);
+ const pageArt={realm:'crown',decrees:'legitimacy',economy:'gold',trade:'trade',characters:'chancellor',dynasty:'prestige',council:'steward',vassals:'crown',political:'spymaster',titles:'build',diplomacy:'diplomacy',military:'war',naval:'truce',stories:'chronicle',identity:'tech',heritage:'prestige',strategy:'marshal',society:'stability',legacy:'prestige',chronicle:'chronicle',court:'chancellor'};
+ const districts=new Map((world?.provinces||[]).map(province=>[province.id,province]));
+ return section('CAMPAIGN FINDER')+`<input id="campaign-query" class="select" type="search"
+  aria-label="Search characters, provinces, realms and management pages"
+  placeholder="Search the campaign" value="${esc(query)}"><div class="finder-results">
+ ${rows.length?rows.map(row=>{
+  const target=row.kind==='page'?'data-priority-tab':row.kind==='province'?'data-province-link':'data-character';
+  let art;
+  if(row.kind==='character')art=portrait(g.politics.people[row.id],esc);
+  else if(row.kind==='province')art=assetImage(provinceArt(districts.get(row.id),g.provinces[row.id]?.owner),'finder-landscape');
+  else art=assetImage('assets/ui-v2/icons/painted-'+(pageArt[row.id]||'chronicle')+'.png','finder-icon');
+  return `<button type="button" class="finder-row" ${target}="${esc(row.id)}">${art}<span><b>${esc(row.label)}</b><small>${esc(row.detail)}</small></span></button>`;
+ }).join(''):'<p class="paragraph">No matching results.</p>'}</div>`;
+}
+
 
 export function renderRegency(g,esc){const r=g.player,x=regencyView(g,r);if(!x)return '';const p=g.politics.people,head=p[x.sovereign],opts=regentCandidates(g,r).filter(c=>c.id!==x.regent),wait=Math.max(0,x.lastAction+6-g.turn);return section('REGENCY AND AUTHORITY')+'<div class="rule"><h3>'+characterLink(p[x.regent],esc)+'</h3><p class="paragraph">'+(head.age<18?'Minority regency':'Entrenched regency')+' · Influence '+x.influence+'/100</p><p class="smallnote">'+(x.influence>=65?'The regent can block wars and reforms, depending on loyalty and personality.':'The crown retains effective control of major decisions.')+'</p>'+(wait?'<p class="smallnote">Negotiations available in '+wait+' months.</p>':contextualButton('politics','regency-concession',x.regent,'Negotiate concession (100g)',esc)+(head.age>=18?contextualButton('politics','regency-assert',x.regent,'Assert authority (20 prestige)',esc):'')+(opts.length&&x.influence<65?'<select class="select" id="regent-candidate">'+opts.map(c=>'<option value="'+esc(c.id)+'">'+esc(p[c.id].name)+'</option>').join('')+'</select>'+contextualButton('politics','regency-replace','', 'Replace regent (120g)',esc,'','regent-candidate'):''))+'</div>';}
 

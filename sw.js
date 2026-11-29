@@ -1,4 +1,4 @@
-const CACHE_NAME = 'reign-1450-v9';
+const CACHE_NAME = 'reign-1450-v10';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -8,6 +8,8 @@ const CORE_ASSETS = [
   './src/ui/v2/shell.css',
   './src/ui/v2/screens.css',
   './src/ui/v2/court-diplomacy.css',
+  './src/ui/v2/illuminated-campaign.css',
+  './src/ui/illustrated-panels.js',
   './src/ui/grand-strategy.css',
   './assets/ui-v2/manifest.json',
   './assets/ui-v2/fonts/SourceSerif4Variable-Roman.woff2',
