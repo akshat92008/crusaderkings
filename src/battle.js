@@ -1596,7 +1596,7 @@ export class BattleGame {
     for (let k = 0; k < this.groups.length; k++) {
       const g = this.groups[k];
       const gy = terrain ? terrainHeight(g.x, g.z, terrain) : 0;
-      if (field) {
+      if (field && !this.ctx.isThreeBattle) {
         const shadow = battleContactShadow(g, terrain);
         if (shadow) obj.push(shadow);
       }

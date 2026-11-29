@@ -241,7 +241,7 @@ export class Hometown3DScene {
    const isSel = occ && occ.key === state.selected;
    const col = isSel ? 0xe4c37e : occ ? 0x627359 : (state.mode === 'build' || state.mode === 'relocate') ? 0x4b8f82 : 0x5c6f46;
    const placing=state.mode==='build'||state.mode==='relocate';
-   const mat = new THREE.MeshLambertMaterial({color:col,transparent:true,opacity:isSel?.50:placing&&!occ?.26:0,depthWrite:false});
+   const mat = new THREE.MeshLambertMaterial({color:col,transparent:true,opacity:isSel ? .50 : (placing&&!occ ? .26 : 0),depthWrite:false});
    const m = new THREE.Mesh(tileGeo, mat);
    m.position.set(wx, 0.05, wz);
    m.userData = {tile: i, key: occ?.key || null};

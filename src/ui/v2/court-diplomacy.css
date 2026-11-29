@@ -1022,3 +1022,7 @@ body.ui-v2 #tab-content .v2-reg-head{display:flex;align-items:center;gap:6px;fle
 body.ui-v2 #tab-content .v2-reg-head img{width:40px;height:40px;object-fit:contain;}
 body.ui-v2 #tab-content .royal-innovation header .game-art-icon{width:42px;height:42px;flex:0 0 42px;}
 body.ui-v2 #tab-content .illustrated-family-member{display:flex;flex-direction:column;gap:4px;}
+
+body.ui-v2 #tab-content .illustrated-regiment-icon{position:relative;display:inline-grid;place-items:center;width:48px;height:48px;flex:0 0 48px;overflow:hidden;border:1px solid #a68b53;border-radius:5px;background:#14181d;}
+body.ui-v2 #tab-content .illustrated-regiment-icon .regiment-sprite-thumb{position:absolute;inset:0;background-size:cover;background-position:center;}
+body.ui-v2 #tab-content .illustrated-regiment-icon svg{position:absolute;width:16px;height:16px;bottom:1px;right:1px;background:#121820b0;border-radius:3px;color:#f5d79b;}

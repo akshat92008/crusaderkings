@@ -30,6 +30,9 @@ function addIcon(node,icon,cls){
 }
 export function decorateCampaignPanel(root){
  if(!root?.querySelectorAll)return;
+ for(const button of root.querySelectorAll('[data-council-task-picker]')){
+  button.addEventListener('click',()=>{const target=button.ownerDocument.getElementById(button.dataset.councilTaskPicker);if(!target)return;for(let p=target.parentElement;p&&p!==root;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;target.focus({preventScroll:true});target.scrollIntoView({block:'nearest'});});
+ }
  for(const node of root.querySelectorAll('.sectiontitle,.label,.statlist > label,.province-facts .fact > label')){
   if(node.closest('.illustrated-councillor,.court-royal-gallery'))continue;
   addIcon(node,paintedIconFor(node.textContent),'campaign-heading-icon');

@@ -389,7 +389,7 @@ async function main() {
     const fam = FAMILIES[familyKey];
     const famDir = path.join(outRoot, familyKey);
     await fs.mkdir(famDir, { recursive: true });
-    runtimeManifest.families[familyKey] = { label: fam.label, roles: {} };
+    runtimeManifest.families[familyKey] = { label: fam.label, roles: {...(runtimeManifest.families[familyKey]?.roles||{})} };
 
     const seenIds = new Map();
     for (const [role, assetId] of Object.entries(fam.units)) {
