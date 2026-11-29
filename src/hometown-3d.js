@@ -2,7 +2,7 @@
  * Three.js 3D Living Capital ("Hometown") Renderer using regional 0 A.D. GLB buildings.
  * Shares Three.js / GLTFLoader / MeshoptDecoder from three-battle.bundle.js (zero bundle duplication).
  */
-import {THREE, GLTFLoader, MeshoptDecoder, KTX2Loader} from './three-battle.bundle.js';
+import {THREE, GLTFLoader, MeshoptDecoder, KTX2Loader, detailedRegionalFamilyForRealm} from './three-battle.bundle.js';
 
 const GRID = 8;
 const TILE = 4.2;
@@ -19,7 +19,8 @@ const FAMILY_LOOKUP = new Map([
 
 export function hometownRegionalFamily(realmId) {
  const id = String(realmId || '').toLowerCase();
- return FAMILY_LOOKUP.get(id) || 'europe';
+ const known=FAMILY_LOOKUP.get(id);if(known)return known;
+ return ({south_india:'india',north_india:'india',china:'east_asia',japan:'east_asia',southeast_asia:'east_asia',ottoman:'persia',steppe:'persia',persia:'persia',africa:'africa',byzantine:'mediterranean'})[detailedRegionalFamilyForRealm(id)]||'europe';
 }
 
 function buildingRoleForKey(key) {
@@ -50,8 +51,8 @@ export class Hometown3DScene {
   this.callbacks = callbacks;
   this.disposed = false;
   this.yaw = 0.72;
-  this.pitch = 0.42;
-  this.distance = 27;
+  this.pitch = 0.83;
+  this.distance = 54;
   this.pan = [0, 0];
   this.modelsReady = false;
   this.templates = new Map();
@@ -203,7 +204,8 @@ export class Hometown3DScene {
   const manifest = await loadHometown0adManifest();
   if (this.disposed) return;
   const fam = hometownRegionalFamily(state.realmId);
-  const famMap = manifest?.families?.[fam] || manifest?.families?.europe || {};
+  const famMap = manifest?.families?.[fam] || {};
+  if(this.lastKey!==sig)return;
 
   // Rebuild 64 plot tiles
   this.tilesGroup.clear();
@@ -226,14 +228,17 @@ export class Hometown3DScene {
   // Perimeter Curtain Walls & Corner Towers at Town Hall Lv 3+
   this.wallsGroup.clear();
   if (state.townLevel >= 3) {
-   const wallRole = famMap.wall || 'assets/hometown/0ad/structures-britons-wall-long.glb';
-   const towerRole = famMap.tower || famMap.fort || 'assets/hometown/0ad/structures-britons-wooden-tower.glb';
+   const wallRole = famMap.wall;
+   const towerRole = famMap.tower || famMap.fort;
    const wallTpl = await this._loadGlb(wallRole);
    const towerTpl = await this._loadGlb(towerRole);
-   if (this.disposed) return;
+   if (this.disposed || this.lastKey!==sig) return;
    const edgeDist = HALF + TILE * 0.72;
    const placeWall = (tpl, x, z, rotY, targetH) => {
-    if (!tpl) return;
+    if (!tpl) {
+     const wall=new THREE.Mesh(new THREE.BoxGeometry(9.8,targetH,0.65),new THREE.MeshLambertMaterial({color:fam==='persia'?0xb38b64:fam==='africa'?0xbd9864:0x9f9680}));
+     wall.position.set(x,targetH/2,z);wall.rotation.y=rotY;this.wallsGroup.add(wall);return;
+    }
     const node = tpl.clone(true);
     const box = new THREE.Box3().setFromObject(node);
     const s = targetH / Math.max(0.2, box.max.y - box.min.y);
@@ -260,15 +265,16 @@ export class Hometown3DScene {
   this.buildingsGroup.clear();
   const loads = await Promise.all(state.buildings.map(async b => {
    const role = buildingRoleForKey(b.key);
-   const path = famMap[role] || famMap.palace || famMap.house || famMap.townHall;
+   const path = (b.key==='town'&&b.level>=5?famMap.palace:null)||famMap[role]||famMap.house||famMap.townHall;
    const tpl = await this._loadGlb(path);
    return {b, tpl};
   }));
-  if (this.disposed) return;
+  if (this.disposed || this.lastKey!==sig) return;
 
   for (const {b, tpl} of loads) {
    const [wx, wz] = plotToWorld(b.tile);
-   const targetW = b.key === 'town' ? 5.6 : 4.2;
+   const lv=Math.max(1,Number(b.level)||1);
+   const targetW = b.key==='town'?Math.min(7,4.6+lv*.24):Math.min(3.85,2.85+lv*.28);
    let node;
    if (tpl) {
     node = tpl.clone(true);
@@ -293,7 +299,8 @@ export class Hometown3DScene {
    }
   }
   const cottageTpl = await this._loadGlb(famMap.house || famMap.farm || famMap.granary);
-  if (!this.disposed && cottageTpl) {
+  if(this.disposed||this.lastKey!==sig)return;
+  if (cottageTpl) {
    const outskirts = [[-20, -16, 0.6], [19, -15, -0.8], [-19, 17, 1.4], [20, 18, -2.1], [-21, 1, 1.55], [21, -2, -1.55]];
    for (const [ox, oz, orot] of outskirts) {
     const cNode = cottageTpl.clone(true);
@@ -312,7 +319,7 @@ export class Hometown3DScene {
  }
 
  setZoomPreset(preset) {
-  this.distance = preset === 'detail' ? 17 : preset === 'near' ? 22 : 27;
+  this.distance = preset === 'detail' ? 23 : preset === 'near' ? 36 : 54;
  }
 
  _bindPointer() {

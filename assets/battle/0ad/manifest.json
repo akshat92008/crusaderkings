@@ -1450,17 +1450,18 @@
           "triangles": 1338
         },
         "pikes": {
-          "path": "assets/battle/0ad/ottoman/units-ptolemies-infantry-pikeman-c.glb",
-          "assetId": "units-ptolemies-infantry-pikeman-c",
+          "path": "assets/battle/0ad/persia/units-persians-infantry-spearman-c3.glb",
+          "assetId": "units-persians-infantry-spearman-c3",
           "mounted": false,
           "clips": [
+            "attack_capture",
             "attack_melee",
             "idle",
             "promotion",
             "run",
             "walk"
           ],
-          "triangles": 2714
+          "triangles": 1488
         },
         "heavy_infantry": {
           "path": "assets/battle/0ad/ottoman/units-persians-infantry-spearman-c3.glb",
@@ -1477,26 +1478,21 @@
           "triangles": 1488
         },
         "guard": {
-          "path": "assets/battle/0ad/ottoman/units-persians-hero-cavalry-spearman-cyrus-m.glb",
-          "assetId": "units-persians-hero-cavalry-spearman-cyrus-m",
-          "mounted": true,
+          "path": "assets/battle/0ad/persia/units-persians-infantry-spearman-c2.glb",
+          "assetId": "units-persians-infantry-spearman-c2",
+          "mounted": false,
           "clips": [
-            "attack_capture",
             "attack_melee",
-            "attack_ranged",
-            "attack_slaughter",
-            "death",
-            "gather_meat",
             "idle",
             "promotion",
             "run",
             "walk"
           ],
-          "triangles": 4116
+          "triangles": 1396
         },
         "archers": {
-          "path": "assets/battle/0ad/ottoman/units-ptolemies-infantry-archer-e.glb",
-          "assetId": "units-ptolemies-infantry-archer-e",
+          "path": "assets/battle/0ad/persia/units-persians-infantry-archer-c.glb",
+          "assetId": "units-persians-infantry-archer-c",
           "mounted": false,
           "clips": [
             "idle",
@@ -1504,11 +1500,11 @@
             "run",
             "walk"
           ],
-          "triangles": 2230
+          "triangles": 1525
         },
         "crossbow": {
-          "path": "assets/battle/0ad/ottoman/units-ptolemies-infantry-archer-b.glb",
-          "assetId": "units-ptolemies-infantry-archer-b",
+          "path": "assets/battle/0ad/persia/units-persians-infantry-archer-c.glb",
+          "assetId": "units-persians-infantry-archer-c",
           "mounted": false,
           "clips": [
             "idle",
@@ -1516,10 +1512,10 @@
             "run",
             "walk"
           ],
-          "triangles": 1880
+          "triangles": 1525
         },
         "handgun": {
-          "path": "assets/battle/0ad/ottoman/units-persians-infantry-archer-e.glb",
+          "path": "assets/battle/0ad/persia/units-persians-infantry-archer-e.glb",
           "assetId": "units-persians-infantry-archer-e",
           "mounted": false,
           "clips": [
@@ -1549,30 +1545,11 @@
           "triangles": 3904
         },
         "horsebow": {
-          "path": "assets/battle/0ad/ottoman/units-ptolemies-camel-archer-e-m.glb",
-          "assetId": "units-ptolemies-camel-archer-e-m",
+          "path": "assets/battle/0ad/persia/units-persians-cavalry-archer-e-m.glb",
+          "assetId": "units-persians-cavalry-archer-e-m",
           "mounted": true,
           "clips": [
             "attack_capture",
-            "attack_melee",
-            "attack_ranged",
-            "attack_slaughter",
-            "carry_meat",
-            "death",
-            "gather_meat",
-            "idle",
-            "run",
-            "walk"
-          ],
-          "triangles": 4765
-        },
-        "commander": {
-          "path": "assets/battle/0ad/ottoman/units-ptolemies-hero-cavalry-swordsman-ptolemy-iv-m.glb",
-          "assetId": "units-ptolemies-hero-cavalry-swordsman-ptolemy-iv-m",
-          "mounted": true,
-          "clips": [
-            "attack_capture",
-            "attack_melee",
             "attack_ranged",
             "attack_slaughter",
             "death",
@@ -1582,7 +1559,19 @@
             "run",
             "walk"
           ],
-          "triangles": 4644
+          "triangles": 3862
+        },
+        "commander": {
+          "path": "assets/battle/0ad/persia/units-persians-hero-infantry-archer-xerxes.glb",
+          "assetId": "units-persians-hero-infantry-archer-xerxes",
+          "mounted": false,
+          "clips": [
+            "idle",
+            "promotion",
+            "run",
+            "walk"
+          ],
+          "triangles": 1533
         }
       }
     },

@@ -347,13 +347,7 @@ export class BannerRenderer{
    const allyA=P(-60,12*home),allyB=P(60,40*home);
    c.fillStyle='rgba(214,179,101,.09)';
    c.fillRect(Math.min(allyA[0],allyB[0]),Math.min(allyA[1],allyB[1]),Math.abs(allyB[0]-allyA[0]),Math.abs(allyB[1]-allyA[1]));
-   const cells=[-36,0,36].flatMap(x=>[18,32].map(z=>[x,z*home]));
-   for(const [cx,cz] of cells){
-    const [sx,sy]=P(cx,cz);
-    c.beginPath();c.ellipse(sx,sy,clamp(v.s*4.2,9,18),clamp(v.sy*3.2,5,11),0,0,Math.PI*2);
-    c.fillStyle='rgba(241,217,138,.18)';c.fill();
-    c.strokeStyle='rgba(241,217,138,.42)';c.stroke();
-   }
+   // Continuous deployment zone.
   }
 
   // Ground shadow pass for every regiment (guaranteed ellipse call even in headless mock!)

@@ -11,7 +11,7 @@
       "smithy": "assets/hometown/0ad/structures-romans-blacksmith.glb",
       "granary": "assets/hometown/0ad/structures-britons-storehouse.glb",
       "fort": "assets/hometown/0ad/structures-britons-fortress.glb",
-      "tower": "assets/hometown/0ad/structures-britons-wooden-tower.glb",
+      "tower": "assets/hometown/0ad/structures-britons-fortress.glb",
       "wall": "assets/hometown/0ad/structures-britons-wall-long.glb",
       "gate": "assets/hometown/0ad/structures-britons-wall-gate.glb"
     },
@@ -63,7 +63,7 @@
       "farm": "assets/hometown/0ad/structures-han-farmstead.glb",
       "market": "assets/hometown/0ad/structures-han-market.glb",
       "church": "assets/hometown/0ad/structures-han-temple.glb",
-      "smithy": "assets/hometown/0ad/structures-persians-blacksmith.glb",
+      "smithy": "assets/hometown/0ad/structures-han-storehouse.glb",
       "granary": "assets/hometown/0ad/structures-han-storehouse.glb",
       "fort": "assets/hometown/0ad/structures-han-fortress.glb",
       "tower": "assets/hometown/0ad/structures-han-tower-large.glb",

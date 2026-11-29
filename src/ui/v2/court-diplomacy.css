@@ -976,3 +976,24 @@ body.ui-v2 #hud-portrait .portrait-photo {
     padding: 10px 10px;
   }
 }
+
+/* Portrait-led council. */
+body.ui-v2 #tab-content .illustrated-councillor {display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:0 0 8px;overflow:hidden;border:1px solid #817357;background:linear-gradient(135deg,#25272c,#13171b);box-shadow:inset 0 0 0 2px #0f1216;cursor:default;margin:0 0 9px;}
+body.ui-v2 #tab-content .illustrated-councillor .adviser-head {display:flex;justify-content:space-between;align-items:center;padding:5px 10px;background:#3d4d60;border-bottom:1px solid #9b885f;}
+body.ui-v2 #tab-content .illustrated-councillor[data-council-role="marshal"] .adviser-head {background:#653b37;}
+body.ui-v2 #tab-content .illustrated-councillor[data-council-role="steward"] .adviser-head {background:#45573b;}
+body.ui-v2 #tab-content .illustrated-councillor[data-council-role="spymaster"] .adviser-head {background:#51405d;}
+body.ui-v2 #tab-content .illustrated-councillor[data-council-role="scholar"] .adviser-head {background:#625b49;}
+body.ui-v2 #tab-content .illustrated-councillor .adviser-head h3 {display:flex;align-items:center;gap:8px;margin:0;color:#f7e9cb;text-transform:capitalize;font-size:16px;}
+body.ui-v2 #tab-content .illustrated-councillor .adviser-head img {width:24px;height:24px;object-fit:contain;}
+body.ui-v2 #tab-content .illustrated-councillor .adviser-badge {border:1px solid #c5a56a;border-radius:50%;background:#11161c;color:#f9e8ba;min-width:37px;height:37px;display:grid;place-items:center;font-size:12px;}
+body.ui-v2 #tab-content .council-visual-row {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 10px;}
+body.ui-v2 #tab-content .council-visual-row .person-row {display:flex;align-items:center;min-width:0;flex:1;gap:10px;}
+body.ui-v2 #tab-content .illustrated-councillor .portrait-mark {width:76px;height:76px;flex:0 0 76px;border:3px double #c0a56e;box-shadow:0 2px 9px #0009;}
+body.ui-v2 #tab-content .council-icon-actions {display:flex;gap:5px;flex-wrap:wrap;}
+body.ui-v2 #tab-content .council-icon-action {width:43px;height:43px;padding:5px;border:2px solid #a18d61;border-radius:50%;background:radial-gradient(circle,#4e5362,#191e27);cursor:pointer;}
+body.ui-v2 #tab-content .council-icon-action img {width:100%;height:100%;object-fit:contain;}
+body.ui-v2 #tab-content .council-icon-action:disabled {opacity:.42;cursor:default;}
+body.ui-v2 #tab-content .council-icon-action:hover:not(:disabled) {border-color:#f1d48b;}
+body.ui-v2 #tab-content .illustrated-councillor > :is(.adviser-task,.council-extra,.adviser-rec,details.rule) {margin:0 10px;min-width:0;}
+@media(max-width:620px){body.ui-v2 #tab-content .illustrated-councillor .portrait-mark{width:60px;height:60px;flex-basis:60px;}body.ui-v2 #tab-content .council-icon-action{width:38px;height:38px;}}

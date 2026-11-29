@@ -47,8 +47,9 @@ export function deploymentCells(home){
 }
 export function freeDeploymentCell(groups,group,x,z,home){
  if(!Number.isFinite(x)||!Number.isFinite(z)||z*home<9||z*home>43||Math.abs(x)>64)return null;
- const occupied=groups.filter(g=>g!==group&&g.side===group.side&&!g.routed);
- return deploymentCells(home).filter(p=>occupied.every(g=>distance(p,g)>7)).sort((a,b)=>distance(a,{x,z})-distance(b,{x,z}))[0]||null;
+ const occupied=groups.filter(g=>g!==group&&g.side===group.side&&!g.routed&&!g.reserve);
+ const point={x,z};
+ return occupied.every(g=>distance(point,g)>7)?point:null;
 }
 export function toggleCardReserve(groups,g){
  if(!g||g.side!=='attacker'||g.routed)return false;
@@ -304,7 +305,8 @@ export function arrangeCardArmy(groups,side,home,preset='balanced'){
    if(preset==='flanks'){x=role==='mounted'?(i%2?1:-1)*(34-Math.floor(i/2)*10):offset;z=role==='mounted'?14:z;}
    if(preset==='cavalry_assault'){x=role==='mounted'?(i%2?1:-1)*(24+Math.floor(i/2)*10):offset;z=role==='mounted'?14:role==='foot'?25:36;}
    if(preset==='ranged_cover'){z=role==='foot'?14:role==='ranged'?25:36;x=role==='ranged'?offset*0.85:x;}
-   const cell=freeDeploymentCell(placed,g,clamp(x,-54,54),z*home,home);
+   const desired={x:clamp(x,-54,54),z:z*home};
+   const cell=freeDeploymentCell(placed,g,desired.x,desired.z,home)||deploymentCells(home).sort((a,b)=>distance(a,desired)-distance(b,desired)).find(p=>freeDeploymentCell(placed,g,p.x,p.z,home));
    if(cell){moveCard(g,cell);placed.push(g);}
   });
  }return placed.length===cards.length;
@@ -384,7 +386,7 @@ export function stepCardBattle(state,dt,terrainInfo=null){
    g.moving=step>0.01;g.vx=d?dx/d*step/dt:0;g.vz=d?dz/d*step/dt:0;
    if(d>0.01){g.facingX=dx/d;g.facingZ=dz/d;g.facing=Math.atan2(g.facingX,g.facingZ);}
    if(g.moving){g.x=clamp(pos.x+g.vx*dt,-64,64);g.z=clamp(pos.z+g.vz*dt,-16.5,46);g.distanceMoved=(g.distanceMoved||0)+step;}
-   for(const ally of live){if(ally===g||ally.side!==g.side)continue;const a=snapshot.get(ally.id);let sx=pos.x-a.x,sz=pos.z-a.z,dist=Math.hypot(sx,sz);if(dist>=4.6)continue;if(dist<.001){sx=byId(g,ally)<0?-1:1;sz=0;dist=1;}const push=Math.min(.09,dt*(4.6-dist)*.65);g.x=clamp(g.x+sx/dist*push,-64,64);g.z=clamp(g.z+sz/dist*push,-16.5,46);}
+   for(const ally of live){if(ally===g||ally.side!==g.side)continue;const a=snapshot.get(ally.id);let sx=pos.x-a.x,sz=pos.z-a.z,dist=Math.hypot(sx,sz);if(dist>=4.6)continue;if(dist<.001){sx=byId(g,ally)<0?-1:1;sz=0;dist=1;}const push=Math.min(.18,dt*(4.6-dist)*1.35);g.x=clamp(g.x+sx/dist*push,-64,64);g.z=clamp(g.z+sz/dist*push,-16.5,46);}
    g.targetX=structure.x;g.targetZ=structure.z;g.phase=(g.phase||0)+dt*(role==='mounted'?10:5);
    g.cooldown=Math.max(0,(g.cooldown||0)-dt);g.status=g.moving?'advancing':'besieging';
    g.statusFlags=['SIEGE'];
@@ -405,7 +407,7 @@ export function stepCardBattle(state,dt,terrainInfo=null){
    continue;
   }
   if(!enemies.length){g.moving=false;continue;}
-  const score=e=>distance(pos,snapshot.get(e.id))+(g.lane!==e.lane?3:0)+(cardRole(g)==='mounted'&&cardRole(e)==='ranged'?-6:0)+Math.min(10,Math.max(0,(targetLoad.get(e.id)||0)/Math.max(1,soldiers(e))-1)*4);
+  const score=e=>distance(pos,snapshot.get(e.id))+(g.lane!==e.lane?3:0)+(role==='mounted'&&cardRole(e)==='ranged'?-7:0)+(role==='mounted'&&(e.formationId==='pike_square'||e.fieldOrder==='brace')?8:0)+(role==='ranged'&&e.formationId==='shield_wall'?5:0)-Math.min(4,(1-(e.life||0)/Math.max(1,e.initialLife||100))*4)+Math.min(14,Math.max(0,(targetLoad.get(e.id)||0)/Math.max(1,soldiers(e))-1)*5);
   const best=enemies.slice().sort((a,b)=>score(a)-score(b)||byId(a,b))[0],old=enemies.find(e=>e.id===g.cardTargetId);
   const fieldOrder=siegeActive&&g.side===assaultSide&&!g.siegeHold?null:g.fieldOrder;
   const focus=(!siegeActive||g.side!==assaultSide)&&enemies.find(enemy=>enemy.id===g.focusTargetId);
@@ -431,7 +433,7 @@ export function stepCardBattle(state,dt,terrainInfo=null){
   const minZ=siegeActive&&g.side===assaultSide&&!siegeCorridorBreached(siege,pos.x)?-16.5:-46,maxZ=siegeActive&&g.side!==assaultSide?-20.5:46;
   if(g.moving){g.x=clamp(pos.x+g.vx*dt,-64,64);g.z=clamp(pos.z+g.vz*dt,minZ,maxZ);g.distanceMoved=(g.distanceMoved||0)+step;g.fatigue=clamp((g.fatigue||0)+dt*((form==='cavalry_wedge'||form==='flank')?0.024:0.012),0,1);}
   // Soft friendly separation keeps regiment bodies legible without blocking attacks.
-  for(const ally of live){if(ally===g||ally.side!==g.side)continue;const a=snapshot.get(ally.id);let sx=pos.x-a.x,sz=pos.z-a.z,dist=Math.hypot(sx,sz);if(dist>=4.6)continue;if(dist<.001){sx=byId(g,ally)<0?-1:1;sz=0;dist=1;}const push=Math.min(.09,dt*(4.6-dist)*.65);g.x=clamp(g.x+sx/dist*push,-64,64);g.z=clamp(g.z+sz/dist*push,minZ,maxZ);}
+  for(const ally of live){if(ally===g||ally.side!==g.side)continue;const a=snapshot.get(ally.id);let sx=pos.x-a.x,sz=pos.z-a.z,dist=Math.hypot(sx,sz);if(dist>=4.6)continue;if(dist<.001){sx=byId(g,ally)<0?-1:1;sz=0;dist=1;}const push=Math.min(.18,dt*(4.6-dist)*1.35);g.x=clamp(g.x+sx/dist*push,-64,64);g.z=clamp(g.z+sz/dist*push,minZ,maxZ);}
   g.targetX=anchored?g.moveX:target.x;g.targetZ=anchored?g.moveZ:target.z;g.phase=(g.phase||0)+dt*(role==='mounted'?10:5);
   g.cooldown=Math.max(0,(g.cooldown||0)-dt);g.status=g.skirmishing?'skirmishing':fieldOrder==='brace'?'braced':g.moving?'moving':'engaging';
   g.statusFlags=[];

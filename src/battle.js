@@ -18,7 +18,7 @@ import {REGIMENTS, armyReadiness, regimentProfile, createSiegeState, siegeTarget
 import {homeCapitalLayout} from './hometown.js';
 import {BattleModelArt} from './glb-art.js';
 import {armyFormationSlots, militaryDoctrine, startingTroops, combatStatistics, chooseCounterFormation, availableFormations} from './military-doctrines.js';
-import {ThreeBattleScene as BundledBattleScene} from './three-battle.bundle.js';
+import {ThreeBattleScene as BundledBattleScene, detailedRegionalFamilyForRealm, regionalAliasFallback} from './three-battle.bundle.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -78,6 +78,19 @@ export class ThreeBattleScene extends BundledBattleScene {
       const horizon = this.environment?.group?.getObjectByName?.('Horizon mountain ring');
       if (horizon) horizon.visible = false;
     }
+  }
+
+  _resolveTemplate(g,i) {
+    const family=detailedRegionalFamilyForRealm(g.realmId||this.regionalRealms?.[g.side]);
+    const exact=this.regionalTemplates?.[family]||{},alias=this.regionalTemplates?.[regionalAliasFallback(family)]||{};
+    const spec=g.specialistId||g.kind||g.type;
+    const roles=g.type==='cavalry'?[spec,'cavalry','horsebow']:g.type==='archers'?[spec,'archers','crossbow','handgun']:[spec,'infantry','spearmen','heavy_infantry','pikes'];
+    const valid=t=>t?.scene&&(g.type==='cavalry'||!t._mountedModel);
+    for(const roster of [exact,alias]){
+      if(i===0&&g.isCommander&&valid(roster.commander))return roster.commander;
+      for(const role of roles)if(valid(roster[role]))return roster[role];
+    }
+    return this.templates[g.type]||this.templates.infantry;
   }
 
   _alignTerrainGround(terrain, biome) {
@@ -1078,11 +1091,7 @@ export class BattleGame {
     const home = this.descriptor.defenseMode ? -1 : 1;
     const cell=freeDeploymentCell(this.groups,group,x,z,home);
     if(!cell)return false;
-    if(this.deployment&&this.ctx?.isBannerRenderer){
-      const nearest=deploymentCells(home).sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z))[0];
-      const occupied=this.groups.find(g=>g!==group&&g.side===group.side&&!g.routed&&Math.hypot(g.x-nearest.x,g.z-nearest.z)<1);
-      if(occupied){moveCard(occupied,{x:group.x,z:group.z});moveCard(group,nearest);}else moveCard(group,cell);
-    }else{moveCard(group,cell);group.reserve=false;group.deployFlash=.7;}
+    moveCard(group,cell);group.reserve=false;group.deployFlash=.7;
     issueFieldOrder(group, 'advance');
     group.deploymentRevision = (group.deploymentRevision || 0) + 1;
     this.report();
@@ -1737,13 +1746,7 @@ export class BattleGame {
 
     const terrain = this.descriptor?.fieldBattle ? this.terrainType : null;
     const sel = this.selectedGroup();
-    if(this.simpleField&&this.deployment){
-      const home=this.descriptor.defenseMode?-1:1;
-      for(const cell of deploymentCells(home)){
-        const p=this.project([cell.x,terrainHeight(cell.x,cell.z,this.terrainType)+.2,cell.z]);
-        if(!p)continue;ctx.beginPath();ctx.arc(p[0],p[1],4,0,TAU);ctx.fillStyle='rgba(146,213,239,.7)';ctx.fill();
-      }
-    }
+    // Continuous deployment: no grid dots.
 
     // Selected regiment movement vector & focus target crosshair
     if (sel && !sel.routed && sel.life > 0) {
