@@ -1009,3 +1009,16 @@ body.ui-v2 #tab-content .illustrated-decision .decision-art{width:37px;height:37
 body.ui-v2 #tab-content .illustrated-decision .decision-copy{flex:1;min-width:0;}
 body.ui-v2 #tab-content .minor-title-heading{display:flex;align-items:center;gap:8px;}
 body.ui-v2 #tab-content .minor-title-heading>img,body.ui-v2 #tab-content .minor-title-heading .portrait-mark{width:40px;height:40px;object-fit:contain;border-radius:50%;}
+
+/* Illustrated campaign language shared by all management workspaces. */
+body.ui-v2 :is(#tab-content,#province-panel) .campaign-painted-icon{width:24px;height:24px;object-fit:contain;vertical-align:middle;margin-inline-end:6px;flex:0 0 auto;pointer-events:none;}
+body.ui-v2 :is(#tab-content,#province-panel) .statlist .campaign-heading-icon{width:18px;height:18px;margin-inline-end:5px;}
+body.ui-v2 :is(#tab-content,#province-panel) .sectiontitle .campaign-heading-icon{width:28px;height:28px;}
+body.ui-v2 :is(#tab-content,#province-panel) button .campaign-action-icon{width:22px;height:22px;}
+body.ui-v2 #tab-content .directory-list .person-row{padding:6px 8px;border-bottom:1px solid #a68b5333;}
+body.ui-v2 #tab-content :is(.directory-list,.family-generation,.illustrated-family-member) .portrait-mark{width:54px;height:54px;flex:0 0 54px;border-radius:50%;border:2px solid #a68b53;overflow:hidden;}
+body.ui-v2 #tab-content .diplomatic-realm-emblem{width:36px;height:36px;object-fit:contain;}
+body.ui-v2 #tab-content .v2-reg-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+body.ui-v2 #tab-content .v2-reg-head img{width:40px;height:40px;object-fit:contain;}
+body.ui-v2 #tab-content .royal-innovation header .game-art-icon{width:42px;height:42px;flex:0 0 42px;}
+body.ui-v2 #tab-content .illustrated-family-member{display:flex;flex-direction:column;gap:4px;}

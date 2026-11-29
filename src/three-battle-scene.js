@@ -416,7 +416,8 @@ export class ThreeBattleScene {
  _resolveTemplate(g,i){
   const realm=this.regionalRealms[g.side];
   const fam=detailedRegionalFamilyForRealm(realm);
-  const reg=this.regionalTemplates?.[fam]||this.regionalTemplates?.[regionalAliasFallback(fam)];
+  const exact=this.regionalTemplates?.[fam]||{},alias=fam==='africa'?{}:(this.regionalTemplates?.[regionalAliasFallback(fam)]||{});
+  const reg={...alias,...exact};
   if(fam==='japan'&&g.type==='infantry'&&!(g.specialistId==='pikes'||g.specialistId==='spearmen')){
    const jTpl=(i===0&&g.id.endsWith('0')&&this.templates.daimyo)||this.templates.ashigaru;
    if(jTpl)return jTpl;
@@ -424,13 +425,13 @@ export class ThreeBattleScene {
   if(reg){
    const spec=g.specialistId||g.kind||g.type;
    if((spec==='elephants'||g.kind==='elephants')&&reg.elephants)return reg.elephants;
-   if(i===0&&(g.isCommander||g.id.endsWith('0'))&&reg.commander)return reg.commander;
+   if(i===0&&g.isCommander&&reg.commander&&(g.type==='cavalry'||!reg.commander._mountedModel))return reg.commander;
    if((spec==='horsebow'||g.kind==='horsebow')&&reg.horsebow)return reg.horsebow;
    if(g.type==='cavalry'&&reg.cavalry)return reg.cavalry;
    if((spec==='crossbow'||g.kind==='crossbow'||spec==='handgun')&&(reg[spec]||reg.crossbow))return reg[spec]||reg.crossbow;
    if(g.type==='archers'&&reg.archers)return reg.archers;
    if((spec==='pikes'||spec==='spearmen'||g.kind==='pikemen')&&(reg.pikes||reg.spearmen))return reg.pikes||reg.spearmen;
-   if((spec==='guard'||spec==='heavy_infantry')&&(reg[spec]||reg.heavy_infantry||reg.guard))return reg[spec]||reg.heavy_infantry||reg.guard;
+   if(spec==='guard'||spec==='heavy_infantry'){const t=[reg[spec],reg.heavy_infantry,reg.guard].find(t=>t&&(g.type==='cavalry'||!t._mountedModel));if(t)return t;}
    if(reg.infantry)return reg.infantry;
   }
   return this.templates[g.type]||this.templates.infantry;

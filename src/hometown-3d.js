@@ -23,18 +23,10 @@ export function hometownRegionalFamily(realmId) {
  return ({south_india:'india',north_india:'india',china:'east_asia',japan:'east_asia',southeast_asia:'east_asia',ottoman:'persia',steppe:'persia',persia:'persia',africa:'africa',byzantine:'mediterranean'})[detailedRegionalFamilyForRealm(id)]||'europe';
 }
 
-function buildingRoleForKey(key) {
- const k = String(key || '').toLowerCase();
- if (k === 'town' || k === 'palace') return k === 'palace' ? 'palace' : 'townHall';
- if (k === 'farm' || k === 'reservoir') return 'farm';
- if (k === 'market' || k === 'bakery' || k === 'tavern' || k === 'dovecote') return 'market';
- if (k === 'barracks' || k === 'archery' || k === 'stable') return 'barracks';
- if (k === 'church' || k === 'shrine' || k === 'school' || k === 'library' || k === 'university' || k === 'archives') return 'church';
- if (k === 'workshop' || k === 'arsenal' || k === 'foundry' || k === 'iron' || k === 'goldmine' || k === 'quarry' || k === 'lumber') return 'smithy';
- if (k === 'fort' || k === 'citadel' || k === 'gatehouse') return 'fort';
- if (k === 'watchtower') return 'tower';
- if (k === 'granary' || k === 'mill' || k === 'watermill' || k === 'well' || k === 'apothecary') return 'granary';
- return 'house';
+export function buildingRoleForKey(key) {
+ const k=String(key||'').toLowerCase();
+ const roles={town:'townHall',palace:'palace',farm:'farm',reservoir:'farm',house:'house',well:'granary',lumber:'smithy',granary:'granary',quarry:'smithy',market:'market',bakery:'market',barracks:'barracks',iron:'smithy',forge:'smithy',chapel:'church',church:'church',shrine:'church',archery:'barracks',mill:'granary',tavern:'market',warehouse:'granary',stable:'barracks',fort:'fort',watchtower:'tower',gatehouse:'gate',watermill:'granary',goldmine:'smithy',tradehall:'market',apothecary:'church',workshop:'smithy',school:'church',library:'church',university:'church',academy:'barracks',foundry:'smithy',armory:'barracks',bank:'market',hospital:'church',guild:'market',arsenal:'smithy',mint:'smithy',citadel:'fort',archives:'church',dovecote:'house'};
+ return roles[k]||'house';
 }
 
 let manifestPromise = null;
@@ -60,6 +52,8 @@ export class Hometown3DScene {
   this.tilesGroup = new THREE.Group();
   this.wallsGroup = new THREE.Group();
   this.citizensGroup = new THREE.Group();
+  this.regionalScenery = new THREE.Group();
+  this.sceneRegion = null;
   this.hitMeshes = [];
   this.lastKey = '';
   this.raycaster = new THREE.Raycaster();
@@ -101,6 +95,7 @@ export class Hometown3DScene {
   this.scene.add(this.wallsGroup);
   this.scene.add(this.buildingsGroup);
   this.scene.add(this.citizensGroup);
+  this.scene.add(this.regionalScenery);
   this._buildCitizens();
 
   this.loader = new GLTFLoader();
@@ -135,7 +130,9 @@ export class Hometown3DScene {
   }
   geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
   geo.computeVertexNormals();
-  this.scene.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({vertexColors: true})));
+  this.terrainMesh=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({vertexColors:true}));
+  this.scene.add(this.terrainMesh);
+  this.fallbackTrees=new THREE.Group();this.scene.add(this.fallbackTrees);
 
   // Ambient perimeter trees around capital valley
   const trunkMat = new THREE.MeshLambertMaterial({color: 0x5c4129});
@@ -150,7 +147,7 @@ export class Hometown3DScene {
    tr.position.set(tx, 0.75, tz);
    const lf = new THREE.Mesh(leafGeo, leafMat);
    lf.position.set(tx, 2.4, tz);
-   this.scene.add(tr); this.scene.add(lf);
+   this.fallbackTrees.add(tr,lf);
   }
  }
 
@@ -189,6 +186,30 @@ export class Hometown3DScene {
   return p;
  }
 
+ async _syncRegionalScenery(family,manifest,sig){
+  if(this.sceneRegion===family)return;
+  const props=manifest?.regionalScenery?.[family];
+  if(!props)return;
+  const tree=await this._loadGlb(props.tree),rock=await this._loadGlb(props.rock);
+  if(this.disposed||this.lastKey!==sig)return;
+  this.regionalScenery.clear();
+  const palette={persia:[0xb59a65,0x91734f],africa:[0x9d8a55,0x7b704c],india:[0x778c48,0x65763b],east_asia:[0x658453,0x4a6945],mediterranean:[0x8b945d,0x727b4d],europe:[0x6e854d,0x4b633c]}[family]||[0x6e854d,0x4b633c];
+  const geo=this.terrainMesh.geometry,pos=geo.attributes.position,colors=geo.attributes.color,c=new THREE.Color(),road=new THREE.Color(0xa69270),plaza=new THREE.Color(0xb6a682);
+  for(let i=0;i<pos.count;i++){
+   const x=pos.getX(i),z=pos.getZ(i),d=Math.max(Math.abs(x),Math.abs(z));
+   c.setHex(d>20?palette[1]:palette[0]);c.multiplyScalar(.94+.08*Math.sin(x*.23)*Math.cos(z*.19));
+   if(Math.abs(x+2.1)<3.6&&Math.abs(z+2.1)<3.6)c.copy(plaza);
+   else if((Math.abs(x+2.1)<1.35||Math.abs(z+2.1)<1.35)&&d<20)c.copy(road);
+   colors.setXYZ(i,c.r,c.g,c.b);
+  }colors.needsUpdate=true;
+  const place=(tpl,x,z,height,yaw)=>{if(!tpl)return;const n=tpl.clone(true);n.updateMatrixWorld(true);const box=new THREE.Box3().setFromObject(n),s=height/Math.max(.2,box.max.y-box.min.y);
+   const d=Math.max(Math.abs(x),Math.abs(z)),ground=d>21?Math.sin(x*.14)*Math.cos(z*.14)*1.4+(d-21)*.16:0;
+   n.scale.setScalar(s);n.position.set(x,ground-box.min.y*s,z);n.rotation.y=yaw;this.regionalScenery.add(n);};
+  for(let i=0;i<24;i++){const a=i*Math.PI*2/24,r=23+(i%4)*2.5;place(tree,Math.cos(a)*r,Math.sin(a)*r,2.8+(i%3)*.55,a);}
+  for(let i=0;i<8;i++){const a=i*Math.PI/4+.4;place(rock,Math.cos(a)*29,Math.sin(a)*29,1.1+(i%3)*.3,a);}
+  this.fallbackTrees.visible=!tree;this.sceneRegion=family;
+ }
+
  async syncState(state) {
   if (this.disposed || !state) return;
   const sig = JSON.stringify({
@@ -206,8 +227,10 @@ export class Hometown3DScene {
   const fam = hometownRegionalFamily(state.realmId);
   const famMap = manifest?.families?.[fam] || {};
   if(this.lastKey!==sig)return;
+  this._syncRegionalScenery(fam,manifest,sig).catch(e=>console.warn('Regional capital scenery:',e));
 
   // Rebuild 64 plot tiles
+  const oldTileGeos=new Set();for(const child of this.tilesGroup.children){oldTileGeos.add(child.geometry);child.material?.dispose();}for(const geo of oldTileGeos)geo?.dispose();
   this.tilesGroup.clear();
   this.hitMeshes = [];
   const usedMap = new Map(state.buildings.map(b => [b.tile, b]));
@@ -217,7 +240,8 @@ export class Hometown3DScene {
    const occ = usedMap.get(i);
    const isSel = occ && occ.key === state.selected;
    const col = isSel ? 0xe4c37e : occ ? 0x627359 : (state.mode === 'build' || state.mode === 'relocate') ? 0x4b8f82 : 0x5c6f46;
-   const mat = new THREE.MeshLambertMaterial({color: col, transparent: true, opacity: isSel ? 0.88 : occ ? 0.35 : 0.42});
+   const placing=state.mode==='build'||state.mode==='relocate';
+   const mat = new THREE.MeshLambertMaterial({color:col,transparent:true,opacity:isSel?.50:placing&&!occ?.26:0,depthWrite:false});
    const m = new THREE.Mesh(tileGeo, mat);
    m.position.set(wx, 0.05, wz);
    m.userData = {tile: i, key: occ?.key || null};

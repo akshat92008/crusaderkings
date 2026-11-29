@@ -11,7 +11,7 @@
       "smithy": "assets/hometown/0ad/structures-romans-blacksmith.glb",
       "granary": "assets/hometown/0ad/structures-britons-storehouse.glb",
       "fort": "assets/hometown/0ad/structures-britons-fortress.glb",
-      "tower": "assets/hometown/0ad/structures-britons-fortress.glb",
+      "tower": "assets/battle/0ad/environment/structures-britons-wooden-tower.glb",
       "wall": "assets/hometown/0ad/structures-britons-wall-long.glb",
       "gate": "assets/hometown/0ad/structures-britons-wall-gate.glb"
     },
@@ -94,5 +94,31 @@
     "structures-special-palisade-bamboo-long": "assets/battle/0ad/environment/structures-special-palisade-bamboo-long.glb",
     "structures-special-palisade-bamboo-tower": "assets/battle/0ad/environment/structures-special-palisade-bamboo-tower.glb",
     "structures-britons-wooden-tower": "assets/battle/0ad/environment/structures-britons-wooden-tower.glb"
+  },
+  "regionalScenery": {
+    "persia": {
+      "tree": "assets/battle/0ad/environment/flora-trees-palm-date.glb",
+      "rock": "assets/battle/0ad/environment/geology-stone-desert-boulder.glb"
+    },
+    "india": {
+      "tree": "assets/battle/0ad/environment/flora-trees-banyan.glb",
+      "rock": "assets/battle/0ad/environment/geology-gray-rock1.glb"
+    },
+    "east_asia": {
+      "tree": "assets/battle/0ad/environment/flora-trees-bamboo.glb",
+      "rock": "assets/battle/0ad/environment/geology-gray-rock1.glb"
+    },
+    "europe": {
+      "tree": "assets/battle/0ad/environment/flora-trees-oak.glb",
+      "rock": "assets/battle/0ad/environment/geology-gray-rock1.glb"
+    },
+    "mediterranean": {
+      "tree": "assets/battle/0ad/environment/flora-trees-cypress-mediterranean-wild.glb",
+      "rock": "assets/battle/0ad/environment/geology-stone-granite-boulder.glb"
+    },
+    "africa": {
+      "tree": "assets/battle/0ad/environment/flora-trees-acacia.glb",
+      "rock": "assets/battle/0ad/environment/geology-stone-desert-boulder.glb"
+    }
   }
 }

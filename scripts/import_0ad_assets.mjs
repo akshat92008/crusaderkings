@@ -142,19 +142,19 @@ const FAMILIES = {
     }
   },
   ottoman: {
-    label: 'Ottoman & Mamluk Mediterranean-Near East Realms',
+    label: 'Ottoman & Near East Realms (Persian visual proxies)',
     units: {
-      infantry: 'units-persians-infantry-spearman-c',
-      spearmen: 'units-persians-infantry-spearman-b',
-      pikes: 'units-ptolemies-infantry-pikeman-c',
-      heavy_infantry: 'units-persians-infantry-spearman-c3',
-      guard: 'units-persians-hero-cavalry-spearman-cyrus-m',
-      archers: 'units-ptolemies-infantry-archer-e',
-      crossbow: 'units-ptolemies-infantry-archer-b',
-      handgun: 'units-persians-infantry-archer-e',
-      cavalry: 'units-persians-cavalry-axeman-e-m',
-      horsebow: 'units-ptolemies-camel-archer-e-m',
-      commander: 'units-ptolemies-hero-cavalry-swordsman-ptolemy-iv-m'
+          "infantry": "units-persians-infantry-spearman-c",
+          "spearmen": "units-persians-infantry-spearman-b",
+          "pikes": "units-persians-infantry-spearman-c3",
+          "heavy_infantry": "units-persians-infantry-spearman-c3",
+          "guard": "units-persians-infantry-spearman-c2",
+          "archers": "units-persians-infantry-archer-c",
+          "crossbow": "units-persians-infantry-archer-c",
+          "handgun": "units-persians-infantry-archer-e",
+          "cavalry": "units-persians-cavalry-axeman-e-m",
+          "horsebow": "units-persians-cavalry-archer-e-m",
+          "commander": "units-persians-hero-infantry-archer-xerxes"
     }
   },
   europe: {
