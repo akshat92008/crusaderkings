@@ -431,8 +431,10 @@ export function renderStrategy(g,world,esc){
   const aim=dynasty&&({secure_claim:'Secure a dynastic claim',gather_allies:'Build lasting alliances',protect_heartland:'Protect the heartland',build_prosperity:'Develop the dynasty’s estates'}[dynasty.kind]);
   const target=dynasty&&places.get(dynasty.province);
   const legacy=aim?[aim,target].filter(Boolean).join(' · '):'';
+  const funded=p?.spending;
   return (legacy?'<div class="smallnote">Dynastic aim · '+esc(legacy)+'</div>':'')+
-    (p?.opening?.motive?'<div class="smallnote">'+esc(p.opening.motive)+'.</div>':'');
+    (p?.opening?.motive?'<div class="smallnote">'+esc(p.opening.motive)+'.</div>':'')+
+    (funded?'<div class="smallnote">Last funded order · '+esc(funded.order)+' · '+esc(String(funded.cost))+'g</div>':'');
  };
  const btn=(action,id,label,input='',second='')=>'<button class="rowbtn" data-action="strategy" data-type="'+esc(action)+'" data-id="'+esc(id)+'" data-input="'+esc(input)+'" data-second="'+esc(second)+'">'+esc(label)+'</button>';
  let html=section('STRATEGIC INTELLIGENCE')+'<p class="paragraph">Estimates reflect current forces, ruler temperament, relations and formal wars. Rivals reassess war opportunities every three months and respond to changing defenses when they mobilize.</p>';

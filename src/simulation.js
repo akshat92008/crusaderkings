@@ -63,6 +63,12 @@ export const ownerName=(g,id)=>g.factions[id]?.name||id;
 export function controlled(g,id){return Object.values(g.provinces).filter(p=>p.owner===id);}
 export function armiesAt(g,province,owner){return Object.values(g.armies).filter(a=>a.province===province&&!embarked(g,a.id)&&(owner===undefined||a.owner===owner&&!a.contingent));}
 export function armySize(a){return a?Math.max(0,Math.round(a.infantry+a.archers+a.cavalry)):0;}
+// Unscaled monthly tax from a district. The same formula prices a prospective
+// improvement without having to modify the live province or recalculate the world.
+export function provinceTaxBase(g,p){
+ return (p.population*(1+p.development*.14)+p.buildings.market*28)*.35*(1-p.unrest/170)*
+  occupationTax(g,p.id)*(portBlocked(g,p.id)?.75:1)*(1+getProvinceProsperity(g,p.id)*.10);
+}
 export function empireStats(g,owner,cache=null){
  const p=cache?.provs||controlled(g,owner); const f=g.factions[owner];
  const ownArmies=cache?.armies||Object.values(g.armies).filter(a=>a.owner===owner);
@@ -77,7 +83,8 @@ export function empireStats(g,owner,cache=null){
  const homeMod=hometownModifiers(g,owner);
  const rawTaxStack=xr.tax*homeMod.tax*dlcMod.tax*economyModifiers(g,owner).tax*heritageModifiers(g,owner).tax*civicModifiers(g,owner).tax*politicalRevenue(g,owner)*gw.tax*bl.taxMod;
  const effectiveTaxMult=softCapTaxMultiplier(rawTaxStack);
- const taxIncome=landed?Math.round(effectiveTaxMult*p.reduce((sum,pr)=>sum+(pr.population*(1+pr.development*.14)+pr.buildings.market*28)*.35*tax*(1-pr.unrest/170)*occupationTax(g,pr.id)*(portBlocked(g,pr.id)?.75:1)*(1+getProvinceProsperity(g,pr.id)*.10),0)*(1+stewardship*.025+(Math.max(1,f?.tech||1)-1)*.018)):0;
+ const taxRate=effectiveTaxMult*tax*(1+stewardship*.025+(Math.max(1,f?.tech||1)-1)*.018);
+ const taxIncome=landed?Math.round(taxRate*p.reduce((sum,pr)=>sum+provinceTaxBase(g,pr),0)):0;
  const income=taxIncome+trade+tradePosts;
  let rawUpkeep=0,supplySurcharge=0,rawFoodDrain=0,troops=0;
  for(const a of ownArmies){
@@ -123,6 +130,7 @@ export function empireStats(g,owner,cache=null){
   tradeRouteIncome,
   tradePosts,
   taxIncome,
+  taxRate,
   upkeep:ledger.upkeep,
   supplyLineUpkeep,
   administration:ledger.administration,
@@ -138,12 +146,15 @@ export function empireStats(g,owner,cache=null){
 }
 export function setPolicy(g,key,value){
  if(!humanControlsRealm(g,g.player))return {ok:false,msg:'This is a sovereign action, unavailable during a vassal career.'};
- const f=g.factions[g.player];if(!f||!Object.hasOwn(POLICY,key)||!Number.isInteger(value)||value<0||value>2)return {ok:false,msg:'Invalid policy'};
+ return enactRealmPolicy(g,g.player,key,value);
+}
+export function enactRealmPolicy(g,realm,key,value){
+ const f=g.factions[realm];if(!f||!Object.hasOwn(POLICY,key)||!Number.isInteger(value)||value<0||value>2)return {ok:false,msg:'Invalid policy'};
  if(f.policies[key]===value)return {ok:false,msg:'Policy already enacted'};
  if(f.treasury<80)return {ok:false,msg:'Need 80 gold to issue this decree'};
  f.treasury-=80;f.policies[key]=value;
  f.stability=clamp(f.stability+(key==='tax'? (value===2?-8:3):key==='levy'?(value===2?-6:2):value===2?4:-2),0,100);
- makeLog(g,`${f.name} enacted ${POLICY[key][value].toLowerCase()} ${key} reforms.`);
+ if(realm===g.player)makeLog(g,`${f.name} enacted ${POLICY[key][value].toLowerCase()} ${key} reforms.`);
  return {ok:true,msg:'Royal decree enacted'};
 }
 export function build(g,provinceId,kind){
@@ -493,7 +504,7 @@ export function advanceMonth(g,world){
   if(f.id==='independent')continue;
   const land=provsByOwner.get(f.id)||[];
   const s=empireStats(g,f.id,{provs:land,armies:armiesByOwner.get(f.id)||[]});
-  fiscal.set(f.id,{balance:s.balance,foodDelta:s.foodDelta});
+  fiscal.set(f.id,{balance:s.balance,foodDelta:s.foodDelta,taxRate:s.taxRate,upkeep:s.upkeep});
   f.treasury=Math.round(f.treasury+s.balance);
   f.food=clamp(Math.round(f.food+s.foodDelta),-1000,50000);
   let avgUnrest=0;const homeOrder=hometownModifiers(g,f.id).order;
