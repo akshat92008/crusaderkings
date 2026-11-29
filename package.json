@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "node server.mjs",
     "start": "node server.mjs",
-    "build": "node scripts/check-sources.mjs",
+    "build": "node scripts/check-sources.mjs && node scripts/build_vercel.mjs",
     "lint": "node scripts/check-sources.mjs",
     "test": "node --test tests/*.test.mjs",
     "endurance": "node scripts/endurance-harness.mjs",
