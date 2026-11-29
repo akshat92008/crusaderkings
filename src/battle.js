@@ -75,6 +75,8 @@ export class ThreeBattleScene extends BundledBattleScene {
       applyFieldAtmosphere(this.scene, this.renderer, config.terrain || config.biome);
       suppressFortScenery(this.environment);
       this._alignTerrainGround(this.terrainType, config.biome);
+      const horizon = this.environment?.group?.getObjectByName?.('Horizon mountain ring');
+      if (horizon) horizon.visible = false;
     }
   }
 
@@ -83,14 +85,14 @@ export class ThreeBattleScene extends BundledBattleScene {
     if (!ground?.geometry?.constructor) return;
     const PlaneGeo = ground.geometry.constructor;
     const oldGeo = ground.geometry;
-    const geo = new PlaneGeo(360, 340, 64, 64);
+    const geo = new PlaneGeo(360, 340, 96, 96);
     const pos = geo.attributes?.position;
     if (!pos) return;
     if (this.scene?.fog) this.scene.fog.density = 0.0046;
-    if (ground.material?.map?.repeat) ground.material.map.repeat.set(14, 14);
+    if (ground.material?.map?.repeat) ground.material.map.repeat.set(24, 24);
     const covers = terrainForestCovers(terrain);
     const colors = new Float32Array(pos.count * 3);
-    const kind = String(biome || terrain || 'plains').toLowerCase();
+    const kind = String(terrain || biome || 'plains').toLowerCase();
     const palette = {
       desert:   { base: [1.02, 0.89, 0.68], peak: [0.10, 0.06, 0.02], grove: [0.80, 0.72, 0.50] },
       steppe:   { base: [0.96, 0.88, 0.66], peak: [0.09, 0.07, 0.04], grove: [0.70, 0.74, 0.48] },
@@ -105,7 +107,7 @@ export class ThreeBattleScene extends BundledBattleScene {
       const wx = pos.getX(i);
       const wz = -pos.getY(i);
       const wy = terrainHeight(wx, wz, terrain);
-      pos.setZ(i, wy);
+      pos.setZ(i, wy - 0.08);
       const inGrove = covers.some(c => Math.hypot(wx - c.x, wz - c.z) <= c.radius);
       const elev = clamp(wy / 4.5, 0, 1);
       if (inGrove) {
@@ -117,6 +119,17 @@ export class ThreeBattleScene extends BundledBattleScene {
         colors[i * 3 + 1] = palette.base[1] + elev * palette.peak[1];
         colors[i * 3 + 2] = palette.base[2] + elev * palette.peak[2];
       }
+    }
+      // Rotate XY plane into the XZ battlefield. Its Z displacement becomes world Y.
+    geo.rotateX(-Math.PI / 2);
+    // Broad natural variation, not a uniform noisy carpet; keep tactical height unchanged.
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i);
+      const patch = 0.92 + 0.10 * Math.sin(x * .13 + Math.cos(z * .08)) * Math.cos(z * .17) + 0.06 * Math.sin(x * .39 + z * .21);
+      const trail = Math.max(0, 1 - Math.abs(x - Math.sin(z * .045) * 5) / 3.0) * .19;
+      colors[i * 3] = Math.min(1, colors[i * 3] * patch + trail * .18);
+      colors[i * 3 + 1] = Math.min(1, colors[i * 3 + 1] * patch - trail * .18);
+      colors[i * 3 + 2] = Math.min(1, colors[i * 3 + 2] * patch - trail * .15);
     }
     pos.needsUpdate = true;
     const Attr = pos.constructor;
@@ -861,7 +874,7 @@ export class BattleGame {
           if (g.side === holdSide) moveCard(g, { x: g.x, z: Math.min(-24, -Math.abs(g.z) - 8) });
         }
       }
-      this.camera.distance = this.ctx?.isThreeBattle ? 48 : 105;
+      this.camera.distance = this.ctx?.isThreeBattle ? 86 : 105;
     }
     this.selected = 0;
     this.selectedGroupId = this.groups[0]?.side === 'attacker' ? this.groups[0].id : null;
@@ -900,7 +913,7 @@ export class BattleGame {
         return;
       }
       this.cameraGoal = null;
-      this.camera.distance = clamp(this.camera.distance + e.deltaY * 0.065, 24, 145);
+      this.camera.distance = clamp(this.camera.distance + e.deltaY * 0.065, this.ctx?.isThreeBattle ? 14 : 24, 145);
     };
     this._onContext = e => e.preventDefault();
     this._onDown = e => {
@@ -1181,6 +1194,10 @@ export class BattleGame {
   focusCamera(mode) {
     const goal = cameraDestination(mode, this.groups, this.selected);
     if (!goal) return false;
+    if (this.ctx?.isThreeBattle) {
+      goal.distance = mode === 'overview' ? 86 : mode === 'tactical' ? 48 : 19;
+      goal.target[1] = terrainHeight(goal.target[0], goal.target[2], this.terrainType) + 0.6;
+    }
     this.cameraGoal = goal;
     return true;
   }
@@ -1201,8 +1218,8 @@ export class BattleGame {
 
   getCamera() {
     const c = this.camera, y = c.yaw, d = c.distance;
-    const pitch = this.ctx?.isThreeBattle ? 0.34 : 0.72;
-    const spread = this.ctx?.isThreeBattle ? 0.88 : 0.68;
+    const pitch = this.ctx?.isThreeBattle ? 0.75 : 0.72;
+    const spread = this.ctx?.isThreeBattle ? 0.66 : 0.68;
     const eye = [c.target[0] + Math.sin(y) * d * spread, c.target[1] + d * pitch, c.target[2] + Math.cos(y) * d * spread];
     return { eye, target: c.target };
   }
@@ -1220,7 +1237,7 @@ export class BattleGame {
     const { eye, forward, right, up } = this.cameraVectors();
     const w = this.canvas?.clientWidth || this.canvas?.width || 900;
     const h = this.canvas?.clientHeight || this.canvas?.height || 600;
-    const ratio = w / h, t = Math.tan(Math.PI / 6);
+    const ratio = w / h, t = Math.tan((this.ctx?.isThreeBattle ? (this.ctx.camera?.fov || 48) : 60) * Math.PI / 360);
     const u = (2 * px / w - 1) * ratio * t;
     const v = (1 - 2 * py / h) * t;
     const dir = norm([
@@ -1251,7 +1268,7 @@ export class BattleGame {
     if (depth <= 0.5) return null;
     const w = this.canvas?.clientWidth || this.canvas?.width || 900;
     const h = this.canvas?.clientHeight || this.canvas?.height || 600;
-    const scale = h / (2 * Math.tan(Math.PI / 6));
+    const scale = h / (2 * Math.tan((this.ctx?.isThreeBattle ? (this.ctx.camera?.fov || 48) : 60) * Math.PI / 360));
     return [w / 2 + dot(d, right) * scale / depth, h / 2 - dot(d, up) * scale / depth];
   }
 
@@ -1803,12 +1820,14 @@ export class BattleGame {
       SKIRMISH: '#89c4b8'
     };
 
-    for (let i = 0; i < this.groups.length; i++) {
-      const g = this.groups[i];
+    const occupiedLabels = [];
+    const labelPriority = g => g === sel ? 0 : g.id === sel?.focusTargetId ? 1 : g.side === 'attacker' ? 2 : 3;
+    const labelGroups = [...this.groups].sort((a, b) => labelPriority(a) - labelPriority(b));
+    for (const g of labelGroups) {
       const maxT = g.troopCount ?? g.maxTroops ?? g.troops ?? 0;
       if (maxT <= 0 || g.life <= 0 || (g.routed && (g.routAge || 0) >= 3)) continue;
       const gy = terrain ? terrainHeight(g.x, g.z, terrain) : 0;
-      const pt = this.project([g.x, gy + 5.7, g.z]);
+      const pt = this.project([g.x, gy + (this.ctx?.isThreeBattle ? 2.7 : 5.7), g.z]);
       if (!pt || pt[0] < -40 || pt[0] > w + 40 || pt[1] < -30 || pt[1] > h + 30) continue;
 
       const isSel = g === sel;
@@ -1831,6 +1850,11 @@ export class BattleGame {
       const bw = 46;
       const bx = pt[0] - bw / 2;
       const by = pt[1] - 18;
+      if (this.ctx?.isThreeBattle) {
+        const rect = [pt[0] - 47, by - 12, pt[0] + 47, by + 28];
+        if (occupiedLabels.some(r => rect[0] < r[2] && rect[2] > r[0] && rect[1] < r[3] && rect[3] > r[1])) continue;
+        occupiedLabels.push(rect);
+      }
 
       // Slim diegetic heraldic pennant badge (no opaque bulky rectangle over 3D troops)
       ctx.save?.();

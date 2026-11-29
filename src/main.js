@@ -976,7 +976,7 @@ document.addEventListener('input',e=>{
  const prev=studio.querySelector('#coa-studio-preview');if(prev)prev.innerHTML=renderCoASvg(coa,{size:92,showMotto:true,esc});
 });
 el('battle-move-tap').addEventListener('click',()=>{if(battle){battle.tapMove=!battle.tapMove;battle.report();}});
-for(const [id,delta] of [['battle-zoom-in',-12],['battle-zoom-out',12]])el(id).addEventListener('click',()=>{if(!battle)return;if(battle.ctx?.isBannerRenderer){battle.ctx.setZoom(battle.ctx.zoom+(delta<0?.18:-.18));return;}battle.cameraGoal=null;battle.camera.distance=Math.max(35,Math.min(165,battle.camera.distance+delta));});
+for(const [id,delta] of [['battle-zoom-in',-12],['battle-zoom-out',12]])el(id).addEventListener('click',()=>{if(!battle)return;if(battle.ctx?.isBannerRenderer){battle.ctx.setZoom(battle.ctx.zoom+(delta<0?.18:-.18));return;}battle.cameraGoal=null;battle.camera.distance=Math.max(battle.ctx?.isThreeBattle?14:35,Math.min(145,battle.camera.distance+delta));});
 el('battle-quality')?.addEventListener('change',e=>{const v=e.target.value;try{localStorage.setItem('crown-of-nations.gfx-quality',v);}catch{}battle?.setGraphicsQuality?.(v);message('Battle GFX: '+v.toUpperCase());});
 el('battle-camera').addEventListener('change',e=>{if(battle&&!battle.focusCamera(e.target.value))message('Select an active regiment.');});
 el('battle-sound').addEventListener('click',()=>{battleSound=!battleSound;campaignSound=battleSound;browserCampaignAudio.setMuted(!campaignSound);updateSoundButton();battle?.setSound(battleSound);persistSound();syncAudioState();});
