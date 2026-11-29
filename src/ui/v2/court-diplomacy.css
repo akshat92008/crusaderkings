@@ -1026,3 +1026,59 @@ body.ui-v2 #tab-content .illustrated-family-member{display:flex;flex-direction:c
 body.ui-v2 #tab-content .illustrated-regiment-icon{position:relative;display:inline-grid;place-items:center;width:48px;height:48px;flex:0 0 48px;overflow:hidden;border:1px solid #a68b53;border-radius:5px;background:#14181d;}
 body.ui-v2 #tab-content .illustrated-regiment-icon .regiment-sprite-thumb{position:absolute;inset:0;background-size:cover;background-position:center;}
 body.ui-v2 #tab-content .illustrated-regiment-icon svg{position:absolute;width:16px;height:16px;bottom:1px;right:1px;background:#121820b0;border-radius:3px;color:#f5d79b;}
+
+/* Picture-first campaign pass. Real character art and existing gameplay controls,
+   not decorative replacements for information or click targets. */
+body.ui-v2 #tab-content .court-royal-gallery{gap:12px}
+body.ui-v2 #tab-content .court-royal-person{padding:12px 8px 13px;background:radial-gradient(ellipse at 50% 20%,#51402b 0,#262a2e 47%,#13161a 100%);border:1px solid #9a8252;border-radius:5px;box-shadow:inset 0 0 0 2px #171b20}
+body.ui-v2 #tab-content .court-royal-person .portrait-mark,body.ui-v2 #tab-content .court-vacant-portrait{width:min(100%,144px);height:auto;aspect-ratio:3/4;border-radius:3px;border:3px double #c6a86d}
+body.ui-v2 #tab-content .court-royal-person .portrait-frame{height:100%}
+body.ui-v2 #tab-content .court-royal-person b{font-size:14px;line-height:1.3}
+body.ui-v2 #tab-content .royal-household{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;align-items:stretch}
+body.ui-v2 #tab-content .royal-person{min-width:0;justify-content:flex-start;padding:9px 5px}
+body.ui-v2 #tab-content .royal-person .portrait-mark{max-width:112px;width:100%;height:auto;aspect-ratio:3/4;border-radius:3px}
+body.ui-v2 #tab-content .royal-person > div b,body.ui-v2 #tab-content .royal-person > div .character-link{font-size:12px}
+body.ui-v2 #tab-content .royal-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,104px),1fr));gap:7px;align-items:stretch}
+body.ui-v2 #tab-content .picture-workspace-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:76px;padding:9px 5px;text-align:center;white-space:normal;line-height:1.25;background:radial-gradient(ellipse at 50% 20%,#3b3429,#171c21);border:1px solid #7c6b48;border-radius:4px;color:#eee0c1}
+body.ui-v2 #tab-content .picture-workspace-tile:hover:not(:disabled){border-color:#edcf89;background:radial-gradient(ellipse at 50% 20%,#54422e,#22252a)}
+body.ui-v2 #tab-content .picture-workspace-tile .campaign-tile-icon{display:block;width:38px;height:38px;margin:0;object-fit:contain}
+body.ui-v2 #tab-content .decision-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:8px}
+body.ui-v2 #tab-content .illustrated-decision{flex-direction:column;align-items:stretch;gap:8px;padding:10px;min-height:116px;background:radial-gradient(ellipse at 50% 5%,#3f3527,#171b20);border:1px solid #8b744a;border-radius:4px}
+body.ui-v2 #tab-content .illustrated-decision .decision-art{align-self:center;width:54px;height:54px;flex:0 0 54px}
+body.ui-v2 #tab-content .illustrated-decision .decision-copy{display:flex;flex-direction:column;gap:4px;text-align:left}
+body.ui-v2 #tab-content .illustrated-decision .decision-head{display:flex;align-items:flex-start;gap:4px;flex-wrap:wrap;justify-content:space-between}
+body.ui-v2 #tab-content .illustrated-councillor .portrait-mark{width:102px;height:128px;flex:0 0 102px;border-radius:3px}
+body.ui-v2 #tab-content .illustrated-councillor .council-visual-row{align-items:flex-start;flex-wrap:wrap}
+body.ui-v2 #tab-content .illustrated-councillor .council-visual-row .person-row{flex:1 1 170px;align-items:center}
+body.ui-v2 #tab-content .illustrated-councillor .council-icon-actions{flex:1 1 100%;justify-content:flex-end}
+body.ui-v2 #tab-content .v2-diplo-duet{display:grid;grid-template-columns:minmax(0,1fr) minmax(54px,.65fr) minmax(0,1fr);gap:6px;align-items:center}
+body.ui-v2 #tab-content .v2-diplo-side{display:flex;flex-direction:column;align-items:center;min-width:0;text-align:center;gap:6px}
+body.ui-v2 #tab-content .v2-diplo-side .portrait-mark{width:min(100%,112px);height:auto;aspect-ratio:3/4;border:3px double #b89a61;border-radius:3px;flex-shrink:0}
+body.ui-v2 #tab-content .v2-diplo-side .diplomatic-realm-emblem{width:46px;height:46px}
+body.ui-v2 #tab-content .v2-diplo-side b,body.ui-v2 #tab-content .v2-diplo-side small{overflow-wrap:anywhere}
+body.ui-v2 #tab-content .directory-list,body.ui-v2 #tab-content .family-generation{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,126px),1fr));gap:8px;align-items:stretch}
+body.ui-v2 #tab-content .family-generation > small{grid-column:1/-1}
+body.ui-v2 #tab-content :is(.directory-list,.family-generation) .picture-person-card{display:flex;flex-direction:column;align-items:center;min-width:0;gap:7px;padding:10px 7px;border:1px solid #756247;border-radius:4px;text-align:center;background:linear-gradient(155deg,#2c2b2b,#161b20)}
+body.ui-v2 #tab-content :is(.directory-list,.family-generation) .picture-person-card .portrait-mark{width:min(100%,94px);height:auto;aspect-ratio:3/4;flex:0 0 auto;border-radius:3px}
+body.ui-v2 #tab-content .picture-person-info{min-width:0;overflow-wrap:anywhere}
+body.ui-v2 #tab-content .picture-person-info small{display:block;line-height:1.4}
+body.ui-v2 #tab-content .succession-picture-list{display:grid;gap:5px}
+body.ui-v2 #tab-content .succession-picture-entry{display:flex;align-items:center;gap:8px;border-bottom:1px solid #a68b5333;padding:5px}
+body.ui-v2 #tab-content .succession-position{display:grid;place-items:center;flex:0 0 26px;height:26px;border:1px solid #9a8051;border-radius:50%;color:#ead5a2;font-weight:700}
+body.ui-v2 #tab-content .succession-picture-entry .portrait-mark{width:52px;height:66px;flex:0 0 52px;border:1px solid #bda46a;border-radius:3px}
+body.ui-v2 #tab-content .character-hero .portrait-mark{width:min(100%,120px);height:auto;aspect-ratio:3/4;border-radius:3px}
+body.ui-v2 #tab-content .event-illustration,body.ui-v2 #province-panel .event-illustration{display:block;width:100%;max-height:220px;object-fit:cover;border:1px solid #8b7652;border-radius:4px}
+body.ui-v2 #tab-content .picture-workspace-tile:focus-visible,body.ui-v2 #tab-content .illustrated-decision:focus-visible,body.ui-v2 #hometown-screen button:focus-visible{outline:2px solid #f2d591;outline-offset:2px}
+body.ui-v2 #hometown-screen .ht-tabs button{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:58px;white-space:normal}
+body.ui-v2 #hometown-screen .ht-tabs .ht-picture-icon{width:30px;height:30px;object-fit:contain;flex:0 0 auto}
+body.ui-v2 #hometown-screen .ht-illustrated-card :is(h3,h4,b){overflow-wrap:anywhere}
+body.ui-v2 #hometown-screen .ht-illustrated-card .ht-picture-icon{width:34px;height:34px;vertical-align:middle;margin-right:7px;object-fit:contain}
+body.ui-v2 #hometown-screen .ht-province-picture{overflow:hidden}
+body.ui-v2 #hometown-screen .ht-province-art{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border:1px solid #8b7652;border-radius:4px;margin-bottom:9px}
+@media(max-width:620px){
+ body.ui-v2 #tab-content .court-royal-person .portrait-mark,body.ui-v2 #tab-content .court-vacant-portrait{max-width:106px}
+ body.ui-v2 #tab-content .illustrated-councillor .portrait-mark{width:80px;height:100px;flex-basis:80px}
+ body.ui-v2 #tab-content .picture-workspace-tile{min-height:68px}
+ body.ui-v2 #tab-content .v2-diplo-side .portrait-mark{max-width:84px}
+}
+@media(prefers-reduced-motion:reduce){body.ui-v2 #tab-content .picture-workspace-tile,body.ui-v2 #tab-content .illustrated-decision{transition:none}}
