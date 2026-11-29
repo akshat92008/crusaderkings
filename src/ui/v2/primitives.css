@@ -11,3 +11,20 @@
 .ui-v2 .v2-surface{border:1px solid var(--v2-line);background:var(--map-night);padding:16px;color:var(--text-main)}
 .ui-v2 .v2-paper{background:var(--vellum) var(--v2-paper) center/420px;color:#34291b}
 @media(prefers-reduced-motion:reduce){.ui-v2 *, .ui-v2 *::before,.ui-v2 *::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* Generated frame material, cropped inward to remove fringe pixels. Native text and focus retained. */
+.ui-v2 :is(.v2-button,.smallbtn):not(.v2-primary):not(.v2-danger):not(.danger){background-color:#242a25;background-image:var(--v2-secondary-normal);background-position:center;background-repeat:no-repeat;background-size:116% 172%}
+.ui-v2 :is(.v2-button,.smallbtn):not(.v2-primary):not(.v2-danger):not(.danger):hover:not(:disabled){background-image:var(--v2-secondary-hover)}
+.ui-v2 :is(.v2-button,.smallbtn):not(.v2-primary):not(.v2-danger):not(.danger):active:not(:disabled){background-image:var(--v2-secondary-pressed)}
+.ui-v2 :is(.v2-button,.smallbtn):not(.v2-primary):not(.v2-danger):not(.danger):disabled{background-image:var(--v2-secondary-disabled)}
+.ui-v2 :is(.goldbtn,.v2-primary),.ui-v2 #start-screen #start-new.goldbtn.primary,.ui-v2 .field-command .battle-commands #battle-start{background-color:#b68b45;background-image:var(--v2-primary-normal);background-position:center;background-repeat:no-repeat;background-size:116% 172%;color:#21180d;border-color:#e4bf76;text-shadow:0 1px #e5c88780}
+.ui-v2 :is(.goldbtn,.v2-primary):hover:not(:disabled),.ui-v2 #start-screen #start-new.goldbtn.primary:hover,.ui-v2 .field-command .battle-commands #battle-start:hover{background-image:var(--v2-primary-normal);filter:brightness(1.14)}
+.ui-v2 :is(.goldbtn,.v2-primary):active:not(:disabled){filter:brightness(.9)}
+.ui-v2 :is(.goldbtn,.v2-primary):disabled{filter:grayscale(.55)}
+.ui-v2 :is(.v2-danger,.smallbtn.danger){background-color:#6b302a;background-image:var(--v2-danger-normal);background-position:center;background-size:116% 172%;color:#fff1dd}
+.ui-v2 :is(.v2-danger,.smallbtn.danger):hover:not(:disabled){background-image:var(--v2-danger-hover)}
+.ui-v2 :is(.v2-danger,.smallbtn.danger):active:not(:disabled){background-image:var(--v2-danger-pressed)}
+.ui-v2 :is(.v2-danger,.smallbtn.danger):disabled{background-image:var(--v2-danger-disabled)}
+.ui-v2 :is(.v2-button,.smallbtn)[aria-pressed=true]{outline:1px solid #d3b475;outline-offset:-3px}
+.ui-v2 :is(.v2-button,.smallbtn,.goldbtn):focus-visible{outline:2px solid #fff1bd;outline-offset:2px}
+.ui-v2[data-high-contrast=true] :is(.v2-button,.smallbtn,.goldbtn){background-image:none!important;background-color:#151515!important;color:#fff!important;text-shadow:none}

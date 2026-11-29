@@ -480,6 +480,7 @@ export class CampaignMap{
   this.render();
  }
  setMarchOrigin(id){this.marchOrigin=id;this.render();}
+ setContextHighlight(ids=[]){const next=new Set(ids),key=[...next].sort().join('|');if(key===(this.contextHighlightKey||''))return;this.contextHighlight=next;this.contextHighlightKey=key;this.render();}
  focus(lon,lat,z=2.6){this.zoom=clamp(z,bounds.minZoom,bounds.maxZoom);this.panX=-lon*this.scale();this.panY=lat*this.scale()*this.compression;this.render();}
  focusOldWorld(){this.focus(56,33,2.05);}
  scale(){return Math.min(this.w/355,this.h/150)*this.zoom;}
@@ -849,6 +850,11 @@ export class CampaignMap{
   // Razor-sharp anti-aliased vector outer realm ink frontiers & selected/hover rings (zero stair-stepping!)
   if(gpu&&this.mode!=='terrain'&&this.mode!=='historical'){
    drawPoliticalEdges(c,this.edges,this._edgeKeyFn(),s,viewport,project,{showDistricts:this.zoom>=4.2});
+  }
+  if(this.contextHighlight?.size){
+   c.save();c.fillStyle='rgba(241,202,109,.19)';c.strokeStyle='#f5d283';c.lineWidth=1.7;
+   for(const p of visible){if(!this.contextHighlight.has(p.id))continue;c.beginPath();drawGeoPath(c,p.geometry,project);c.fill('evenodd');c.stroke();}
+   c.restore();
   }
   const selected=this.visualWorld.provinces.find(p=>p.id===this.selected);
   if(selected){c.beginPath();drawGeoPath(c,selected.geometry,project);c.lineWidth=2.6;c.strokeStyle='#ffe79e';c.stroke();}

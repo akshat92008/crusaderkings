@@ -70,3 +70,10 @@
 .ui-v2[data-high-contrast=true] :is(#management-panel,#province-drawer,#quick-nav,.topbar,.maptop,.battle-top,.battle-bottom){background:#111!important;color:#fff!important;border-color:#ffe3a0!important}
 .ui-v2[data-high-contrast=true] :is(button,select,summary){border-color:#ffe3a0!important}
 .ui-v2[data-high-contrast=true] :is(.smallnote,.paragraph,.resource small,.dispatch-detail){color:#fff!important}
+
+.ui-v2 #management-panel .sectiontitle::after,.ui-v2 #province-drawer .sectiontitle::after{background:none;width:22px;height:1px;border-bottom:1px solid var(--brass)}
+.ui-v2 #quick-nav.chronicle-nav>button:focus-visible{outline-offset:-2px}
+.ui-v2 #open-priorities:not([hidden]){background-image:none!important;background-color:#612d29!important}
+.ui-v2 #open-priorities:not([hidden]):hover{background-color:#813b32!important}
+@media(max-width:650px){.ui-v2.in-campaign .map-home{flex:1;min-width:0}.ui-v2.in-campaign .map-home .smallbtn{font-size:11px;padding:5px 8px;min-height:36px}.ui-v2.in-campaign #quick-nav.chronicle-nav{width:max-content;max-width:calc(100% - 8px)}.ui-v2.in-campaign #quick-nav.chronicle-nav>button{min-width:43px;min-height:48px;padding:3px 2px}}
+@media(max-width:360px){.ui-v2.in-campaign #quick-nav.chronicle-nav>button{min-width:40px;font-size:9px}}

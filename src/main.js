@@ -1,6 +1,6 @@
 import {provinceArt,realmEmblem} from './ui/asset-registry.js';
 import {bindRoyalEconomy,renderRoyalEconomy} from './ui/royal-economy.js';
-import {bindJournal,deliver,installSettings,observeRecords,preferences,renderJournal,selectJournal,getKeybindings} from './ui/chronicle.js';
+import {bindJournal,deliver,dispatchCategory,installSettings,observeRecords,preferences,renderJournal,selectJournal,getKeybindings} from './ui/chronicle.js';
 import {applyTranslations} from './i18n.js';
 import {createOnboardingController,openChronicleEndScreen} from './ui/chronicle-endscreen.js';
 import {saveRealmCoA,normalizeCoA,renderCoASvg,COA_PATTERNS,COA_TINCTURES,COA_CHARGES} from './ui/coat-of-arms.js';
@@ -35,6 +35,7 @@ import {MANUAL_SLOTS,saveCampaignDurable,loadCampaignDurable,listSaveSlots,readB
 import {exportModTemplate,applyModPack,removeModPack} from './mod-loader.js';
 import {renderModStudio} from './mod-ui.js';
 import {renderCrownDispatch} from './dispatch-ui.js';
+import {contextProvinceIds} from './ui/v2/context.js';
 import {workspaceFor,workspaceTab,realmPriorities,searchRealms} from './campaign-navigation.js';
 import {currentExpandedEvents,currentEmergentEvent,expandedAction,classifyEventTier,featuredStartsCatalog} from './expanded-content.js';
 import {buildHistoricalWorld,expandHistoricalWorld,densifyHistoricalWorld,worldForSave,capitalDistrict,realmGeography} from './historical-world.js';
@@ -111,7 +112,7 @@ function exportSave(){if(!game||battle)return;const blob=new Blob([snapshot(game
 function closePopover(){const pop=el('map-popover');if(pop){pop.hidden=true;pop.innerHTML='';}}
 let tooltipTimer;
 const tooltipState={target:null,locked:false,level:1,x:0,y:0};
-function hideTooltip(force=false){clearTimeout(tooltipTimer);if(tooltipState.locked&&!force)return;tooltipState.locked=false;tooltipState.target=null;const tip=el('ui-tooltip');if(tip){tip.hidden=true;tip.classList.remove('locked');}}
+function hideTooltip(force=false){clearTimeout(tooltipTimer);if(tooltipState.locked&&!force)return;tooltipState.locked=false;tooltipState.target=null;const tip=el('ui-tooltip');if(tip){tip.hidden=true;tip.classList.remove('locked');}if(el('event-modal')?.hidden)map.setContextHighlight();}
 function updateMapLegend(){
  const legendEl=el('map-legend-overlay');if(!legendEl)return;
  const show=game&&(map.mode!=='political'||!el('map-modes')?.hidden);
@@ -177,7 +178,7 @@ function render(){if(!game)return;observeRecords(game);const f=player(),s=empire
  el('latest-event').textContent=game.log[0]?.text||'Your court awaits.';
  const prompts=career?[]:collectEventPrompts();
  const priorities=career?careerPriorities(game):realmPriorities(game,s,Boolean(currentRoyalEvent(game)),prompts.length);
- const strip=el('priority-strip');strip.hidden=!priorities.length;const alertCount=Math.max(priorities.length,prompts.length);el('open-priorities').hidden=false;el('open-priorities').textContent=alertCount?'Crown Dispatch ('+alertCount+')':'Crown Dispatch';const petition=el('open-pending-event');petition.hidden=!prompts.length;petition.textContent=prompts.length?'Hear petition ('+prompts.length+')':'Hear petition';strip.innerHTML=priorities.slice(0,3).map(p=>'<button class="priority-item '+p.level+'" data-priority-tab="'+esc(p.tab)+'" title="'+esc(p.detail)+'">'+esc(p.label)+'</button>').join('')+(priorities.length>3?'<small>+'+(priorities.length-3)+' more in Alerts</small>':'');
+ const strip=el('priority-strip');strip.hidden=!priorities.length;const alertCount=Math.max(priorities.length,prompts.length);el('open-priorities').hidden=false;el('open-priorities').textContent=alertCount?'Crown Dispatch ('+alertCount+')':'Crown Dispatch';const petition=el('open-pending-event');petition.hidden=true;petition.textContent=prompts.length?'Hear petition ('+prompts.length+')':'Hear petition';strip.innerHTML=priorities.slice(0,3).map(p=>'<button class="priority-item '+p.level+'" data-priority-tab="'+esc(p.tab)+'" title="'+esc(p.detail)+'">'+esc(p.label)+'</button>').join('')+(priorities.length>3?'<small>+'+(priorities.length-3)+' more in Alerts</small>':'');
  const threat=game.kingdom?.threats?.[0],banner=el('invasion-alert');
  banner.hidden=!threat||!!career;
  if(threat){
@@ -200,7 +201,7 @@ function renderTab(){if(!game)return;el('tab-content').dataset.v2Page=characterI
  const f=player(),s=empireStats(game,game.player);let html='';
  if(tab==='realm'){
   const priorities=realmPriorities(game,s,Boolean(currentRoyalEvent(game)),currentExpandedEvents(game).length);
-  const pending=collectEventPrompts();const dispatchHtml=renderCrownDispatch(game,liveWorld,esc,{pendingEvents:pending.length})+(pending.length?'<section class="v2-petitions"><h3>Awaiting your seal</h3>'+pending.map(evt=>'<button type="button" class="v2-button" data-v2-petition="'+esc(evt.key)+'"><b>'+esc(evt.title)+'</b><small>'+esc(evt.badge)+'</small></button>').join('')+'</section>':'');
+  const severityRank={critical:0,important:1,works:2,chronicle:3};const pending=collectEventPrompts().sort((a,b)=>severityRank[dispatchCategory(a)]-severityRank[dispatchCategory(b)]);const dispatchHtml=renderCrownDispatch(game,liveWorld,esc,{pendingEvents:pending.length})+(pending.length?'<section class="v2-petitions"><h3>Awaiting your seal</h3>'+pending.map(evt=>'<button type="button" class="v2-button" data-v2-petition="'+esc(evt.key)+'" data-v2-severity="'+esc(dispatchCategory(evt))+'"><b>'+esc(evt.title)+'</b><small>'+esc(evt.badge)+'</small></button>').join('')+'</section>':'');
   const guide=campaignGuide(game,s);const onboarding='<details class="realm-overview first-steps"><summary>First steps · '+guide.filter(x=>x.done).length+'/'+guide.length+'</summary>'+guide.map(x=>'<button class="priority-detail" data-priority-tab="'+esc(x.tab)+'"><b>'+(x.done?'✓ ':'')+esc(x.label)+'</b><small>'+esc(x.detail)+'</small></button>').join('')+'</details>';const guidance=dispatchHtml+onboarding+'<div class="realm-overview"><h3>What needs your attention?</h3>'+(priorities.length?priorities.map(p=>'<button class="priority-detail '+p.level+'" data-priority-tab="'+esc(p.tab)+'"><b>'+esc(p.label)+'</b><small>'+esc(p.detail)+'</small></button>').join(''):'<p class="paragraph">No urgent issues. Select a province to develop it, or advance a month.</p>')+'</div>';
   const history=historicalContext(game.player);const historicalNote=history?'<details class="rule historical-context"><summary>'+esc(history.title)+'</summary><p class="paragraph">'+esc(history.context)+'</p><p class="smallnote">'+esc(HISTORICAL_LIMITATION)+'</p><a href="'+esc(history.url)+'" target="_blank" rel="noopener noreferrer">'+esc(history.source)+'</a></details>':'';
   const slotsHtml='<details class="rule save-slots-panel"><summary>Save Slots &amp; Backups ('+saveSlotsCache.length+')</summary><p class="smallnote">Autosave rotates redundant backups cleanly; manual slots persist across browser sessions.</p>'+MANUAL_SLOTS.map(sl=>{const info=saveSlotsCache.find(x=>x.slot===sl);return '<div class="smallnote"><b>'+esc(sl.toUpperCase())+'</b> · '+(info?esc(info.player)+' · '+info.year+'/'+(info.month+1):'Empty')+' <button class="rowbtn" data-action="save-slot" data-id="'+esc(sl)+'">Save</button>'+(info?'<button class="rowbtn" data-action="load-slot" data-id="'+esc(sl)+'">Load</button>':'')+'</div>';}).join('')+'<button class="rowbtn" data-action="export-backup">Export .JSON Backup</button></details>';
@@ -216,7 +217,7 @@ function renderTab(){if(!game)return;el('tab-content').dataset.v2Page=characterI
   if(!other){el('tab-content').textContent='No foreign powers are available.';return;}
   const aT=allianceTerms(game,game.player,other.id,liveWorld),nT=nonAggressionTerms(game,game.player,other.id,liveWorld);
   const rel=player().relations?.[other.id]||0,tradeReady=rel>=-15&&player().treasury>=140;
-  html=`<div class="label">FOREIGN AFFAIRS</div><div class="sectiontitle">SEND ENVOYS</div><select class="select" id="diplomatic-select">${nations.map(n=>`<option value="${n.id}" ${n.id===diplomaticTarget?'selected':''}>${esc(n.name)}</option>`).join('')}</select>${renderDiplomacyFacing(game,other.id,esc,aT,nT)}<div class="sectiontitle">ROYAL DIPLOMATIC ACTIONS</div><button class="rowbtn" data-action="gift">✦ Send gift (250 gold · +20 opinion)</button>${renderEnvoyProposal('Propose alliance',aT,'alliance',other.id,esc,game)}${renderEnvoyProposal('Propose non-aggression',nT,'diplomatic-agreement',other.id,esc,game)}<details class="rule envoy-proposal"><summary>Establish merchant treaty <span>${tradeReady?'Likely':'Blocked'}</span></summary><p class="smallnote">Fee 140 gold · Increases relations +10 &amp; unlocks active trade routes (requires relation ≥ −15).</p><button class="rowbtn" data-action="trade" ${tradeReady?'':'disabled'}>Confirm Merchant Treaty (140g)</button></details><button class="rowbtn negative" data-action="insult">⚑ Issue formal insult (−25 opinion)</button><p class="paragraph" style="margin-top:13px">Relations support merchant treaties, non-aggression pacts, alliances, and dynastic marriages.</p>`;
+  html=`<div class="label">FOREIGN AFFAIRS</div><div class="sectiontitle">SEND ENVOYS</div><select class="select" id="diplomatic-select" data-tooltip="Selected foreign realm · its districts are highlighted in the atlas">${nations.map(n=>`<option value="${n.id}" ${n.id===diplomaticTarget?'selected':''}>${esc(n.name)}</option>`).join('')}</select>${renderDiplomacyFacing(game,other.id,esc,aT,nT)}<div class="sectiontitle">ROYAL DIPLOMATIC ACTIONS</div><button class="rowbtn" data-action="gift">✦ Send gift (250 gold · +20 opinion)</button>${renderEnvoyProposal('Propose alliance',aT,'alliance',other.id,esc,game)}${renderEnvoyProposal('Propose non-aggression',nT,'diplomatic-agreement',other.id,esc,game)}<details class="rule envoy-proposal"><summary>Establish merchant treaty <span>${tradeReady?'Likely':'Blocked'}</span></summary><p class="smallnote">Fee 140 gold · Increases relations +10 &amp; unlocks active trade routes (requires relation ≥ −15).</p><button class="rowbtn" data-action="trade" ${tradeReady?'':'disabled'}>Confirm Merchant Treaty (140g)</button></details><button class="rowbtn negative" data-action="insult">⚑ Issue formal insult (−25 opinion)</button><p class="paragraph" style="margin-top:13px">Relations support merchant treaties, non-aggression pacts, alliances, and dynastic marriages.</p>`;
  if(unionPartners(game,game.player,other.id))html+='<div class="rule"><h3>United crowns</h3><p>One sovereign, separate armies and treasuries.</p>'+contextualButton('politics','union-switch',other.id,'Administer '+other.name,esc)+sectionLink('dynasty','Review crown succession',esc)+'</div>';else if(!personalUnion(game,game.player)&&!unionTerms(game,game.player,other.id))html+=contextualButton('politics','union-form',other.id,'Recognize united crowns (300 gold)',esc);const sovereign=game.politics?.people?.[game.politics?.realms?.[other.id]?.ruler],matches=marriageCandidates(game,game.player).filter(m=>m.realm===other.id);html+=renderPreWarComparison(game,liveWorld,other.id,esc)+'<div class="rule"><b>Foreign sovereign</b><p>'+characterLink(sovereign,esc)+'</p>'+(matches.length?'<details><summary>Choose a dynastic marriage</summary>'+matches.slice(0,30).map(m=>contextualButton('politics','marry',m.a,m.label+' (180g)',esc,m.b)).join('')+'</details>':'<p class="smallnote">No eligible dynastic match.</p>')+'</div>'+renderDiplomaticAgreements(game,other.id,esc,liveWorld);const wars=realmWarContext(game,other.id);if(wars.length)html+='<div class="rule"><b>Active wars with this realm</b>'+wars.map(w=>'<p class="smallnote">War score '+w.ourScore+'</p>').join('')+sectionLink('political','Negotiate peace',esc,'WARS AND PEACE')+'</div>';else html+=sectionLink('political','Territorial claims and formal war',esc,'TERRITORIAL CLAIMS');
  }else if(tab==='characters'){html=renderCharacterDirectory(game,esc,directoryState);
  }else if(tab==='dynasty'){html=renderDynasty(game,esc);
@@ -356,7 +357,7 @@ function collectEventPrompts(){
  void liveWorld;
  return out;
 }
-function closeEventModal(){const m=el('event-modal');if(m){const wasOpen=!m.hidden;m.hidden=true;m.innerHTML='';if(wasOpen)syncAudioState();}}
+function closeEventModal(){const m=el('event-modal');if(m){const wasOpen=!m.hidden;m.hidden=true;m.innerHTML='';if(wasOpen){map.setContextHighlight();syncAudioState();}}}
 function renderEventModal(evt){
  const m=el('event-modal');if(!m||!evt){closeEventModal();return;}
  el('toast')?.classList.remove('visible');
@@ -372,6 +373,7 @@ function renderEventModal(evt){
  m._eventKey=evt.key;
  m.dataset.tier=/crisis|regency|revolt|invasion/i.test(evt.badge)?'crisis':/royal|court|dynasty/i.test(evt.badge)?'royal':/politic|war|dispatch/i.test(evt.badge)?'political':'routine';
  m.hidden=false;
+ if(evt.actor)map.setContextHighlight(contextProvinceIds(game,'character',evt.actor));
  el('event-modal-defer').focus();
  syncAudioState();
 }
@@ -400,6 +402,7 @@ function openBattle(desc){el('hometown-screen').hidden=true;setDrawer(null);clos
  if(desc.alliedTroops)el('battle-meta').textContent+=' · '+fmt(desc.alliedTroops)+' ALLIED TROOPS';
  el('battle-units').dataset.deckKey='';battleDescriptor=desc;try{battle=new BattleGame(freshBattleCanvas(el('battle-canvas')),desc,game,onBattleFinished,onBattleStatus,{overlayCanvas:el('battle-overlay')});globalThis.__activeBattle=battle;document.body.style.overflow='hidden';syncAudioState();return true;}catch(e){battleDescriptor=null;el('battle-screen').hidden=true;document.body.dataset.state='playing';syncAudioState();message(`Battle couldn't start: ${e.message}`);return false;}}
 function onBattleStatus(status){
+ if(!el('battle-result').hidden)return;
  const roster=status.roster;
  const field=!!battleDescriptor?.fieldBattle;
  if(roster)el('battle-strength').textContent=status.reserveCount?`${status.reserveCount} in reserve`:'';
@@ -647,6 +650,12 @@ const showTooltipFor=(target,x,y,level=tooltipState.locked?tooltipState.level:1,
  if(!text&&target.dataset.character&&game)text=tooltipData(game,world,'character',target.dataset.character);
  if(!text&&target.dataset.provinceLink&&game)text=tooltipData(game,world,'province',target.dataset.provinceLink);
  if(!text){tip.hidden=true;return;}
+ if(game&&el('event-modal').hidden){
+  const res=target.closest('.resource')?.querySelector('b')?.id;
+  const kind={'resource-gold':'tax','resource-food':'food','resource-army':'army'}[res];
+  const context=kind?contextProvinceIds(game,kind):target.id==='diplomatic-select'?contextProvinceIds(game,'realm',target.value):target.dataset.provinceLink?contextProvinceIds(game,'province',target.dataset.provinceLink):target.dataset.character?contextProvinceIds(game,'character',target.dataset.character):[];
+  map.setContextHighlight(context);
+ }
  tooltipState.target=target;tooltipState.x=x;tooltipState.y=y;tooltipState.level=level;tooltipState.locked=locked;
  const detail=target.dataset.tooltipDetail||'';
  const rule=target.dataset.tooltipRule||'';

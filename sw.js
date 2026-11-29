@@ -1,4 +1,4 @@
-const CACHE_NAME = 'reign-1450-v6';
+const CACHE_NAME = 'reign-1450-v7';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -8,6 +8,19 @@ const CORE_ASSETS = [
   './src/ui/v2/shell.css',
   './src/ui/v2/screens.css',
   './assets/ui-v2/manifest.json',
+  './assets/ui-v2/fonts/SourceSerif4Variable-Roman.woff2',
+  './assets/ui-v2/fonts/SourceSans3VF-Upright.woff2',
+  './assets/game-art/ui/buttons-00.webp',
+  './assets/game-art/ui/buttons-01.webp',
+  './assets/game-art/ui/buttons-02.webp',
+  './assets/game-art/ui/buttons-03.webp',
+  './assets/game-art/ui/buttons-08.webp',
+  './assets/game-art/ui/buttons-09.webp',
+  './assets/game-art/ui/buttons-10.webp',
+  './assets/game-art/ui/buttons-11.webp',
+  './assets/game-art/ui/buttons-12.webp',
+  './assets/game-art/ui/panels-00.webp',
+  './src/ui/v2/context.js',
   './assets/ui/parchment/parchmentBasic.webp',
   './assets/game-art/ui/ornaments-04.webp',
   './assets/court-theme.css',

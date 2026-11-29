@@ -68,3 +68,10 @@
 .ui-v2 .battle-result .battle-report>small{grid-column:1/-1}
 .ui-v2 .battle-result details{padding:8px;border-block:1px solid var(--v2-line);text-align:left}
 @media(max-width:520px){.ui-v2 .battle-result .battle-report{grid-template-columns:1fr}}
+
+.ui-v2 .battle-result .resultcard{background-color:var(--walnut);background-image:linear-gradient(165deg,#292219a8,#172b2dc8),var(--v2-panel);background-size:100% 100%;background-position:center}
+.ui-v2 .reign-masthead h1,.ui-v2 #start-screen .start-realm-heading strong{font-family:var(--v2-display)}
+.ui-v2 #start-screen .start-faction-info{font-family:var(--v2-body);font-size:14px}
+.ui-v2 #event-modal .event-choice-btn:disabled{color:#6d5d48;background:#d5c8aa}
+.ui-v2 .v2-petitions [data-v2-severity=critical]{border-left:3px solid #e69583}
+.ui-v2 .v2-petitions [data-v2-severity=important]{border-left:3px solid #e1be72}

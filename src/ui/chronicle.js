@@ -51,7 +51,8 @@ const defaults = {critical: 'pause', important: 'notify', works: 'notify', chron
 const modes = {pause: 'Pause and show', notify: 'Notify', record: 'Chronicle only'};
 const choices = {
   density: {standard: 'Standard', expert: 'Expert'},
-  scale: {90: '90%', 100: '100%', 115: '115%', 125: '125%'},
+  scale: {80: '80%', 90: '90%', 100: '100%', 115: '115%', 125: '125%', 150: '150%'},
+  contrast: {standard: 'Standard', high: 'High contrast'},
   motion: {system: 'System preference', reduce: 'Reduced'},
   delay: {0: 'Immediate', 300: 'Short', 700: 'Long'},
   graphics: {low: 'Low (Battery / 8 GB)', medium: 'Medium (Balanced)', high: 'High (Full 3D)'}
@@ -62,7 +63,7 @@ function load() {
   let gfx = 'medium', locale = 'en';
   try { gfx = localStorage.getItem('crown-of-nations.gfx-quality') || 'medium'; } catch {}
   try { locale = localStorage.getItem('crown-of-nations.locale') || 'en'; } catch {}
-  const p = {density:'standard', scale:'100', motion:'system', delay:'300', graphics:gfx, locale, delivery:{}, sound:{}};
+  const p = {density:'standard', scale:'100', contrast:'standard', motion:'system', delay:'300', graphics:gfx, locale, delivery:{}, sound:{}};
   for (const k in choices) if (Object.hasOwn(choices[k], data?.[k])) p[k] = data[k];
   if (typeof data?.locale === 'string' && SUPPORTED_LOCALES.includes(data.locale)) p.locale = data.locale;
   for (const k in defaults) {
@@ -76,11 +77,12 @@ function apply() {
   const root = document.documentElement;
   root.dataset.density = preferences.density;
   root.dataset.motion = preferences.motion;
+  document.body.dataset.highContrast = String(preferences.contrast === 'high');
   root.style.setProperty('--campaign-ui-scale', String(Number(preferences.scale) / 100));
   try { localStorage.setItem('crown-of-nations.gfx-quality', preferences.graphics || 'medium'); } catch {}
   try { localStorage.setItem('crown-of-nations.locale', preferences.locale || 'en'); } catch {}
 }
-const labels = {density:'Information density', scale:'Interface size', motion:'Motion', delay:'Tooltip delay', graphics:'3D battle graphics'};
+const labels = {density:'Information density', scale:'Interface size', contrast:'Interface contrast', motion:'Motion', delay:'Tooltip delay', graphics:'3D battle graphics'};
 function options(values, value) {
   return Object.entries(values).map(([k,v]) => '<option value="'+k+'"'+(String(value)===k?' selected':'')+'>'+v+'</option>').join('');
 }

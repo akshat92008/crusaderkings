@@ -36,3 +36,16 @@ test('petition and province shortcuts use the existing render and action routes'
  assert.ok(s.includes("dataset.v2Phase='after_action'"));
  for(const p of ['scripts/package_desktop.mjs','scripts/package_playable.py','scripts/build_runtime_manifest.mjs'])assert.ok(read(p).includes('ui-v2'),p);
 });
+
+test('offline fonts have a WOFF2 signature and OFL notices',()=>{
+ for(const name of ['SourceSerif4Variable-Roman','SourceSans3VF-Upright'])assert.equal(readFileSync(new URL('../assets/ui-v2/fonts/'+name+'.woff2',import.meta.url)).subarray(0,4).toString(),'wOF2');
+ for(const name of ['SourceSerif4','SourceSans3'])assert.match(read('assets/ui-v2/fonts/'+name+'-OFL.md'),/SIL OPEN FONT LICENSE/i);
+});
+test('map context selects only grounded realm districts and stationed friendly troops',async()=>{
+ const {contextProvinceIds}=await import('../src/ui/v2/context.js');
+ const g={player:'a',provinces:{p:{owner:'a'},q:{owner:'b'},r:{owner:'a'}},armies:{a:{owner:'a',province:'p',infantry:20,archers:0,cavalry:0},b:{owner:'b',province:'q',infantry:10,archers:0,cavalry:0}},politics:{people:{n:{realm:'b'}}}};
+ assert.deepEqual(contextProvinceIds(g,'tax'),['p','r']);
+ assert.deepEqual(contextProvinceIds(g,'army'),['p']);
+ assert.deepEqual(contextProvinceIds(g,'character','n'),['q']);
+ assert.deepEqual(contextProvinceIds(g,'province','unknown'),[]);
+});
