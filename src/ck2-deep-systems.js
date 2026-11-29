@@ -630,6 +630,7 @@ export function getIndependentPolity(g, pid) {
 }
 
 export function independentPolityTradeIncome(g, realm) {
+ if (!Object.values(g.provinces || {}).some(pr => pr?.owner === realm)) return 0;
  let total = 0;
  for (const pol of Object.values(g.independentPolities || {})) {
   if (pol.tradeCompactWith === realm && (pol.tradeUntil || 0) > (g.turn || 0)) {
@@ -2660,6 +2661,7 @@ export function buildTradePost(g, pid, realm = g.player) {
 }
 
 export function tradePostIncome(g, realm) {
+ if (!Object.values(g.provinces || {}).some(pr => pr?.owner === realm)) return 0;
  let sum = 0;
  for (const tp of Object.values(g.deepSystems?.tradePosts || {})) {
   if (tp.owner !== realm) continue;

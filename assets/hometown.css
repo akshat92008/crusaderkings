@@ -41,8 +41,8 @@
 .ht-chain-total{display:flex;justify-content:space-between;gap:8px;margin-top:5px;padding-top:4px;border-top:1px solid rgba(114,78,34,.32);font-family:Cinzel,serif;font-size:11px;color:#24170f}
 .ht-chain-row b.pos,.ht-chain-total b.pos{color:#1f6138}
 .ht-chain-row b.neg,.ht-chain-total b.neg{color:#8f211b}
-.ht-tabs{display:flex;gap:6px;overflow:auto;padding-bottom:8px}
-.ht-tabs button{text-transform:capitalize;flex:1;white-space:nowrap;background:linear-gradient(180deg,#35261c,#221710);border-color:#75582f;color:#e4cf9f}
+.ht-tabs{display:flex;flex-wrap:wrap;gap:6px;overflow:visible;padding-bottom:8px}
+.ht-tabs button{text-transform:capitalize;flex:1 1 92px;white-space:nowrap;background:linear-gradient(180deg,#35261c,#221710);border-color:#75582f;color:#e4cf9f}
 .ht-tabs button[aria-pressed=true]{background:linear-gradient(180deg,#8b251f,#5a1613);border-color:#e5c070;color:#fff1cd;text-shadow:0 1px 2px #000}
 .ht-content{margin:12px 0}
 .ht-content>p{color:#e7d5ad;font-size:14px}
@@ -178,7 +178,7 @@
 .ht-card>.ht-complex{width:110px;height:94px;margin:0 auto 8px}
 .ht-under-construction .ht-complex{filter:sepia(.14)}
 @media(min-width:1150px){.ht-town-layout{grid-template-columns:minmax(0,1fr) minmax(270px,330px)}}
-@media(max-width:600px){.ht-scene{margin:0}.ht-resources div{padding:5px 2px}.ht-job{flex-wrap:wrap}.ht-tabs button{padding:9px 8px}.ht-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ht-card{padding:9px}.ht-card .ht-button{width:100%;font-size:12px}.ht-header p{font-size:12px}.ht-scene-toolbar{padding:7px 8px}.ht-zoom-controls button{padding:8px 7px;font-size:11px}.ht-scene-toolbar small{font-size:10px}.ht-scene-scroll{max-height:58vh}.ht-card>.ht-complex{width:100px;height:85px}.ht-town-inspector{padding:12px}.ht-ledger-bar{padding:7px 9px}.ht-work-row{grid-template-columns:minmax(84px,1fr) auto auto auto;gap:4px}}
+@media(max-width:600px){.ht-scene{margin:0}.ht-resources div{padding:5px 2px}.ht-job{flex-wrap:wrap}.ht-tabs{gap:4px}.ht-tabs button{flex:1 1 calc(33.33% - 4px);padding:7px 6px;font-size:11px;min-height:36px}.ht-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ht-card{padding:9px}.ht-card .ht-button{width:100%;font-size:12px}.ht-header p{font-size:12px}.ht-scene-toolbar{padding:7px 8px}.ht-zoom-controls button{padding:8px 7px;font-size:11px}.ht-scene-toolbar small{font-size:10px}.ht-scene-scroll{max-height:58vh}.ht-card>.ht-complex{width:100px;height:85px}.ht-town-inspector{padding:12px}.ht-ledger-bar{padding:7px 9px}.ht-work-row{grid-template-columns:minmax(84px,1fr) auto auto auto;gap:4px}}
 
 /* Capital overview */
 #hometown-screen {

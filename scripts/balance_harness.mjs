@@ -123,7 +123,7 @@ for (const pair of pairings) {
   });
 }
 
-const report = `# Sovereign 1450 — AI & Combat Balance Telemetry Report
+const report = `# Reign 1450 — AI & Combat Balance Telemetry Report
 
 **Generated:** ${new Date().toISOString().slice(0, 10)}  
 **Scope:** Multi-campaign 25-year (300m), 50-year (600m) & 100-year (1,200m) headless simulation across 4 flagship 1450 starts + **${totalBattles} deterministic 3D tactical battles** across combined-arms presets.

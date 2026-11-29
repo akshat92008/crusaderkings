@@ -326,7 +326,7 @@ export function dynastyChronicleSummary(g){
   year:g.year||1450,
   yearsRuled,provs,provinces:provs,warsWon,crisesSurvived,capitalLevel,greatestBattle,campaignComplete,
   epitaphs,achievements,unlockedCount,
-  shareCaption:`Sovereign 1450 — ${houseLabel} of ${f?.name||r} (${1450}–${g.year||1450}): ${provs} provinces, Capital Stage ${capitalLevel}/10, ${warsWon} wars won, ${crisesSurvived} successions weathered, ${unlockedCount}/${achievements.length} achievements.`,
+  shareCaption:`Reign 1450 — ${houseLabel} of ${f?.name||r} (${1450}–${g.year||1450}): ${provs} provinces, Capital Stage ${capitalLevel}/10, ${warsWon} wars won, ${crisesSurvived} successions weathered, ${unlockedCount}/${achievements.length} achievements.`,
   alternateHistory:`From 1450 to ${g.year||1450}, ${houseLabel} of ${f?.name||r} held ${provs} provinces across ${yearsRuled} years, raised their royal capital to Stage ${capitalLevel}/10, endured ${crisesSurvived} royal successions, and reshaped the early-modern world.`
  };
 }

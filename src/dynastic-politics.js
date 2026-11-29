@@ -894,9 +894,10 @@ export function tickPolitics(g,world){
    if(v.loyalty<35){
     p.situations[key]={id:key,realm:v.realm,province:id,lord:v.lord,phase:v.loyalty<20?'ultimatum':'grievance',started:old?.started??g.turn};
     if(!old&&v.realm===g.player)log(g,lord.name+' is organizing opposition to the crown.');
-    if(v.loyalty<15&&g.turn-p.situations[key].started>=12&&roll(p)<.25){
-     g.provinces[id].unrest=clamp(g.provinces[id].unrest+25,0,100);
-     f.stability=clamp(f.stability-8,0,100);v.loyalty=25;
+    if(v.loyalty<15&&g.turn-p.situations[key].started>=12&&(p.situations[key].lastRevoltTurn??-99)+36<=g.turn&&roll(p)<.25){
+     g.provinces[id].unrest=clamp(g.provinces[id].unrest+12,0,100);
+     f.stability=clamp(f.stability-4,0,100);v.loyalty=28;
+     p.situations[key].lastRevoltTurn=g.turn;
      log(g,lord.name+' resisted royal authority; provincial unrest increased.');
     }
    }else if(old)delete p.situations[key];

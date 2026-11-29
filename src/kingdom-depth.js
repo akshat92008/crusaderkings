@@ -93,13 +93,20 @@ export function merchantTreatyStatus(g,pact){
  return partners.every(id=>provinces(g,id).some(p=>controller(g,p.id)===id))?'Active treaty':'Suspended — no controlled settlement';
 }
 export function tradeIncome(g,id){
+ if(!provinces(g,id).length)return 0;
  const marketSum=who=>provinces(g,who).filter(p=>controller(g,p.id)===who).reduce((n,p)=>n+(p.buildings.market||0),0);
- let value=0;
+ const blockadeFactor=who=>Object.values(g.naval?.ports||{}).some(p=>g.provinces[p.province]?.owner===who&&portBlocked(g,p.province))?.65:1;
+ const pactValues=[];
  for(const pact of Object.values(g.kingdom?.tradePacts||{})){
   if(!pact.partners.includes(id)||merchantTreatyStatus(g,pact)!=='Active treaty')continue;
   const other=pact.partners.find(x=>x!==id);
-  const blockadeFactor=who=>Object.values(g.naval?.ports||{}).some(p=>g.provinces[p.province]?.owner===who&&portBlocked(g,p.province))?.65:1;
-  value+=Math.min(85,6+marketSum(id)*3+marketSum(other)*2)*Math.min(blockadeFactor(id),blockadeFactor(other));
+  pactValues.push(Math.min(48,5+marketSum(id)*2+marketSum(other)*1.5)*Math.min(blockadeFactor(id),blockadeFactor(other)));
+ }
+ pactValues.sort((a,b)=>b-a);
+ let value=0;
+ for(let i=0;i<pactValues.length;i++){
+  const weight=i<3?1:i<6?0.45:0.2;
+  value+=pactValues[i]*weight;
  }
  return Math.round(value*civicModifiers(g,id).trade*heritageModifiers(g,id).trade);
 }
@@ -368,8 +375,8 @@ function aiMonthly(g,world){
     }
    }
   }
-  if(g.turn%12===0&&nation.treasury>450){
-   const peers=world.factions.filter(p=>p.continent===f.continent&&p.id!==f.id&&merchantTreatyStatus(g,{partners:[f.id,p.id]})==='Active treaty');
+  if(g.turn%12===0&&nation.treasury>450&&tradePactCount(g,f.id)<3){
+   const peers=world.factions.filter(p=>p.continent===f.continent&&p.id!==f.id&&tradePactCount(g,p.id)<3&&merchantTreatyStatus(g,{partners:[f.id,p.id]})==='Active treaty');
    const other=peers.length?choose(peers,hash(f.id+g.year)):null;
    if(other&&!g.kingdom.tradePacts[pair(f.id,other.id)]&&getRelation(g,f.id,other.id)>-10){
     nation.treasury-=85;g.kingdom.tradePacts[pair(f.id,other.id)]={partners:[f.id,other.id],founded:g.turn,ai:true};

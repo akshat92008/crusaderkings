@@ -67,12 +67,13 @@ export function empireStats(g,owner,cache=null){
  const ownArmies=cache?.armies||Object.values(g.armies).filter(a=>a.owner===owner);
  const tax=[.65,1,1.5][f?.policies.tax??1];
  const xr=crossroadsModifiers(g,owner),lgMod=reignLegacyModifiers(g,owner);
- const tradeRouteIncome=realmTradeRouteIncome(g,owner);
- const trade=Math.round((tradeIncome(g,owner))*dlcModifiers(g,owner).trade*xr.trade*lgMod.trade*(hometownModifiers(g,owner).trade||1))+tradeRouteIncome;
- const tradePosts=tradePostIncome(g,owner)+independentPolityTradeIncome(g,owner);
+ const landed=p.length>0;
+ const tradeRouteIncome=landed?realmTradeRouteIncome(g,owner):0;
+ const trade=landed?(Math.round((tradeIncome(g,owner))*dlcModifiers(g,owner).trade*xr.trade*lgMod.trade*(hometownModifiers(g,owner).trade||1))+tradeRouteIncome):0;
+ const tradePosts=landed?(tradePostIncome(g,owner)+independentPolityTradeIncome(g,owner)):0;
  const gw=greatWorkModifiers(g,owner),bl=bloodlineModifiers(g,owner),dlcMod=dlcModifiers(g,owner);
  const stewardship=g.kingdom?.courts?.[owner]?.steward||0;
- const homeMod=hometownModifiers(g,owner);const taxIncome=Math.round(xr.tax*homeMod.tax*dlcMod.tax*economyModifiers(g,owner).tax*heritageModifiers(g,owner).tax*civicModifiers(g,owner).tax*politicalRevenue(g,owner)*gw.tax*bl.taxMod*p.reduce((sum,pr)=>sum+(pr.population*(1+pr.development*.14)+pr.buildings.market*28)*.35*tax*(1-pr.unrest/170)*occupationTax(g,pr.id)*(portBlocked(g,pr.id)?.75:1)*(1+getProvinceProsperity(g,pr.id)*.10),0)*(1+stewardship*.025+(Math.max(1,f?.tech||1)-1)*.018));
+ const homeMod=hometownModifiers(g,owner);const taxIncome=landed?Math.round(xr.tax*homeMod.tax*dlcMod.tax*economyModifiers(g,owner).tax*heritageModifiers(g,owner).tax*civicModifiers(g,owner).tax*politicalRevenue(g,owner)*gw.tax*bl.taxMod*p.reduce((sum,pr)=>sum+(pr.population*(1+pr.development*.14)+pr.buildings.market*28)*.35*tax*(1-pr.unrest/170)*occupationTax(g,pr.id)*(portBlocked(g,pr.id)?.75:1)*(1+getProvinceProsperity(g,pr.id)*.10),0)*(1+stewardship*.025+(Math.max(1,f?.tech||1)-1)*.018)):0;
  const income=taxIncome+trade+tradePosts;
  let rawUpkeep=0,supplySurcharge=0,rawFoodDrain=0,troops=0;
  for(const a of ownArmies){
@@ -90,7 +91,8 @@ export function empireStats(g,owner,cache=null){
   troops+=sz;
  }
  const supplyLineUpkeep=Math.round(supplySurcharge);
- const upkeep=Math.round(rawUpkeep)+supplyLineUpkeep+navalUpkeep(g,owner);
+ const treasuryOverhead=landed?Math.round(Math.max(0,(f?.treasury||0)-8000)*0.0025):0;
+ const upkeep=Math.round(rawUpkeep)+supplyLineUpkeep+navalUpkeep(g,owner)+treasuryOverhead;
  const grossFood=p.reduce((s,pr)=>s+homeFoodOutput(g,pr),0);const food=Math.round(grossFood-rawFoodDrain);
  return {provinces:p.length,income,trade,tradeRouteIncome,tradePosts,taxIncome,upkeep,supplyLineUpkeep,balance:income-upkeep,foodDelta:food,grossFood:Math.round(grossFood),foodUpkeep:Math.round(rawFoodDrain),troops,population:p.reduce((s,a)=>s+a.population,0)};
 }
@@ -318,9 +320,9 @@ export function advanceMonth(g,world){
   let avgUnrest=0;const homeOrder=hometownModifiers(g,f.id).order;
   for(const p of land){
    p.population=clamp(p.population+(p.buildings.farm>0&&g.turn%4===0?1:0),4,800);
-   const adjust= (f.policies.tax===2?2:f.policies.tax===0?-2:0)+(f.policies.levy===2?1:0)-(f.policies.tolerance===2?2:f.policies.tolerance===0?-1:0)-(p.buildings.farm>0?1:0);
+   const adjust= (f.policies.tax===2?2:f.policies.tax===0?-2:0)+(f.policies.levy===2?1:0)-(f.policies.tolerance===2?2:f.policies.tolerance===0?-1:0)-(p.buildings.farm>0?1:0)-(p.unrest>0&&f.policies.tax<=1&&f.policies.levy<=1&&f.food>=0?.5:0);
    p.unrest=clamp(p.unrest+adjust+civicProvinceUnrest(g,f.id,p.id)-homeOrder+(f.food<0?4:0),0,100);avgUnrest+=p.unrest;
-   if(!occupation(g,p.id)&&p.unrest>=93 && rand(g)<.13){transferProvince(g,p.id,'independent');makeLog(g,`Revolt! Province ${p.id} broke from ${f.name}.`);}
+   if(land.length>1&&!occupation(g,p.id)&&p.unrest>=93 && rand(g)<.13){transferProvince(g,p.id,'independent');makeLog(g,`Revolt! Province ${p.id} broke from ${f.name}.`);}
   }
   const provinces=Math.max(1,s.provinces);f.stability=clamp(f.stability+Math.sign(52-avgUnrest/provinces)*.6-(f.treasury<0?3:0)-(f.food<0?2:0),0,100);
   if(f.treasury<0&&rand(g)<.14){f.legitimacy=clamp(f.legitimacy-3,0,100);}

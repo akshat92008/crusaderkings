@@ -268,10 +268,10 @@ export function arrangeCardArmy(groups,side,home,preset='balanced'){
   const set=cards.filter(g=>cardRole(g)===role).sort(byId);
   set.forEach((g,i)=>{
    const offset=(i-(set.length-1)/2)*12;
-   let x=role==='mounted'?(i%2?1:-1)*(42-Math.floor(i/2)*12):offset,z=role==='foot'?14:role==='mounted'?25:36;
-   if(preset==='defensive'){z=role==='foot'?25:36;x=role==='mounted'?(i%2?1:-1)*48:offset;}
-   if(preset==='flanks'){x=role==='mounted'?(i%2?1:-1)*(54-Math.floor(i/2)*12):offset;z=role==='mounted'?14:z;}
-   if(preset==='cavalry_assault'){x=role==='mounted'?(i%2?1:-1)*(30+Math.floor(i/2)*12):offset;z=role==='mounted'?14:role==='foot'?25:36;}
+   let x=role==='mounted'?(i%2?1:-1)*(34-Math.floor(i/2)*10):offset,z=role==='foot'?14:role==='mounted'?25:36;
+   if(preset==='defensive'){z=role==='foot'?25:36;x=role==='mounted'?(i%2?1:-1)*40:offset;}
+   if(preset==='flanks'){x=role==='mounted'?(i%2?1:-1)*(34-Math.floor(i/2)*10):offset;z=role==='mounted'?14:z;}
+   if(preset==='cavalry_assault'){x=role==='mounted'?(i%2?1:-1)*(24+Math.floor(i/2)*10):offset;z=role==='mounted'?14:role==='foot'?25:36;}
    if(preset==='ranged_cover'){z=role==='foot'?14:role==='ranged'?25:36;x=role==='ranged'?offset*0.85:x;}
    const cell=freeDeploymentCell(placed,g,clamp(x,-54,54),z*home,home);
    if(cell){moveCard(g,cell);placed.push(g);}
@@ -306,8 +306,8 @@ export function cardCounter(g,e){
  if((gs==='handgun'||gs==='crossbow')&&['guard','shieldmen','heavy_infantry'].includes(es))return 1.28;
  if(gs==='elephants'&&b==='foot'&&!(es==='pikes'||e.kind==='pikemen'||e.formationId==='pike_square'))return 1.28;
  if(a==='mounted'&&b==='ranged')return 1.38;
- if(a==='ranged'&&b==='foot')return 1.14;
- if(a==='foot'&&b==='mounted'&&(g.kind==='pikemen'||g.kind==='spearmen'||gs==='pikes'||e.formationId==='pike_square'||g.formationId==='pike_square'||g.fieldOrder==='brace'))return 1.45;
+ if(a==='ranged'&&b==='foot')return 1.12;
+ if(a==='foot'&&b==='mounted'&&(g.kind==='pikemen'||g.kind==='spearmen'||gs==='pikes'||e.formationId==='pike_square'||g.formationId==='pike_square'||g.fieldOrder==='brace'))return 1.55;
  return 1;
 }
 export function stepCardBattle(state,dt,terrainInfo=null){
@@ -386,7 +386,7 @@ export function stepCardBattle(state,dt,terrainInfo=null){
   const moveX=anchored?g.moveX-pos.x:dx,moveZ=anchored?g.moveZ-pos.z:dz;
   const moveDistance=Math.hypot(moveX,moveZ);
   const enemyTerrain=terrainInfo?.(e);
-  const pace=fieldOrder==='charge'&&role==='mounted'?speed*1.18:speed;
+  const pace=(fieldOrder==='charge'||form==='flank'||form==='encirclement')&&role==='mounted'?speed*1.18:speed;
   const travel=anchored?moveDistance:Math.max(0,d-reach*.88);
   let step=(fieldOrder==='hold'||fieldOrder==='brace')?0:Math.min(travel,pace*dt),moveDir=1;
   if(!anchored&&fieldOrder!=='hold'&&fieldOrder!=='brace'&&form==='skirmish'&&role==='ranged'&&cardRole(e)==='foot'&&d>0.01&&d<reach*.48){step=Math.min(reach*.48-d,speed*dt*.75);moveDir=-1;g.skirmishing=true;}
@@ -417,17 +417,19 @@ export function stepCardBattle(state,dt,terrainInfo=null){
   g.cooldown=form==='longbow_line'?.95:form==='volley_line'?1.04:role==='ranged'?1.15:.85;
   g.attackPulse=role==='ranged'?.45:.3;g.attackSerial=(g.attackSerial||0)+1;
   const fatiguePenalty=1-0.22*clamp(g.fatigue||0,0,1);
-  const quality=clamp((g.damage||10)/(g.type==='cavalry'?18:role==='ranged'?9:11),.65,1.65)*fatiguePenalty,protection=clamp(e.armor||1,.75,1.65)*(1-0.12*clamp(e.fatigue||0,0,1));
-  const rate=role==='ranged'?.038:role==='mounted'?.048:.046;
+  const quality=clamp((g.damage||10)/(g.type==='cavalry'?15:role==='ranged'?10:11),.65,1.65)*fatiguePenalty,protection=clamp(e.armor||1,.75,1.65)*(1-0.12*clamp(e.fatigue||0,0,1));
+  const rate=role==='ranged'?.037:role==='mounted'?.05:.046;
   const wallCover=siegeActive&&e.side!==assaultSide?.72:1;
   const cover=role==='ranged'?clamp((enemyTerrain?.rangedMitigation??1)*wallCover,.55,1):1;
   const highGround=(terrain?.height??0)-(enemyTerrain?.height??0)>.75?(form==='longbow_line'||form==='volley_line'?1.16:1.1):1;
   const chargeReady=(form==='cavalry_wedge'||form==='elephant_push')&&!g.chargeSpent&&(g.distanceMoved||0)>=6;
   const flanking=(form==='flank'||form==='encirclement')&&((targetLoad.get(e.id)||0)>soldiers(g)*1.05||Math.abs(pos.x-target.x)>=12);
-  const offMult=(chargeReady?(form==='elephant_push'?1.36:1.28):1)*(flanking?(form==='encirclement'?1.26:1.2):1)*(form==='ambush'&&terrain?.inForestCover?1.24:1)*(form==='longbow_line'&&cardRole(e)==='foot'?1.1:1)*(1+clamp(g.commanderMartial||0,0,25)*.015);
+  const rangedPinPenalty=role==='ranged'&&cardRole(e)!=='ranged'&&d<=4?0.72:1;
+  const exposedRangedBonus=role!=='ranged'&&cardRole(e)==='ranged'&&d<=4?1.2:1;
+  const offMult=(chargeReady?(form==='elephant_push'?1.36:1.28):1)*(flanking?(form==='encirclement'?1.26:1.2):1)*(form==='ambush'&&terrain?.inForestCover?1.24:1)*(form==='longbow_line'&&cardRole(e)==='foot'?1.1:1)*rangedPinPenalty*exposedRangedBonus*(1+clamp(g.commanderMartial||0,0,25)*.015);
   const defForm=e.formationId||'';
   const defBraced=e.fieldOrder==='brace';
-  const defMult=(defForm==='shield_wall'&&role==='ranged'?.78:1)*(defForm==='skirmish'&&role==='ranged'?.75:1)*(defForm==='ambush'&&enemyTerrain?.inForestCover?.84:1)*(defBraced&&role!=='ranged'?.82:1);
+  const defMult=(defForm==='shield_wall'&&role==='ranged'?.78:defBraced&&role==='ranged'?.84:1)*(defForm==='skirmish'&&role==='ranged'?.75:1)*(defForm==='ambush'&&enemyTerrain?.inForestCover?.84:1)*(defBraced&&role!=='ranged'?.78:1);
   const moraleMult=(chargeReady?1.45:1)*(flanking?1.3:1)*(defForm==='shield_wall'||defBraced?.78:1);
   if(chargeReady)g.chargeSpent=true;
   if(flanking)g.statusFlags.push('FLANK');

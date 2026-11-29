@@ -1,10 +1,10 @@
-# Sovereign: 1450 (Grand Strategy & Tactical Battle Command)
+# Reign 1450 (Grand Strategy & Tactical Battle Command)
 
-**An original, offline-capable PWA & Capacitor-ready grand-strategy game** set across a global 1450–1600 crossroads map (**`929` playable districts** across **`122` historical kingdoms & realms** across six continents), featuring **Crossroads Eras**, **Monarch Reign Chapters & Epithets**, **The Crown Dispatch**, **County Map Granular Sub-Holdings**, **`1,002` bespoke narrative events**, **`357` sovereign mandates**, full **JSON Mod Studio**, asymmetric government & religious depth, autonomous strategic/character AI, AI Hometown building, and real-time Banner Lines 3D tactical battles.
+**An original, offline-capable PWA, Desktop & Capacitor-ready grand-strategy game** set across a global 1450–1600 crossroads map (**`929` playable districts** across **`122` historical kingdoms & realms** across six continents), featuring **Crossroads Eras**, **Monarch Reign Chapters & Epithets**, **The Crown Dispatch**, **Living Capital (64-plot development & 2D↔3D siege synchronization)**, **County Map Granular Sub-Holdings**, **`3,051` bespoke narrative events**, **`437` sovereign mandates & decisions**, **5-generation Family Tree & Heraldic Coat of Arms Studio**, **JSON Mod Studio**, asymmetric government & religious depth, autonomous strategic/character AI, and real-time Three.js 3D tactical battles.
 
 ![World map preview](docs/world-preview.png)
 
-> **Release status & docs:** See [Release Acceptance](docs/RELEASE_ACCEPTANCE.md), [Known Limitations](docs/KNOWN_LIMITATIONS.md), and [Commercial Licensing](docs/COMMERCIAL_LICENSING.md). Note: **`115` automated test files** verify core mechanics, subholdings, saves, and multi-century endurance; physical iOS/Android store hardware testing remains a manual pre-launch step.
+> **Release status & docs:** See [Release Acceptance](docs/RELEASE_ACCEPTANCE.md), [Known Limitations](docs/KNOWN_LIMITATIONS.md), [Commercial Licensing](docs/COMMERCIAL_LICENSING.md), and [Asset License Register](docs/production/ASSET_LICENSE_REGISTER.md). Note: **`134` automated test suites (`tests/*.test.mjs`)** plus Playwright browser smokes verify core mechanics, 3D battles, subholdings, saves, and multi-century endurance; physical iOS/Android/Windows store hardware signing remains a pre-launch release step.
 
 ## Play locally or install as Mobile PWA — zero server required
 
@@ -21,7 +21,7 @@ The game runs locally after the files load; it does not need a game server, npm 
 - **Global 1450 World Map (`atlas-1450-v5`):** `929` playable districts across Europe, Middle East, Africa, India, East Asia, Southeast Asia, Steppe, Americas & Oceania across `122` historical 1450 kingdoms (`<7%` independent pockets), while preserving legacy save compatibility.
 - **County Map Sub-Holdings & Hometowns:** Inspect and develop Castle, Town, and Temple baronies directly in every county inspector or vassal view, appoint barons/mayors/bishops, and watch AI realms expand their own Hometown infrastructure.
 - **Original Identity Systems:** **Crossroads Eras (1450–1600)** (*Gunpowder Foundries*, *Oceanic Navigation*, *Printing Press*, *Chartered Finance*, *Global First Contact*), **Monarch Reign Chapters & Legacy Epithets**, and **The Crown Dispatch** mobile priority deck.
-- **Bespoke Multi-Choice Narrative & Asymmetric Government Depth:** `1,002` bespoke events (with 3–4 branching choices across Sovereign stories, Alchemist/Hermetic quests, Secret Cults, Crusades, Crossroads shocks, and global civilizational arcs), `357` mandates, Merchant Republic 5-house Doge elections & convoys, Nomad multi-clan pastures & sky-oaths, Eastern Empire themes & censorship purges, Shogunate sword hunts & hostage accords, Sultanate decadence & iqta cadastres, and Dharmic sects & monsoons.
+- **Bespoke Multi-Choice Narrative & Asymmetric Government Depth:** `3,051` bespoke events (with 3–4 branching choices across Sovereign stories, Alchemist/Hermetic quests, Secret Cults, Crusades, Crossroads shocks, Stress Crises, and global civilizational arcs), `437` mandates & decisions, Merchant Republic 5-house Doge elections & convoys, Nomad multi-clan pastures & sky-oaths, Eastern Empire themes & censorship purges, Shogunate sword hunts & hostage accords, Sultanate decadence & iqta cadastres, and Dharmic sects & monsoons.
 - **Complete JSON Mod Studio:** Author, validate, toggle, import, and export custom kingdoms, characters, start years (`400–2000`), declarative JSON events, traits, and religions persisted in IndexedDB.
 
 ## Controls
@@ -51,7 +51,7 @@ assets/naturalearth/           Bundled Natural Earth public-domain shapefile
 assets/favicon.svg             Original icon
 scripts/build_world.py         Rebuild province layout from bundled data
 scripts/verify_guard.mjs       Syntax check & battle-code exclusion guard
-tests/*.test.mjs               115 Node.js simulation, UI, storage & endurance test suites
+tests/*.test.mjs               134 Node.js simulation, UI, storage & endurance test suites
 docs/GAME_BLUEPRINT.md         Architecture and extended design specification
 docs/ASSET_MANIFEST.md         Verified CC0/public-domain assets and import priorities
 docs/IMPLEMENTATION_PLAN.md    Concrete next implementation milestones
@@ -72,9 +72,9 @@ The Python-based visual test in `scripts/render_smoke_test.py` is a development-
 
 ## Sources and licenses
 
-- **Natural Earth** geography is [public domain](https://www.naturalearthdata.com/about/terms-of-use/); included shapefile is used for coastlines/landmass, not modern national borders in gameplay. Generated political test cells are original procedural geometry.
-- Game implementation (excluding third-party assets) is released under the MIT license (see `LICENSE`).
-- **Other researched CC0 asset packs are listed but NOT shipped**. No unverified art, sound, fonts, or historical border data have been silently copied into the repository. See [Asset Manifest](docs/ASSET_MANIFEST.md).
+- **Natural Earth** geography is [public domain](https://www.naturalearthdata.com/about/terms-of-use/); included shapefile is used for coastlines/landmass, not modern national borders in gameplay. **Cliopatria 1450** historical polity reference polygons are **CC BY 4.0**.
+- Game engine source code is released under the **MIT License** (see `LICENSE`), cleanly separated from third-party art/audio assets and commissioned UI/soundtrack assets.
+- Cleared runtime assets include **CC0 1.0** packs (Kenney, KayKit, Quaternius, polyy.ai, Foozle, Feudal Wars, Screaming Brain Studios), **CC BY 4.0 / 3.0** assets (Polyfork, Cliopatria, Bleed's Game Art, Varkalandar), and cleared **0 A.D.** **CC BY-SA 3.0** 3D unit/structure models (`assets/battle/0ad/`) shipped with full attribution and license notices. See [Commercial Licensing](docs/COMMERCIAL_LICENSING.md) and [Asset License Register](docs/production/ASSET_LICENSE_REGISTER.md).
 
 ## Publishing to a *new* GitHub repository
 

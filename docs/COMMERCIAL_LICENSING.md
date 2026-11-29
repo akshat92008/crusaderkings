@@ -1,7 +1,7 @@
-# Commercial Licensing & IP Ledger — Sovereign: 1450
+# Commercial Licensing & IP Ledger — Reign 1450
 
-**Brand Title:** Sovereign: 1450  
-**Repository:** `crusaderkings` (`Sovereign: 1450` engine & runtime)  
+**Brand Title:** Reign 1450 *(legacy internal identifiers/save keys retain `sovereign-1450` / `crown-of-nations` for save compatibility)*  
+**Repository:** `crusaderkings` (`Reign 1450` engine & runtime)  
 **Target Distribution:** Web PWA, Playable Archive (`.zip`), Native Desktop (Electron `.exe` / `.dmg`), Android & iOS via Capacitor (`capacitor.config.json`)
 
 ---
@@ -13,11 +13,12 @@ The repository root [LICENSE](../LICENSE) places the **software source code** un
 | Layer | Scope | License / Ownership | Commercial Distribution Terms |
 | :--- | :--- | :--- | :--- |
 | **Game Engine & Runtime Code** | `src/*.js`, `src/content/*.js`, `scripts/*`, `index.html`, `styles.css`, `manifest.webmanifest`, `sw.js` | **MIT License** ([LICENSE](../LICENSE)) | Free for commercial and non-commercial use, modification, and redistribution provided the MIT copyright and permission notice are retained. Clean-room original implementation containing zero third-party grand-strategy scripts or proprietary IP. |
-| **Custom Brand & Commissioned Art/Audio** | `assets/branding/*`, `assets/game-art/*`, `assets/battle/sprites/*`, `assets/ui/parchment/*`, `assets/icons/*`, `assets/video/*`, `assets/audio/music/*.mp3`, `assets/*.svg`, `assets/court-theme.css` | **Project-Owned Sovereign: 1450 Assets** | Exclusive project assets bundled for Sovereign: 1450 releases (not licensed for standalone resale as third-party asset packs). Note: verify music distribution rights in `assets/audio/AUDIO_README.txt` before commercial storefront upload. |
+| **Custom Brand & Commissioned Art/Audio** | `assets/branding/*`, `assets/game-art/*`, `assets/battle/sprites/*`, `assets/ui/parchment/*`, `assets/icons/*`, `assets/video/*`, `assets/audio/music/*.mp3`, `assets/*.svg`, `assets/court-theme.css` | **Project-Owned Reign 1450 Assets** | Exclusive project assets bundled for Reign 1450 releases (not licensed for standalone resale as third-party asset packs). Note: verify music distribution rights in `assets/audio/AUDIO_README.txt` before commercial storefront upload. |
 | **Third-Party CC0 Assets** | Kenney packs, Poly.ai Village Buildings, Feudal Wars, Foozle, Screaming Brain Studios, KayKit, Quaternius | **CC0 1.0 Universal** | Public domain dedication; commercial use permitted without mandatory attribution (credits included below as best practice). |
 | **Third-Party CC-BY 4.0 / 3.0 Assets** | Cliopatria 1450 reference data, Polyfork 3D models, Bleed / Varkalandar hometown props | **CC-BY 4.0 / CC-BY 3.0** | Commercial use permitted **with mandatory attribution**, link to license, and indication of modifications. |
+| **Third-Party CC-BY-SA 3.0 Assets** | Wildfire Games *0 A.D.* regional 3D battle models (`assets/battle/0ad/*.glb`, `assets/battle/0ad/LICENSE.txt`) | **CC BY-SA 3.0 Unported** | Cleared & shipped in desktop/playable/mobile builds (see [ASSET_LICENSE_REGISTER.md](production/ASSET_LICENSE_REGISTER.md)): commercial use permitted with mandatory attribution, link to `CC BY-SA 3.0`, and Share-Alike distribution for modified 3D asset derivatives (`0ad/` assets kept cleanly separate from original engine code). |
 | **Public Domain Geodata** | Natural Earth coastlines/landmass (`assets/naturalearth/`, `data/world.json`) | **Public Domain** | Free for commercial and non-commercial use. |
-| **Excluded Authoring Packs** | `assets/packs/*.zip`, `assets/packs/*.rar`, `assets/documents/*`, CC-BY-SA reference packs in `assets/CREDITS.TXT` | **Dev / Authoring Only** | **Excluded** from playable `.zip`, Capacitor `dist/mobile-www/`, and Electron `dist/desktop-app/www/`. Any CC-BY-SA source material is never shipped in proprietary commercial builds. |
+| **Excluded Authoring Packs** | `assets/packs/*.zip`, `assets/packs/*.rar`, `assets/documents/*`, dev-only unextracted archives | **Dev / Authoring Only** | **Excluded** from playable `.zip`, Capacitor `dist/mobile-www/`, and Electron `dist/desktop-app/www/`. |
 
 ---
 
@@ -56,7 +57,8 @@ The repository root [LICENSE](../LICENSE) places the **software source code** un
 - **Natural Earth (`assets/naturalearth/`, `data/world.json`)** — Public Domain (`naturalearthdata.com/about/terms-of-use/`). Supplies coastline and landmass geometry; playable campaign province boundaries are synthetic districts.
 - **Cliopatria Historical Atlas (`assets/cliopatria/cliopatria-main/LICENSE.md`, `data/historical-polities-1450.json`)** — **CC-BY 4.0 International**. Used strictly as historical polity reference approximations for the 1450 reference overlay and starting polity context. Modern Natural Earth national borders are **never** presented as 1450 borders.
 
-### 3.4 CC-BY 4.0 / CC-BY 3.0 Runtime Models & Hometown Props (Attribution Required)
+### 3.4 CC-BY 4.0 / CC-BY 3.0 & CC-BY-SA 3.0 Runtime Models & Hometown Props (Attribution Required)
+- **Wildfire Games *0 A.D.* Regional 3D Unit & Structure Models (`assets/battle/0ad/LICENSE.txt`)** — **CC BY-SA 3.0 Unported** (`https://play0ad.com/`). Converted/packed into `assets/battle/0ad/*.glb` for 19 historical unit families with source access preserved under Share-Alike terms.
 - **Polyfork 3D Models (`assets/characters_3d/LICENSE-Polyfork.txt`)** — *Ashigaru Foot Soldier* (`ashigaru-foot-soldier-806707.glb`) and *Daimyo Lord* (`daimyo-lord-78364a.glb`) by Polyfork, **CC-BY 4.0** (`https://polyfork.dev/asset/ashigaru-foot-soldier-806707`, `https://polyfork.dev/asset/daimyo-lord-78364a`), source files unchanged.
 - **Bleed's Game Art (`assets/hometown/CREDITS.txt`)** — *Medieval Cart Prop* (**CC-BY 4.0**, `https://opengameart.org/content/medieval-cart-prop`) and *Villager_01* (**CC-BY 3.0**, `https://opengameart.org/content/villager01-bleeds-game-art`); sprites cropped/resized/compressed into `assets/hometown/sprites/`.
 - **Hansjörg Malthaner / Varkalandar (`assets/hometown/CREDITS.txt`)** — *Isometric Crops and Farmland* (**CC-BY 4.0**, `https://opengameart.org/content/isometric-crops-and-farmland`); sprites cropped/resized/compressed into `assets/hometown/sprites/`.
@@ -67,4 +69,4 @@ The repository root [LICENSE](../LICENSE) places the **software source code** un
 
 Include the following attribution block in the in-game About/Credits panel, desktop installer README, and mobile/PC store metadata (`Steam`, `itch.io`, `Google Play`, `Apple App Store`):
 
-> *Sovereign: 1450 engine source code is licensed under the MIT License; custom Sovereign: 1450 artwork, branding, UI parchment, and soundtrack assets are proprietary to the project. Geographic coastlines derive from Natural Earth (Public Domain), and 1450 historical polity overlays incorporate reference boundaries from the Cliopatria historical atlas (CC-BY 4.0, modified for campaign scale). Additional runtime 3D/2D assets include Ashigaru Foot Soldier & Daimyo Lord by Polyfork (CC-BY 4.0), Medieval Cart Prop (CC-BY 4.0) & Villager_01 (CC-BY 3.0) by Bleed's Game Art (cropped/compressed), Isometric Crops and Farmland by Hansjörg Malthaner / Varkalandar (CC-BY 4.0, cropped/compressed), and CC0 1.0 assets by Kenney (www.kenney.nl), Kay Lousberg (KayKit), Quaternius, polyy.ai, Foozle, Feudal Wars, and Screaming Brain Studios.*
+> *Reign 1450 engine source code is licensed under the MIT License; custom Reign 1450 artwork, branding, UI parchment, and soundtrack assets are proprietary to the project. Geographic coastlines derive from Natural Earth (Public Domain), and 1450 historical polity overlays incorporate reference boundaries from the Cliopatria historical atlas (CC-BY 4.0, modified for campaign scale). Additional runtime 3D/2D assets include regional 3D unit & structure models derived from 0 A.D. by Wildfire Games (CC BY-SA 3.0), Ashigaru Foot Soldier & Daimyo Lord by Polyfork (CC-BY 4.0), Medieval Cart Prop (CC-BY 4.0) & Villager_01 (CC-BY 3.0) by Bleed's Game Art (cropped/compressed), Isometric Crops and Farmland by Hansjörg Malthaner / Varkalandar (CC-BY 4.0, cropped/compressed), and CC0 1.0 assets by Kenney (www.kenney.nl), Kay Lousberg (KayKit), Quaternius, polyy.ai, Foozle, Feudal Wars, and Screaming Brain Studios.*

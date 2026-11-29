@@ -69,6 +69,16 @@ export function transferProvince(g,id,realm){
    if(g.log.length>45)g.log.length=45;
   }
  }
+ if(prevOwner&&prevOwner!=='independent'&&prevOwner!==realm&&g.factions[prevOwner]){
+  const stillLanded=Object.values(g.provinces).some(pr=>pr.owner===prevOwner);
+  if(!stillLanded){
+   const prevTreasury=Math.max(0,Math.round(g.factions[prevOwner].treasury||0));
+   if(prevTreasury>0&&realm!=='independent'&&g.factions[realm]){
+    g.factions[realm].treasury+=Math.round(prevTreasury*0.75);
+   }
+   g.factions[prevOwner].treasury=0;
+  }
+ }
  return true;
 }
 

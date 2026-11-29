@@ -29,7 +29,7 @@ export function createOnboardingController(stripEl, callbacks={}){
   const completedCount=ONBOARDING_STEPS.filter(s=>state.done[s.id]).length;
   if(state.dismissed||completedCount>=ONBOARDING_STEPS.length){stripEl.hidden=true;return;}
   stripEl.hidden=false;
-  stripEl.innerHTML='<div class="onboarding-head"><strong>Sovereign First-Hour Guide ('+completedCount+'/'+ONBOARDING_STEPS.length+')</strong><button type="button" class="smallbtn" data-onboard-dismiss aria-label="Skip guided onboarding">Skip guide ×</button></div>'+
+  stripEl.innerHTML='<div class="onboarding-head"><strong>Reign 1450 First-Hour Guide ('+completedCount+'/'+ONBOARDING_STEPS.length+')</strong><button type="button" class="smallbtn" data-onboard-dismiss aria-label="Skip guided onboarding">Skip guide ×</button></div>'+
    '<div class="onboarding-steps">'+ONBOARDING_STEPS.map(s=>'<button type="button" class="onboarding-step'+(state.done[s.id]?' done':'')+'" data-onboard-action="'+s.action+'" data-onboard-id="'+s.id+'" title="'+s.hint+'"><span>'+(state.done[s.id]?'✓ ':'○ ')+s.label+'</span></button>').join('')+'</div>';
  };
  stripEl?.addEventListener('click',e=>{
@@ -114,7 +114,7 @@ export function renderChronicleShareCanvas(canvas, summary, achs, coa = null){
  // Header crest & title
  ctx.fillStyle='#d8b46a';
  ctx.font='700 14px Georgia, serif';
- ctx.fillText('SOVEREIGN 1450 · ILLUSTRATED DYNASTY CHRONICLE', 48, 66);
+ ctx.fillText('REIGN 1450 · ILLUSTRATED DYNASTY CHRONICLE', 48, 66);
 
  ctx.fillStyle='#f6ecd8';
  ctx.font='700 38px Georgia, serif';
@@ -185,7 +185,7 @@ export function renderChronicleShareCanvas(canvas, summary, achs, coa = null){
  // Footer seal
  ctx.fillStyle='#8c7852';
  ctx.font='600 12px sans-serif';
- ctx.fillText(summary.shareCaption || 'Sovereign 1450 Dynasty Chronicle', 48, 496);
+ ctx.fillText(summary.shareCaption || 'Reign 1450 Dynasty Chronicle', 48, 496);
 
  try{return canvas.toDataURL('image/png');}catch{return '';}
 }
@@ -236,7 +236,7 @@ export function openChronicleEndScreen(modalEl, game, esc, onNotify, onReplayBat
   <section class="chronicle-export-sec">
    <div class="chronicle-export-actions">
     <button type="button" class="goldbtn" id="export-chronicle-png">✦ Export Shareable Dynasty Chronicle Card (PNG)</button>
-    <a id="download-chronicle-png" class="smallbtn" download="sovereign-1450-chronicle.png" hidden>Download PNG</a>
+    <a id="download-chronicle-png" class="smallbtn" download="reign-1450-chronicle.png" hidden>Download PNG</a>
    </div>
    <div id="chronicle-canvas-wrap" class="chronicle-canvas-wrap" hidden>
     <canvas id="chronicle-share-canvas" aria-label="Shareable Dynasty Chronicle Card preview"></canvas>
@@ -259,7 +259,7 @@ export function openChronicleEndScreen(modalEl, game, esc, onNotify, onReplayBat
   const dataUrl=renderChronicleShareCanvas(canvas,summary,achs,coa);
   if(dl && dataUrl){
    dl.href=dataUrl;
-   dl.download=`sovereign-1450-${(summary.realmName||'dynasty').toLowerCase().replace(/[^a-z0-9]+/g,'-')}-${summary.year}.png`;
+   dl.download=`reign-1450-${(summary.realmName||'dynasty').toLowerCase().replace(/[^a-z0-9]+/g,'-')}-${summary.year}.png`;
    dl.hidden=false;
   }
   onNotify?.('Dynasty Chronicle Card rendered — click Download PNG to save.');

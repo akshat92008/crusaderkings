@@ -529,12 +529,14 @@ function renderStartFaction(){
  }).join('');
  const info=el('start-faction-info');
  const capital=realm&&capitalDistrict(atlasWorld,id);
+ const capProv=capital&&atlasWorld.provinces.find(p=>p.id===capital.id);
+ const capLabel=capital?.name||capProv?.name||capital?.id||'';
  const art=capital&&provinceArt(capital,realm);
  const illustration=el('start-landscape');
  illustration.hidden=!art;
  if(art){
   el('start-landscape-image').src=art;
-  el('start-landscape-caption').textContent=capital.name+' · '+realm.name;
+  el('start-landscape-caption').textContent=capLabel&&!capLabel.includes(realm.name)?capLabel+' · '+realm.name:(capLabel||realm.name);
  }
  if(!realm){
   info.textContent='No matching kingdoms. Try another name or region.';

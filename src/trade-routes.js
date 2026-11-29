@@ -125,6 +125,7 @@ export function realmTradeRoutes(g,realm){
 
 export function realmTradeRouteIncome(g,realm){
  if(!realm||realm==='independent')return 0;
+ if(!Object.values(g.provinces||{}).some(pr=>pr?.owner===realm))return 0;
  const tr=initTradeRoutes(g);
  let total=0;
  for(const route of HISTORICAL_TRADE_ROUTES){
