@@ -17,8 +17,7 @@ export function aiRecruitmentBudget({treasury,food,population,armySize,goal,levy
  return {count,cost:Math.ceil(count*120/35),target};
 }
 
-export function nearestOwnedRoute(world,start,targets,canEnter){
- const byId=new Map((world?.provinces||[]).map(p=>[p.id,p]));
+export function nearestOwnedRoute(world,start,targets,canEnter,byId=new Map((world?.provinces||[]).map(p=>[p.id,p]))){
  const goals=new Set(targets),queue=[start],prev=new Map([[start,null]]);
  for(let i=0;i<queue.length;i++){
   const id=queue[i];

@@ -6,17 +6,17 @@ import {defaultPersonality,PERSONALITY_AXES,actAgainstNatureStress,evolveCharact
 import {inflictCharacterCondition} from './living-systems.js';
 import {realmTradeRouteIncome} from './trade-routes.js';
 import {buildMonthlyLedger,softCapTaxMultiplier} from './economy-ledger.js';
-import {borderBattleOutcome,proportionalLoss,campaignArmyPower,campaignGarrison,terrainCombatModifiers} from './border-battle.js';
+import {borderBattleOutcome,proportionalLoss,campaignGarrison} from './border-battle.js';
 import {participatingArmies,applyFieldForceLosses} from './field-forces.js';
 import {capitalDistrict} from './historical-world.js';
-import {nonAggression,aidStrength,diplomaticSupport,mayEnterWithAccess,fieldContingentsAt,hasHostageBar,addDiplomaticThreat} from './diplomacy-systems.js';
+import {nonAggression,mayEnterWithAccess,fieldContingentsAt,hasHostageBar,addDiplomaticThreat} from './diplomacy-systems.js';
 import {campaignWorld} from './independence-systems.js';
 import {captureCommander,syncTitles} from './feudal-systems.js';
 import {initDlcSystems,tickDlcSystems,dlcModifiers} from './ck2-dlc-systems.js';
 import {initCrossroads,tickCrossroads,crossroadsModifiers} from './crossroads-eras.js';
 import {initReignChapters,tickReignChapters,reignLegacyModifiers} from './reign-chapters.js';
-import {strategicTargetScore,raidThreshold,defenseSupport,localCampaignForces,recordStrategicBattle,evaluateWarViability,personalityProfile} from './strategic-ai.js';
-import {controller,occupation,occupationTax,captureProvince,transferProvince,availableCasusBelli,declareCasusBelliWar} from './campaign-war.js';
+import {strategicTargetScore,defenseSupport,localCampaignForces,recordStrategicBattle,campaignAssaultPower,objectiveApproaches,minimumAssaultRatio,raidThreshold,battleLesson} from './strategic-ai.js';
+import {controller,occupation,occupationTax,captureProvince,transferProvince} from './campaign-war.js';
 import {embarked,navalUpkeep,portBlocked} from './naval-systems.js';
 import {onArmyMarch,armyReadiness,syncRegiments,applyFortDamage,initMilitary,resolveBattleCommanders,retreatArmy} from './military-systems.js';
 import {economyModifiers} from './economy-systems.js';
@@ -345,6 +345,114 @@ function recordTreasury(g) {
  samples.push({year:g.year, month:g.month, gold});
  if (samples.length > 12) samples.shift();
 }
+// Peacetime raids can replenish gold and weaken a hostile frontier. They stay
+// separate from formal wars and never take ownership.
+function resolveBorderRaids(g,world){
+ const byId=new Map(world.provinces.map(p=>[p.id,p]));
+ const belligerents=new Set(Object.values(g.conflict?.wars||{}).filter(w=>w.status==='active')
+    .flatMap(w=>[w.attacker,w.defender,...(w.allies?.attacker||[]),...(w.allies?.defender||[])]));
+ const seen=new Set(),raids=[];
+ for(const a of Object.values(g.armies)){
+  const realm=a.owner,f=g.factions[realm];
+  if(!f||realm===g.player||realm==='independent'||belligerents.has(realm)||humanControlsRealm(g,realm)||
+    a.contingent||invasionReserved(g,a.id)||embarked(g,a.id)||controller(g,a.province)!==realm||armySize(a)<1)continue;
+  const key=realm+'|'+a.province;
+  if(seen.has(key))continue;
+  seen.add(key);
+  const forces=localCampaignForces(g,a);
+  for(const id of byId.get(a.province)?.neighbors||[]){
+   const target=g.provinces[id],enemy=controller(g,id),faction=g.factions[enemy];
+   if(!target||!faction||realm===enemy||enemy===g.player||occupation(g,id)||hasTruce(g,realm,enemy)||
+      nonAggression(g,realm,enemy)||hasHostageBar(g,realm,enemy))continue;
+   if([f.treaties[enemy],faction.treaties[realm]].some(x=>x==='alliance'||x==='marriage'))continue;
+   if(enemy!=='independent'&&(f.relations[enemy]||0)>-20)continue;
+   const lesson=battleLesson(g,realm,enemy);
+   const risk=raidThreshold(g,realm,enemy);
+   if(risk>.48||(lesson&&g.turn-lesson.last<12)||faction.treasury<20)continue;
+   const power=campaignAssaultPower(g,target,byId.get(id)?.terrain,realm,enemy,forces);
+   if(power.ratio<1.5||power.attack<65)continue;
+   raids.push({forces,target,realm,enemy,power,score:Math.min(3,power.ratio)*15+(target.development||0)});
+  }
+ }
+ raids.sort((a,b)=>b.score-a.score||a.target.id.localeCompare(b.target.id)||a.realm.localeCompare(b.realm));
+ const committed=new Set();
+ for(const {forces,target,realm,enemy,power} of raids){
+  if(committed.size>=4)break;
+  if(committed.has(realm)||committed.has(enemy))continue;
+  committed.add(realm);
+  committed.add(enemy);
+  const result=borderBattleOutcome(power.attack,power.defense,rand(g));
+  for(const a of forces){proportionalLoss(a,result.attackerLoss);syncRegiments(g,a);onArmyMarch(g,a);}
+  for(const a of power.defenders){proportionalLoss(a,result.defenderLoss);syncRegiments(g,a);}
+  recordStrategicBattle(g,realm,enemy,result.victory,result.attackerLoss);
+  recordStrategicBattle(g,enemy,realm,!result.victory,result.defenderLoss);
+  if(!result.victory)continue;
+  const faction=g.factions[enemy],loot=Math.min(45,Math.max(0,faction.treasury));
+  faction.treasury-=loot;
+  g.factions[realm].treasury+=loot;
+  faction.relations[realm]=clamp((faction.relations[realm]||0)-12,-100,100);
+  target.unrest=clamp(target.unrest+12,0,100);
+  addDiplomaticThreat(g,realm,4);
+ }
+}
+
+// The human realm uses this force forecast through its playable defense flow.
+function resolveRivalCampaigns(g,world){
+ const byProv=new Map(world.provinces.map(p=>[p.id,p]));
+ const fronts=Object.values(g.conflict?.wars||{}).filter(w=>w.status==='active').sort((a,b)=>a.id.localeCompare(b.id));
+ const used=new Set();
+ for(const w of fronts){
+  for(const [side,enemy] of [[w.attacker,w.defender],[w.defender,w.attacker]]){
+   if(side===g.player||enemy===g.player||humanControlsRealm(g,side)||humanControlsRealm(g,enemy)||hasTruce(g,side,enemy))continue;
+   const objective=objectiveApproaches(g,byProv,side,enemy,w.goal);
+   const risk=minimumAssaultRatio(g,side,enemy);
+   const candidates=[];
+   const origins=new Map();
+   for(const a of Object.values(g.armies)){
+    if(a.owner===side&&!a.contingent&&!embarked(g,a.id)&&!invasionReserved(g,a.id)&&
+       a.supplyStatus!=='cut_off'&&armySize(a)>0&&controller(g,a.province)===side&&!used.has(a.id)&&
+       (!origins.has(a.province)||armySize(a)>armySize(origins.get(a.province))))origins.set(a.province,a);
+   }
+   for(const a of origins.values()){
+    const native=localCampaignForces(g,a).filter(unit=>!used.has(unit.id)&&unit.supplyStatus!=='cut_off');
+    for(const id of byProv.get(a.province)?.neighbors||[]){
+     const target=g.provinces[id],holding=occupation(g,id);
+     if(!target||controller(g,id)!==enemy||(holding&&holding.war!==w.id))continue;
+    if(side===w.attacker&&a.province===w.goal&&target.owner!==side)continue;
+     if(target.owner!==enemy&&target.owner!==side)continue;
+     const forces=[...native,...fieldContingentsAt(g,side,a.province,enemy).filter(unit=>!used.has(unit.id))];
+     const outcome=campaignAssaultPower(g,target,byProv.get(id)?.terrain,side,enemy,forces);
+     if(outcome.ratio<risk||outcome.attack<65)continue;
+     const score=strategicTargetScore(g,world,a,target,outcome.attack,outcome)+
+      (objective.has(id)?(3-objective.get(id))*16:0);
+     candidates.push({a,target,forces,score,...outcome});
+    }
+   }
+   candidates.sort((a,b)=>b.score-a.score||a.target.id.localeCompare(b.target.id)||a.a.id.localeCompare(b.a.id));
+   const best=candidates[0];
+   if(!best)continue;
+   const {a,target,forces,defenders,attack,defense}=best;
+   const outcome=borderBattleOutcome(attack,defense,rand(g));
+   for(const unit of [...forces,...defenders])used.add(unit.id);
+   for(const v of forces){proportionalLoss(v,outcome.attackerLoss);syncRegiments(g,v);}
+   for(const d of defenders){proportionalLoss(d,outcome.defenderLoss);syncRegiments(g,d);d.morale=clamp(d.morale-(outcome.victory?18:4),10,100);}
+   recordStrategicBattle(g,side,enemy,outcome.victory,outcome.attackerLoss);
+   recordStrategicBattle(g,enemy,side,!outcome.victory,outcome.defenderLoss);
+   if(outcome.victory){
+    captureProvince(g,w,side,target.id,a.province);target.unrest=clamp(target.unrest+25,0,100);
+    resolveBattleCommanders(g,side,defenders,{loserRemaining:1-outcome.defenderLoss,fieldBattle:true});
+    for(const d of defenders){if(armySize(d)>0&&retreatArmy(g,world,d,target.id))continue;captureCommander(g,side,d);delete g.armies[d.id];}
+    for(const v of forces){onArmyMarch(g,v);v.province=target.id;}
+    g.factions[side].prestige+=3;
+   }else{
+    resolveBattleCommanders(g,enemy,forces,{loserRemaining:1-outcome.attackerLoss,fieldBattle:true});
+    for(const v of forces){v.morale=clamp(v.morale-14,10,100);onArmyMarch(g,v);}
+   }
+   recordCampaignBattle(g,side,enemy,target.id,outcome.victory);
+  }
+ }
+}
+
 export function advanceMonth(g,world){
  world=campaignWorld(g,world);
  g.turn++;g.month++;if(g.month===12){g.month=0;g.year++;}
@@ -374,75 +482,8 @@ export function advanceMonth(g,world){
   }
   // Court investment is handled once in advanceKingdomSystems.
  }
- // Rival rulers contest border provinces only via valid Casus Belli wars or non-annexing border raids, honoring truces.
- if(g.turn%8===0){
-  const byProv=new Map(world.provinces.map(p=>[p.id,p]));
-  const challengers=Object.values(g.armies).filter(a=>!humanControlsRealm(g,a.owner)&&a.owner!=='independent'&&!a.contingent&&!embarked(g,a.id)&&!invasionReserved(g,a.id)&&armySize(a)>45);
-  const shuffled=challengers.slice().sort((a,b)=>(a.id.length*17+g.turn)%31-(b.id.length*17+g.turn)%31);
-  let campaigns=0;const acted=new Set();
-  for(const a of shuffled){
-   if(campaigns>=3)break;if(acted.has(a.id))continue;
-   const origin=byProv.get(a.province);if(!origin||controller(g,origin.id)!==a.owner)continue;
-   const potential=origin.neighbors.map(id=>g.provinces[id]).filter(p=>p&&controller(g,p.id)!==a.owner&&!humanControlsRealm(g,controller(g,p.id))&&(!occupation(g,p.id)||p.owner===a.owner)&&!nonAggression(g,a.owner,controller(g,p.id))&&!hasTruce(g,a.owner,controller(g,p.id))&&!hasHostageBar(g,a.owner,controller(g,p.id))&&!['alliance','marriage'].includes(g.factions[a.owner].treaties[controller(g,p.id)]));
-   if(!potential.length)continue;
-   const native=localCampaignForces(g,a).filter(x=>!acted.has(x.id));if(!native.length)continue;
-   const combined=native.reduce((n,v)=>n+campaignArmyPower(v,armyReadiness(g,v)),0);
-   const target=potential.slice().sort((x,y)=>strategicTargetScore(g,world,a,y,combined)-strategicTargetScore(g,world,a,x,combined)||x.id.localeCompare(y.id))[0];
-   const previous=controller(g,target.id);
-   if(rand(g)>1-raidThreshold(g,a.owner,previous)||strategicTargetScore(g,world,a,target,combined)<-15)continue;
-   let war=activeWar(g,a.owner,previous);
-   let isRaid=false;
-   if(!war){
-    const cbs=availableCasusBelli(g,world,a.owner,previous);
-    const viable=previous==='independent'?{viable:true}:evaluateWarViability(g,world,a.owner,previous);
-    const cb=cbs.find(c=>c.goal===target.id)||cbs[0];
-    if(cb&&viable.viable&&(g.factions[a.owner].prestige||0)>=cb.prestigeCost&&previous!=='independent'){
-     const res=declareCasusBelliWar(g,world,a.owner,previous,cb.cb,cb.target);
-     if(res.ok){war=res.war;if(g.strategy?.lastWarDeclared)g.strategy.lastWarDeclared[a.owner]=g.turn;}
-    }
-    if(!war){
-     const prof=personalityProfile(g,a.owner);
-     if(!['ambitious','cruel','martial','zealous'].includes(prof.id)||rand(g)>0.35)continue;
-     isRaid=true;
-    }
-   }
-   const forces=[...native,...fieldContingentsAt(g,a.owner,a.province,previous).filter(v=>!acted.has(v.id))];
-   for(const v of forces)acted.add(v.id);
-   const defending=[...armiesAt(g,target.id,previous),...fieldContingentsAt(g,previous,target.id,a.owner)];
-   const terrMod=terrainCombatModifiers(byProv.get(target.id)?.terrain||target.terrain||'plains');
-   const defense=campaignGarrison(target)*hometownModifiers(g,previous).defense*terrMod.defense+defenseSupport(g,previous,a.owner)+defending.reduce((sum,v)=>sum+campaignArmyPower(v,armyReadiness(g,v))*terrMod.defense,0);
-   const attack=forces.reduce((n,v)=>n+campaignArmyPower(v,armyReadiness(g,v)),0)+aidStrength(g,a.owner,previous);
-   const outcome=borderBattleOutcome(attack,defense,rand(g));
-   for(const v of forces){proportionalLoss(v,outcome.attackerLoss);syncRegiments(g,v);}
-   recordStrategicBattle(g,a.owner,previous,outcome.victory,outcome.attackerLoss);
-   recordStrategicBattle(g,previous,a.owner,!outcome.victory,outcome.defenderLoss);
-   for(const d of defending){proportionalLoss(d,outcome.defenderLoss);syncRegiments(g,d);d.morale=clamp(d.morale-(outcome.victory?18:4),10,100);}
-   if(outcome.victory){
-    if(isRaid){
-     // Border raid loots resources and destabilizes without unjustified territorial annexation.
-     const enemyFac=g.factions[previous],attFac=g.factions[a.owner];
-     const loot=Math.min(45,Math.max(0,enemyFac?.treasury||0));
-     if(enemyFac&&attFac){enemyFac.treasury-=loot;attFac.treasury+=loot;enemyFac.relations[a.owner]=clamp((enemyFac.relations[a.owner]||0)-12,-100,100);}
-     target.unrest=clamp(target.unrest+12,0,100);
-     addDiplomaticThreat(g,a.owner,4);
-     for(const v of forces)onArmyMarch(g,v);
-     campaigns++;
-    }else{
-     captureProvince(g,war,a.owner,target.id,a.province);target.unrest=clamp(target.unrest+25,0,100);
-     resolveBattleCommanders(g,a.owner,defending,{loserRemaining:1-outcome.defenderLoss,fieldBattle:true});
-     for(const defender of defending){if(armySize(defender)>0&&retreatArmy(g,world,defender,target.id))continue;captureCommander(g,a.owner,defender);delete g.armies[defender.id];}
-     for(const v of forces){onArmyMarch(g,v);v.province=target.id;}
-     recordCampaignBattle(g,a.owner,previous,target.id,true);g.factions[a.owner].prestige+=3;
-     makeLog(g,`${ownerName(g,a.owner)} occupied ${target.id} from ${ownerName(g,previous)} in a formal campaign.`);campaigns++;
-    }
-   }else{
-    resolveBattleCommanders(g,previous,forces,{loserRemaining:1-outcome.attackerLoss,fieldBattle:true});
-    for(const v of forces){v.morale=clamp(v.morale-14,10,100);onArmyMarch(g,v);}
-    if(!isRaid)recordCampaignBattle(g,a.owner,previous,target.id,false);
-    campaigns++;
-   }
-  }
- }
+ if(g.turn%3===0)resolveRivalCampaigns(g,world);
+ if(g.turn%8===0)resolveBorderRaids(g,world);
  // Recruitment is handled once in advanceKingdomSystems.
  if(g.turn%12===0)makeLog(g,`A new year begins: ${g.year}. Courts across the world revise their ambitions.`);
  if(g.turn%8===0){

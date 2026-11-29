@@ -1,10 +1,10 @@
 import {invasionReserved} from './invasion-reservations.js';
-import {campaignArmyPower,campaignGarrison,automaticDefense,terrainCombatModifiers} from './border-battle.js';
+import {campaignArmyPower,automaticDefense} from './border-battle.js';
 import {applyFieldForceLosses} from './field-forces.js';
-import {nonAggression,aidStrength,diplomaticSupport,fieldContingentsAt,hasHostageBar} from './diplomacy-systems.js';
+import {nonAggression,fieldContingentsAt,hasHostageBar} from './diplomacy-systems.js';
 import {captureCommander} from './feudal-systems.js';
-import {defenseSupport,strategicPlan,raidThreshold,recordStrategicBattle,evaluateWarViability,personalityProfile} from './strategic-ai.js';
-import {controller,captureProvince,availableCasusBelli,declareCasusBelliWar} from './campaign-war.js';
+import {campaignAssaultPower,objectiveApproaches,openStrategicWar,recordStrategicBattle,warOpportunities,minimumAssaultRatio} from './strategic-ai.js';
+import {controller,captureProvince,occupation} from './campaign-war.js';
 import {embarked} from './naval-systems.js';
 import {armyReadiness,onArmyMarch,syncRegiments,applyFortDamage,resolveBattleCommanders,retreatArmy} from './military-systems.js';
 import {hasTruce,recordCampaignBattle,activeWar} from './political-conflict.js';
@@ -25,13 +25,15 @@ export function nativeInvasionArmies(g,threat){
  return [...new Set([threat.army,...(threat.armies||[])])].map(id=>g.armies[id]).filter(a=>a&&a.owner===threat.by&&a.province===primary.province&&!a.contingent&&!embarked(g,a.id)&&troops(a)>0);
 }
 
-const trace=(world,start,goal,owner,g)=>{
+const mayStage=(g,id,realm,war)=>controller(g,id)===realm&&(g.provinces[id]?.owner===realm||(war&&occupation(g,id)?.war===war.id));
+
+const trace=(byId,start,goal,owner,g,war)=>{
  if(start===goal)return [start];
- const byId=new Map(world.provinces.map(p=>[p.id,p])),queue=[[start]],seen=new Set([start]);
+ const queue=[[start]],seen=new Set([start]);
  while(queue.length){
   const path=queue.shift();if(path.length>=7)continue;
   for(const next of byId.get(path.at(-1))?.neighbors||[]){
-   if(seen.has(next)||g.provinces[next]?.owner!==owner||controller(g,next)!==owner)continue;
+   if(seen.has(next)||!mayStage(g,next,owner,war))continue;
    if(next===goal)return [...path,next];
    seen.add(next);queue.push([...path,next]);
   }
@@ -40,81 +42,104 @@ const trace=(world,start,goal,owner,g)=>{
 };
 
 function treatyBlocked(g,rival,player){
- return nonAggression(g,rival,player)||hasTruce(g,rival,player)||hasHostageBar(g,rival,player)||['alliance','marriage'].includes(g.factions[rival]?.treaties?.[player]);
+ return nonAggression(g,rival,player)||hasTruce(g,rival,player)||hasHostageBar(g,rival,player)||
+  [g.factions[rival]?.treaties?.[player],g.factions[player]?.treaties?.[rival]].some(t=>t==='alliance'||t==='marriage');
 }
 
-export function findInvasionOptions(g,world){
+export function findInvasionOptions(g,world,stagedOnlyInPeace=false){
  const player=g.player,candidates=[];
+ const byId=new Map(world.provinces.map(p=>[p.id,p]));
+ const wars=new Map(Object.values(g.conflict?.wars||{}).filter(w=>w.status==='active'&&
+   (w.attacker===player||w.defender===player)).map(w=>[w.attacker===player?w.defender:w.attacker,w]));
+ const groups=new Map();
+ for(const a of Object.values(g.armies)){
+  if(a.owner===player||a.owner==='independent'||a.contingent||embarked(g,a.id)||troops(a)<=0||
+     invasionReserved(g,a.id)||a.supplyStatus==='cut_off'||!mayStage(g,a.province,a.owner,wars.get(a.owner)))continue;
+  if(!groups.has(a.owner))groups.set(a.owner,new Map());
+  const origins=groups.get(a.owner);
+  if(!origins.has(a.province))origins.set(a.province,[]);
+  origins.get(a.province).push(a);
+ }
+ const approaches=new Map();
  for(const target of world.provinces){
   const province=g.provinces[target.id];
-  if(province?.owner!==player||controller(g,target.id)!==player)continue;
-  const terrMod=terrainCombatModifiers(target.terrain||province.terrain||'plains');
-  const garrison=campaignGarrison(province)*terrMod.defense;
-  const stationed=armiesOf(g,player).filter(a=>a.province===target.id);
-  const defense=garrison+stationed.reduce((n,a)=>n+campaignArmyPower(a,armyReadiness(g,a))*terrMod.defense,0);
-  for(const neighborId of target.neighbors||[]){
-   const rival=g.provinces[neighborId]?.owner;
-   if(!rival||rival===player||rival==='independent'||!g.factions[rival])continue;
-   if(treatyBlocked(g,rival,player))continue;
-   const warChest=g.factions[rival].treasury;
-   if(warChest<90)continue;
-   const local=new Map();
-   for(const a of armiesOf(g,rival)){
-    if(troops(a)<=0||invasionReserved(g,a.id)||controller(g,a.province)!==rival||g.provinces[a.province]?.owner!==rival)continue;
-    if(!local.has(a.province))local.set(a.province,[]);
-    local.get(a.province).push(a);
-   }
-   for(const group of local.values()){
-    group.sort((a,b)=>troops(b)-troops(a)||a.id.localeCompare(b.id));
-    const army=group[0];
+  if(!province||controller(g,target.id)!==player)continue;
+  for(const staging of target.neighbors||[]){
+   const rival=controller(g,staging),war=wars.get(rival);
+   if(!groups.has(rival)||!mayStage(g,staging,rival,war)||treatyBlocked(g,rival,player))continue;
+   if(province.owner!==player&&!(war&&province.owner===rival))continue;
+   if(occupation(g,target.id)&&occupation(g,target.id).war!==war?.id)continue;
+   if((g.factions[rival]?.treasury??0)<90)continue;
+   if(war&&!approaches.has(rival))approaches.set(rival,objectiveApproaches(g,byId,rival,player,war.goal));
+   const goalDistance=approaches.get(rival)?.get(target.id);
+   for(const [origin,group] of groups.get(rival)){
+    if(stagedOnlyInPeace&&!war&&origin!==staging)continue;
     if(group.reduce((n,a)=>n+troops(a),0)<65)continue;
-    const path=trace(world,army.province,neighborId,rival,g);
+    if(war?.attacker===rival&&origin===war.goal&&province.owner!==rival)continue;
+    const path=trace(byId,origin,staging,rival,g,war);
     if(!path)continue;
-    const power=group.reduce((n,a)=>n+armyPower(g,a),0)+aidStrength(g,rival,player)+fieldContingentsAt(g,rival,army.province,player).reduce((n,a)=>n+armyPower(g,a),0);
-    const alliedDefense=fieldContingentsAt(g,player,target.id,rival).reduce((n,a)=>n+armyPower(g,a),0);
-    const advantage=power/Math.max(1,defense+alliedDefense+defenseSupport(g,player,rival)),distance=path.length-1;
-    const cbs=availableCasusBelli(g,world,rival,player);
-    const hasSiegeEngines=group.some(a=>{const eng=g.military?.armies?.[a.id]?.engines;return eng&&((eng.ram||0)+(eng.catapult||0)+(eng.bombard||0))>0;});
-    const playerDistracted=Object.values(g.conflict?.wars||{}).some(w=>w.status==='active'&&[w.attacker,w.defender].includes(player)&&![w.attacker,w.defender].includes(rival));
-    const opportunism=(!stationed.length?0.45:0)+(hasSiegeEngines&&(province.buildings?.fort||0)>0?0.35:0)+(playerDistracted?0.4:0);
-    candidates.push({
-     by:rival,army:army.id,armies:group.map(a=>a.id),province:target.id,staging:neighborId,
-     path:path.slice(1),eta:3+distance,status:'approaching',
-     cb:cbs.find(c=>c.goal===target.id)?.cb||cbs[0]?.cb||null,
-     advantage,threatScore:advantage*1.8-distance*.14+Math.min(1,warChest/900)*.25+(activeWar(g,rival,player)?.goal===target.id?2:0)+(strategicPlan(g,rival)?.target===player&&strategicPlan(g,rival)?.goal==='conquer'?1:0)+(cbs.length?0.3:0)+opportunism
-    });
+    const forces=[...group,...fieldContingentsAt(g,rival,origin,player)];
+    const {ratio}=campaignAssaultPower(g,province,target.terrain,rival,player,forces);
+    const army=group.slice().sort((a,b)=>armyPower(g,b)-armyPower(g,a)||a.id.localeCompare(b.id))[0];
+    const distance=path.length-1;
+    const relief=province.owner===rival?2:0;
+    const objective=goalDistance===undefined?0:3-goalDistance;
+    candidates.push({by:rival,army:army.id,armies:group.map(a=>a.id),province:target.id,staging,
+      path:path.slice(1),eta:3+distance,status:'approaching',war:war?.id??null,advantage:ratio,
+      threatScore:Math.min(4,ratio)*1.8-distance*.65+objective+relief+(province.development||0)*.06});
    }
   }
  }
- return candidates.sort((a,b)=>b.threatScore-a.threatScore||a.by.localeCompare(b.by)||a.province.localeCompare(b.province));
+ return candidates.sort((a,b)=>b.threatScore-a.threatScore||a.by.localeCompare(b.by)||
+   a.province.localeCompare(b.province)||a.army.localeCompare(b.army));
 }
 
 export function planEnemyInvasion(g,world){
- if(g.kingdom.threats.length||g.kingdom.difficulty==='peaceful')return null;
- if((g.kingdom.nextInvasionTurn||0)>g.turn)return null;
- const cooldowns=g.kingdom.rivalInvasionCooldowns||{};
- const choices=findInvasionOptions(g,world);
- if(!choices.length)return null;
- const difficulty=g.kingdom.difficulty;
- // Strategic AI avoids suicidal wars while still allowing bold gambles by aggressive personalities.
- const viable=choices.filter(c=>{
-  if((cooldowns[c.by]||0)>g.turn)return false;
-  const minAdv=Math.max(.35,(difficulty==='hard'?.47:.66)+(raidThreshold(g,c.by,g.player)-.48)*.5);
-  if(c.advantage<minAdv)return false;
-  if(difficulty!=='hard'){
-   const v=evaluateWarViability(g,world,c.by,g.player);
-   if(!v.viable&&!activeWar(g,c.by,g.player)){
-    const prof=personalityProfile(g,c.by);
-    if(c.advantage<1.1||prof.id==='cautious')return false;
-   }
+ if(g.kingdom.threats.length||g.kingdom.difficulty==='peaceful'||(g.kingdom.nextInvasionTurn||0)>g.turn)return null;
+ const byId=new Map(world.provinces.map(p=>[p.id,p])),openings=new Map();
+ const choices=findInvasionOptions(g,world,true);
+ const hard=g.kingdom.difficulty==='hard';
+ const eligible=[];
+ for(const choice of choices){
+  if((g.kingdom.rivalInvasionCooldowns?.[choice.by]||0)>g.turn)continue;
+  const risk=minimumAssaultRatio(g,choice.by,g.player)+(hard?0:.06);
+  if(choice.advantage<risk)continue;
+  if(choice.war){
+   eligible.push({choice,score:choice.threatScore+18});
+   continue;
   }
-  return true;
- });
- if(!viable.length)return null;
- const chosen=viable[0];
- g.kingdom.threats.push(chosen);
- g.factions[chosen.by].treasury-=90; // genuine military mobilization cost
- return chosen;
+  if(choice.path.length)continue;
+  if(!openings.has(choice.by))openings.set(choice.by,warOpportunities(g,world,choice.by,g.player,byId));
+  const opening=openings.get(choice.by).find(o=>o.ready&&o.province===choice.province&&o.staging===choice.staging);
+  if(opening)eligible.push({choice,opening,score:choice.threatScore+opening.score*.12});
+ }
+ eligible.sort((a,b)=>b.score-a.score||a.choice.by.localeCompare(b.choice.by)||a.choice.province.localeCompare(b.choice.province));
+ for(const {choice,opening} of eligible){
+  if(opening){
+   const declared=openStrategicWar(g,world,choice.by,opening);
+   if(!declared)continue;
+   choice.war=declared.id;
+   choice.cb=declared.cb;
+   choice.reason=opening.reasons[0]||'favorable ground and an available army';
+  }else{
+   const war=g.conflict.wars[choice.war];
+   choice.cb=war.cb;
+   choice.reason=war.goal===choice.province?'the declared war objective':g.provinces[choice.province].owner===choice.by?'recapture of occupied land':'an exposed approach to the war front';
+  }
+  g.kingdom.threats.push(choice);
+  g.factions[choice.by].treasury-=90;
+  return choice;
+ }
+ return null;
+}
+
+function validInvasionTarget(g,threat){
+ const province=g.provinces[threat.province];
+ if(!province||controller(g,province.id)!==g.player)return false;
+ if(!threat.war)return province.owner===g.player; // Mobilizations saved before formal war IDs.
+ const war=activeWar(g,threat.by,g.player);
+ return war?.id===threat.war&&(province.owner===g.player||province.owner===threat.by)&&
+   (!occupation(g,province.id)||occupation(g,province.id).war===war.id);
 }
 
 // Revalidate a pending battle against authoritative campaign state. A saved or
@@ -123,9 +148,9 @@ export function validReadyInvasion(g,world,threat){
  if(!threat||threat.status!=='ready')return false;
  const enemy=g.armies[threat.army],target=g.provinces[threat.province];
  if(!g.factions[threat.by]||threat.by===g.player||!enemy||enemy.owner!==threat.by||enemy.contingent||troops(enemy)<1||embarked(g,enemy.id))return false;
- if(!target||target.owner!==g.player||controller(g,threat.province)!==g.player)return false;
+ if(!target||!validInvasionTarget(g,threat))return false;
  const staging=threat.staging??enemy.province;
- if(enemy.province!==staging||g.provinces[staging]?.owner!==threat.by||controller(g,staging)!==threat.by)return false;
+ if(enemy.province!==staging||!mayStage(g,staging,threat.by,g.conflict?.wars?.[threat.war]))return false;
  if(!world.provinces.find(p=>p.id===staging)?.neighbors?.includes(threat.province))return false;
  return !treatyBlocked(g,threat.by,g.player);
 }
@@ -137,8 +162,8 @@ function pendingInvasion(g,threat){
 export function progressEnemyInvasions(g,world){
  const remaining=[];
  for(const threat of g.kingdom.threats||[]){
-  const enemy=g.armies[threat.army],province=g.provinces[threat.province];
-  if(!enemy||enemy.owner!==threat.by||!province||province.owner!==g.player||controller(g,threat.province)!==g.player||embarked(g,enemy.id)||troops(enemy)<1||treatyBlocked(g,threat.by,g.player))continue;
+  const enemy=g.armies[threat.army];
+  if(!enemy||enemy.owner!==threat.by||!validInvasionTarget(g,threat)||embarked(g,enemy.id)||troops(enemy)<1||treatyBlocked(g,threat.by,g.player))continue;
   if(threat.status==='ready'){
    // If the user advances time again instead of defending, allow an
    // automated resolution. Never leave an invisible permanent siege.
@@ -148,7 +173,7 @@ export function progressEnemyInvasions(g,world){
   }
   if(threat.path?.length&&enemy.province!==threat.staging){
    const next=threat.path.shift();
-   if(g.provinces[next]?.owner!==threat.by||controller(g,next)!==threat.by||!world.provinces.find(p=>p.id===enemy.province)?.neighbors.includes(next))continue;
+   if(!mayStage(g,next,threat.by,g.conflict?.wars?.[threat.war])||!world.provinces.find(p=>p.id===enemy.province)?.neighbors.includes(next))continue;
    for(const unit of [...nativeInvasionArmies(g,threat),...fieldContingentsAt(g,threat.by,enemy.province,g.player)]){onArmyMarch(g,unit);unit.province=next;}
   }
   threat.eta=Math.max(0,threat.eta-1);
@@ -156,6 +181,16 @@ export function progressEnemyInvasions(g,world){
    if(enemy.province!==threat.staging)continue;
    threat.status='ready';threat.readyTurn=g.turn;
    if(!validReadyInvasion(g,world,threat))continue;
+   if(threat.war&&invasionPower(g,world,threat).ratio<1.12){
+    threat.status='withdrawn';
+    g.kingdom.rivalInvasionCooldowns??={};
+    g.kingdom.rivalInvasionCooldowns[threat.by]=g.turn+3;
+    if(Array.isArray(g.log)){
+     g.log.unshift({date:g.year+' · month '+(g.month+1),text:`${g.factions[threat.by].name} called off its assault on ${threat.province} after reassessing the defenses.`});
+     g.log=g.log.slice(0,45);
+    }
+    continue;
+   }
   }
   remaining.push(threat);
  }
@@ -214,14 +249,16 @@ export function resolveInvasion(g,world,threat,result){
  return {ok:true,defended,msg};
 }
 
+function invasionPower(g,world,threat){
+ const army=g.armies[threat.army],target=g.provinces[threat.province];
+ const terrain=world.provinces.find(p=>p.id===target.id)?.terrain;
+ const forces=[...nativeInvasionArmies(g,threat),...fieldContingentsAt(g,threat.by,army.province,g.player)];
+ return campaignAssaultPower(g,target,terrain,threat.by,g.player,forces);
+}
+
 export function autoResolveInvasion(g,world,threat){
  threat=pendingInvasion(g,threat);
  if(!validReadyInvasion(g,world,threat))return {ok:false,msg:'Invasion no longer active'};
- const target=g.provinces[threat.province],army=g.armies[threat.army];
- if(!target||!army)return {ok:false,msg:'Invasion no longer active'};
- const terrMod=terrainCombatModifiers(world?.provinces?.find(p=>p.id===threat.province)?.terrain||target.terrain||'plains');
- const defense=campaignGarrison(target)*terrMod.defense+defenseSupport(g,g.player,threat.by)+
-  [...armiesOf(g,g.player).filter(a=>a.province===threat.province),...fieldContingentsAt(g,g.player,threat.province,threat.by)].reduce((sum,a)=>sum+armyPower(g,a)*terrMod.defense,0);
- const offense=[...nativeInvasionArmies(g,threat),...fieldContingentsAt(g,threat.by,army.province,g.player)].reduce((sum,a)=>sum+armyPower(g,a),0)+aidStrength(g,threat.by,g.player);
- return resolveInvasion(g,world,threat,automaticDefense(offense,defense));
+ const {attack,defense}=invasionPower(g,world,threat);
+ return resolveInvasion(g,world,threat,automaticDefense(attack,defense));
 }

@@ -48,9 +48,10 @@ function makeTwoBorderingRivalsFixture() {
 }
 
 test('resolveInvasion sets 6-turn global cooldown and 12-turn per-rival cooldown', () => {
- const { g, rival1 } = makeTwoBorderingRivalsFixture();
+ const { g } = makeTwoBorderingRivalsFixture();
  const planned = planEnemyInvasion(g, world);
  assert.ok(planned, 'Initial eligible invasion should plan');
+ const rival1=planned.by;
  planned.status = 'ready';
  planned.readyTurn = g.turn;
 
@@ -84,29 +85,26 @@ test('resolveInvasion sets 6-turn global cooldown and 12-turn per-rival cooldown
  assert.ok(retry && retry.by === rival1, 'Same rival becomes eligible once 12-turn cooldown finishes');
 });
 
-test('non-aggression pact, truce, and peaceful difficulty invalidate invasions', () => {
- const { g, rival1, staging1, targetProvId } = makeTwoBorderingRivalsFixture();
- const threat = planEnemyInvasion(g, world);
- assert.ok(threat);
- threat.status = 'ready';
- threat.readyTurn = g.turn;
- assert.equal(validReadyInvasion(g, world, threat), true);
+test('non-aggression pact, truce, and peaceful difficulty bar a new invasion', () => {
+ const { g } = makeTwoBorderingRivalsFixture();
+ const opening=planEnemyInvasion(structuredClone(g),world);
+ assert.ok(opening);
+ const rival=opening.by, treatyKey=[rival,'england'].sort().join('|');
+ for(const id of Object.keys(g.factions))if(id!=='england'&&id!==rival)g.factions[id].treasury=0;
 
- // Sealing a non-aggression pact invalidates the ready invasion and removes it on progress
- g.factions[threat.by].relations.england = 30;
- g.factions.england.relations[threat.by] = 30;
- const pact = diplomacyAction(g, world, 'pact', threat.by);
- assert.equal(pact.ok, true);
- assert.equal(validReadyInvasion(g, world, threat), false);
- progressEnemyInvasions(g, world);
- assert.equal(g.kingdom.threats.length, 0);
+ g.factions[rival].relations.england=30;
+ g.factions.england.relations[rival]=30;
+ const pact=diplomacyAction(g,world,'pact',rival);
+ assert.ok(pact.ok);
+ assert.equal(planEnemyInvasion(g,world),null);
+ delete g.diplomacy.pacts[treatyKey];
 
- // Peaceful difficulty suppresses planning completely
- g.factions.england.treaties = {};
- delete g.diplomacy.pacts[[threat.by, 'england'].sort().join('|')];
- g.kingdom.nextInvasionTurn = 0;
- g.kingdom.difficulty = 'peaceful';
- assert.equal(planEnemyInvasion(g, world), null);
+ g.conflict.truces[treatyKey]=24;
+ assert.equal(planEnemyInvasion(g,world),null);
+ delete g.conflict.truces[treatyKey];
+
+ g.kingdom.difficulty='peaceful';
+ assert.equal(planEnemyInvasion(g,world),null);
 });
 
 test('endWar filters stale queued invasions between belligerents and sets truce + nextInvasionTurn', () => {

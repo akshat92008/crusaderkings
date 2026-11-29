@@ -318,7 +318,6 @@ function aiMonthly(g,world){
  for(const p of Object.values(g.provinces)){let arr=provsByOwner.get(p.owner);if(!arr){arr=[];provsByOwner.set(p.owner,arr);}arr.push(p);}
  for(const a of Object.values(g.armies)){let arr=armiesByOwner.get(a.owner);if(!arr){arr=[];armiesByOwner.set(a.owner,arr);}arr.push(a);}
  const difficulty=g.kingdom?.difficulty||'normal';
- const recruitMod=difficulty==='hard'?3:6;
  for(const f of world.factions){
   if(humanControlsRealm(g,f.id))continue;
   const nation=g.factions[f.id],land=provsByOwner.get(f.id)||[];
@@ -326,19 +325,36 @@ function aiMonthly(g,world){
   const plan=strategicPlan(g,f.id);
   const goal=plan?.goal;
   const atWar=Object.values(g.conflict?.wars||{}).some(w=>w.status==='active'&&[w.attacker,w.defender].includes(f.id));
+  const recruitMod=difficulty==='hard'||atWar||goal==='conquer'?3:6;
   const ownedControlled=land.filter(p=>controller(g,p.id)===f.id).sort((a,b)=>b.development-a.development||a.id.localeCompare(b.id));
-  if(g.turn%3===0&&nation.treasury>360&&ownedControlled.length){
-   const p=choose(ownedControlled,hash(f.id+g.turn));
-   if(p){
-    const neighbor=provMap.get(p.id)?.neighbors||[];
-    const frontier=neighbor.some(id=>g.provinces[id]?.owner!==f.id);
-    const kind=nation.food<130||goal==='recover'?'farm':goal==='defend'&&frontier&&(p.buildings.fort||0)<3?'fort':goal==='conquer'&&(p.buildings.barracks||0)<3?'barracks':(p.buildings.market||0)<3?'market':'farm';
-    const base={farm:180,fort:440,market:260,barracks:300}[kind],level=p.buildings[kind]||0,cost=Math.round(base*(level+1)*civicModifiers(g,f.id).build*economyModifiers(g,f.id).cost);
-    if(level<3&&nation.treasury>cost+140){nation.treasury-=cost;p.buildings[kind]++;p.development=clamp(p.development+1,1,20);}
+  const reserve=goal==='conquer'||atWar?440:goal==='defend'?380:180;
+  if(nation.treasury>reserve+180&&ownedControlled.length){
+   const buildup=civicModifiers(g,f.id).build*economyModifiers(g,f.id).cost;
+   let best=null;
+   for(const p of ownedControlled){
+    const neighbors=provMap.get(p.id)?.neighbors||[];
+    const front=Boolean(plan?.target&&neighbors.some(id=>controller(g,id)===plan.target));
+    const economy=(p.population||0)*(1-(p.unrest||0)/170);
+    const options=[
+     ['farm',180,24+(nation.food<130?52:0)+(p.unrest||0)*.32+economy*.12],
+     ['market',260,28+economy*.50],
+     ['fort',440,front&&goal==='defend'?82+economy*.14:0],
+     ['barracks',300,front&&goal==='conquer'?53+economy*.10:0]
+    ];
+    for(const [kind,base,value] of options){
+     const level=p.buildings[kind]||0,cost=Math.round(base*(level+1)*buildup),score=value/cost;
+     if(level>=3||value<=0||nation.treasury<cost+reserve)continue;
+     if(!best||score>best.score)best={p,kind,cost,score};
+    }
+   }
+   if(best){
+    nation.treasury-=best.cost;
+    best.p.buildings[best.kind]++;
+    best.p.development=clamp(best.p.development+1,1,20);
    }
   }
   // Surplus royal investment sinks: provincial charters, stability relief, and food provisioning.
-  if(g.turn%3===0&&nation.treasury>1400&&ownedControlled.length){
+  if(!atWar&&goal!=='conquer'&&nation.treasury>1400&&ownedControlled.length){
    const charterOutlay=Math.min(1800,Math.max(220,Math.round((nation.treasury-1200)*0.05)));
    if(nation.stability<68){
     nation.treasury-=charterOutlay;
@@ -404,9 +420,9 @@ function aiMonthly(g,world){
    const eligible=all.filter(a=>!a.contingent&&!embarked(g,a.id)&&controller(g,a.province)===f.id&&!invasionReserved(g,a.id)).sort((a,b)=>size(a)-size(b)||a.id.localeCompare(b.id));
    const budget=aiRecruitmentBudget({
     treasury:nation.treasury,food:nation.food,population:land.reduce((n,p)=>n+p.population,0),
-    armySize:all.reduce((n,a)=>n+size(a),0),goal,
+    armySize:all.reduce((n,a)=>n+(a.contingent?0:size(a)),0),goal,
     levy:politicalLevy(g,f.id)*civicModifiers(g,f.id).levy*heritageModifiers(g,f.id).levy,
-    personality:plan?.profile||null,budget:plan?.objective?.budget??null,
+    personality:plan?.profile||null,budget:Math.max(0,(plan?.objective?.budget??nation.treasury)-(plan?.objective?.spent??0)),
     difficulty,provinces:land.length
    });
    if(budget&&friendly.length){
@@ -420,10 +436,9 @@ function aiMonthly(g,world){
      g.armies[id]=a;
      all.push(a);
     }
-    if(a){nation.treasury-=budget.cost;const mix=startingTroops(f,budget.count);for(const t of ['infantry','archers','cavalry'])a[t]+=mix[t];a.morale=clamp(a.morale+1,0,100);syncRegiments(g,a);}
+    if(a){nation.treasury-=budget.cost;if(plan?.objective)plan.objective.spent+=budget.cost;const mix=startingTroops(f,budget.count);for(const t of ['infantry','archers','cavalry'])a[t]+=mix[t];a.morale=clamp(a.morale+1,0,100);syncRegiments(g,a);}
    }
    // Intentional siege-engine construction for offensive/warring armies facing fortified neighbors.
-   const atWar=Object.values(g.conflict?.wars||{}).some(w=>w.status==='active'&&[w.attacker,w.defender].includes(f.id));
    if((goal==='conquer'||atWar)&&nation.treasury>420&&eligible.length&&g.military?.armies){
     const lead=eligible.slice().sort((a,b)=>size(b)-size(a)||a.id.localeCompare(b.id))[0];
     const hasFortTarget=(provMap.get(lead.province)?.neighbors||[]).some(nid=>g.provinces[nid]?.owner!==f.id&&(g.provinces[nid]?.buildings?.fort||0)>=1)||atWar;
@@ -457,10 +472,8 @@ export function advanceKingdomSystems(g,world){
  const incoming=progressEnemyInvasions(g,world);
  if(incoming?.status==='ready'&&incoming.readyTurn===g.turn)
   log(g,'THE ENEMY HAS ARRIVED: '+g.factions[incoming.by].name+' is attacking '+incoming.province+'. Defend your settlement!');
- if(g.turn%6===0){
-  const threat=planEnemyInvasion(g,world);
-  if(threat)log(g,'INVASION WARNING: '+g.factions[threat.by].name+' has mobilized against '+threat.province+'. Approximately '+threat.eta+' months to prepare.');
- }
+ const threat=planEnemyInvasion(g,world);
+ if(threat)log(g,'INVASION WARNING: '+g.factions[threat.by].name+' has mobilized against '+threat.province+' after identifying '+threat.reason+'. Approximately '+threat.eta+' months to prepare.');
  if(g.turn%9===0&&!g.kingdom.pendingEvent){
   const event=choose(EVENTS,hash(g.seed+g.turn+g.kingdom.eventsResolved));
   g.kingdom.pendingEvent={id:event.id,created:g.turn};

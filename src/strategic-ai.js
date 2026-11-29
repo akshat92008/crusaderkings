@@ -1,14 +1,16 @@
 import {invasionReserved} from './invasion-reservations.js';
 import {humanControlsRealm} from './player-career.js';
-import {campaignArmyPower,campaignGarrison} from './border-battle.js';
+import {campaignArmyPower,campaignGarrison,terrainCombatModifiers} from './border-battle.js';
+import {hometownModifiers} from './hometown.js';
 import {nearestOwnedRoute} from './campaign-balance.js';
 import {
  nonAggression,aidStrength,diplomaticSupport,fieldContingentsAt,
- hasHostageBar,coalitionAgainst,joinCoalition,diplomaticThreat,demandTribute
+ hasHostageBar,coalitionAgainst,joinCoalition,diplomaticThreat,demandTribute,callToArmsOptions,callToArms
 } from './diplomacy-systems.js';
 import {
- controller,availableCasusBelli,declareCasusBelliWar,realmFaith
+ controller,availableCasusBelli,declareCasusBelliWar,validateCasusBelli,realmFaith
 } from './campaign-war.js';
+import {councilPermission,hasTruce} from './political-conflict.js';
 import {embarked} from './naval-systems.js';
 import {armyReadiness,onArmyMarch} from './military-systems.js';
 
@@ -21,7 +23,11 @@ const ruler=(g,id)=>g.politics?.people?.[g.politics?.realms?.[id]?.ruler];
 const relation=(g,a,b)=>g.factions[a]?.relations?.[b]||0;
 const war=(g,a,b)=>Object.values(g.conflict?.wars||{}).find(w=>w.status==='active'&&((w.attacker===a&&w.defender===b)||(w.attacker===b&&w.defender===a)));
 const truce=(g,a,b)=>(g.conflict?.truces?.[pair(a,b)]||0)>g.turn;
-const alliance=(g,a,b)=>['alliance','marriage'].includes(g.factions[a]?.treaties?.[b]);
+const alliance=(g,a,b)=>[g.factions[a]?.treaties?.[b],g.factions[b]?.treaties?.[a]].some(t=>t==='alliance'||t==='marriage');
+const armyPower=(g,a)=>campaignArmyPower(a,armyReadiness(g,a));
+const activeWars=g=>Object.values(g.conflict?.wars||{}).filter(w=>w.status==='active');
+const onSide=(w,id)=>w.attacker===id||w.defender===id;
+const committedTo=(w,id)=>onSide(w,id)||w.allies?.attacker?.includes(id)||w.allies?.defender?.includes(id);
 const hash=s=>{let n=2166136261;for(const c of String(s))n=Math.imul(n^c.charCodeAt(0),16777619);return n>>>0;};
 const aiJitter=(g,realm,key,span=16)=>{const h=hash(`${g?.seed??1450}:${realm}:${key}:${Math.floor((g?.turn||0)/12)}`);return ((h%1001)/500-1)*span;};
 
@@ -101,7 +107,7 @@ export function recordStrategicBattle(g,r,o,won,loss=0){
  if(!g.factions[r]||!g.factions[o]||r===o)return;
  const s=initStrategy(g),old=battleLesson(g,r,o);
  s.lessons[lessonKey(r,o)]={wins:(old?.wins||0)+(won?1:0),losses:(old?.losses||0)+(won?0:1),streak:won?0:Math.min(5,(old?.streak||0)+1),last:g.turn,loss:cap(loss,0,1),result:won?'victory':'defeat'};
- if(!won&&s.plans[r])s.plans[r].review=Math.min(s.plans[r].review,g.turn+3);
+ if(!won&&s.plans[r])s.plans[r].review=Math.min(s.plans[r].review??g.turn+3,g.turn+3);
 }
 
 export function localCampaignForces(g,army){
@@ -143,48 +149,250 @@ export function defenseSupport(g,defender,aggressor){
  return allies.reduce((n,id)=>n+Math.min(65,Math.round(militaryStrength(g,id)*.15)),0)+diplomaticSupport(g,defender,aggressor)+aidStrength(g,defender,aggressor);
 }
 
-export function evaluateWarViability(g,world,attacker,defender){
- const prof=personalityProfile(g,attacker);
- const f=g.factions?.[attacker];
- if(!f||!g.factions[defender]||attacker===defender)return {viable:false,ratio:0,reason:'Invalid target'};
- if(alliance(g,attacker,defender)||nonAggression(g,attacker,defender)||truce(g,attacker,defender)||hasHostageBar(g,attacker,defender)){
-  return {viable:false,ratio:0,reason:'Treaty, truce, or hostage bars war'};
- }
- const alreadyAtWar=Object.values(g.conflict?.wars||{}).some(w=>w.status==='active'&&[w.attacker,w.defender].includes(attacker)&&![w.attacker,w.defender].includes(defender));
- if(alreadyAtWar)return {viable:false,ratio:0,reason:'Already committed to another war'};
- const sinceLastWar=g.turn-(g.strategy?.lastWarDeclared?.[attacker]??-120);
- if(sinceLastWar<18)return {viable:false,ratio:0,reason:'Campaign cooldown recovering logistics'};
- const minReserve=prof.id==='cautious'?200:100;
- const civilWarActive=Object.values(g.conflict?.factions||{}).some(fx=>fx.realm===attacker&&fx.status==='civil war');
- if(civilWarActive||(f.treasury??500)<minReserve||(f.food??50)<0||(f.stability??60)<30){
-  return {viable:false,ratio:0,reason:'Insufficient reserves, civil war, or domestic instability'};
- }
- const ownPower=militaryStrength(g,attacker)+aidStrength(g,attacker,defender);
- if(ownPower<Math.max(40,land(g,attacker).length*12)){
-  return {viable:false,ratio:0,reason:'Recovering exhausted manpower before new offensive wars'};
- }
- const coal=coalitionAgainst(g,attacker);
- const coalitionMembers=coal?.members||[];
- const coalitionPower=coalitionMembers.includes(defender)
-  ?coalitionMembers.reduce((n,id)=>n+militaryStrength(g,id)*.45,0)
-  :(diplomaticThreat(g,attacker)>=40&&coalitionMembers.length?coalitionMembers.reduce((n,id)=>n+militaryStrength(g,id)*.20,0):0);
- const defPower=militaryStrength(g,defender)+defenseSupport(g,defender,attacker)+coalitionPower;
- const ratio=ownPower/Math.max(1,defPower);
- const losses=battleLesson(g,attacker,defender)?.streak||0;
- const minRatio=prof.expansionThreshold+losses*0.18;
- const viable=ownPower>=40&&ratio>=minRatio;
- return {viable,ratio,ownPower,defPower,minRatio,reason:viable?'':'Insufficient force advantage'};
+function warBars(g,attacker,defender){
+ if(!g.factions[attacker]||!g.factions[defender]||attacker===defender||defender==='independent')return 'Invalid target';
+ if(g.kingdom?.difficulty==='peaceful'&&(defender===g.player||humanControlsRealm(g,defender)))return 'Peaceful campaign';
+ if(alliance(g,attacker,defender)||nonAggression(g,attacker,defender)||hasTruce(g,attacker,defender)||hasHostageBar(g,attacker,defender))return 'Treaty, truce, or hostage bars war';
+ return '';
 }
 
-export function strategicTargetScore(g,world,army,p,combinedPower=null){
+function warReserve(profile){
+ return profile.id==='cautious'?340:230;
+}
+
+function openingBar(g,attacker,profile,wars){
+ const f=g.factions[attacker];
+ if(wars.some(w=>committedTo(w,attacker)))return 'Already committed to a war';
+ const last=g.strategy?.lastWarDeclared?.[attacker];
+ if(last!==undefined&&g.turn-last<(g.kingdom?.difficulty==='hard'?12:18))return 'Campaign cooldown while rebuilding after the last declaration';
+ if((f.treasury??0)<warReserve(profile)||(f.food??0)<20||(f.stability??0)<38||
+    Object.values(g.conflict?.factions||{}).some(x=>x.realm===attacker&&x.status==='civil war'))return 'Domestic crisis or insufficient campaign reserves';
+ return '';
+}
+
+function signsOfWeakness(g,defender,wars){
+ const f=g.factions[defender],court=g.politics?.realms?.[defender];
+ const fronts=wars.filter(w=>committedTo(w,defender)).length;
+ const succession=Boolean(court?.regent||court?.claimantCrisis?.active||court?.successionDispute||(ruler(g,defender)?.age??25)<18);
+ const revolt=Object.values(g.conflict?.factions||{}).some(x=>x.realm===defender&&x.status==='civil war');
+ const strained=f.food<20||f.treasury<160||f.stability<48;
+ const reasons=[];
+ if(fronts)reasons.push('forces committed to another war');
+ if(revolt)reasons.push('civil war');
+ if(succession)reasons.push('contested succession or regency');
+ if(strained)reasons.push('strained reserves or low stability');
+ return {fronts,revolt,succession,strained,reasons};
+}
+
+function defensiveCalls(g,attacker,defender){
+ const proposed={attacker,defender,status:'active'};
+ return callToArmsOptions(g,defender,proposed)
+  .filter(id=>relation(g,id,defender)>=-15)
+  .reduce((n,id)=>n+Math.min(240,militaryStrength(g,id)*.25),0);
+}
+
+function frontierDefense(g,byId,attacker,defender,wars){
+ const distance=new Map(),queue=[];
+ for(const [id,p] of byId){
+  if(controller(g,id)!==defender||!p.neighbors?.some(n=>controller(g,n)===attacker))continue;
+  queue.push(id);
+  distance.set(id,0);
+ }
+ for(let i=0;i<queue.length;i++){
+  const id=queue[i],steps=distance.get(id);
+  if(steps===4)continue;
+  for(const n of byId.get(id)?.neighbors||[]){
+   if(distance.has(n)||controller(g,n)!==defender)continue;
+   distance.set(n,steps+1);
+   queue.push(n);
+  }
+ }
+ if(!queue.length)return {power:militaryStrength(g,defender),exposed:false};
+ let power=0,total=0,remote=0;
+ for(const a of Object.values(g.armies)){
+  if(a.owner!==defender||a.contingent||embarked(g,a.id))continue;
+  const strength=armyPower(g,a);
+  const steps=distance.get(a.province);
+  const fightingElsewhere=wars.some(w=>onSide(w,defender)&&!onSide(w,attacker)&&
+    g.provinces[a.province]?.owner===(w.attacker===defender?w.defender:w.attacker));
+  const arrival=steps===undefined?(fightingElsewhere ? .46 : .64):1-steps*.09;
+  total+=strength;
+  power+=strength*arrival;
+  if(steps===undefined||steps>=3)remote+=strength;
+ }
+ return {power,exposed:total>=60&&remote>total*.5};
+}
+
+export function evaluateWarViability(g,world,attacker,defender,byId=new Map((world?.provinces||[]).map(p=>[p.id,p]))){
+ const blocked=warBars(g,attacker,defender);
+ if(blocked)return {viable:false,ratio:0,reason:blocked};
+ const prof=personalityProfile(g,attacker),wars=activeWars(g);
+ const bar=openingBar(g,attacker,prof,wars);
+ if(bar)return {viable:false,ratio:0,reason:bar};
+ const weakness=signsOfWeakness(g,defender,wars);
+ const defenses=frontierDefense(g,byId,attacker,defender,wars);
+ if(defenses.exposed)weakness.reasons.push('frontier army deployed elsewhere');
+ const ownPower=Object.values(g.armies).filter(a=>a.owner===attacker&&!a.contingent&&!embarked(g,a.id)&&
+    !invasionReserved(g,a.id)&&a.supplyStatus!=='cut_off'&&controller(g,a.province)===attacker)
+    .reduce((n,a)=>n+armyPower(g,a),0);
+ const allies=Math.max(defensiveCalls(g,attacker,defender),defenseSupport(g,defender,attacker));
+ const defPower=defenses.power*Math.max(.68,1-weakness.fronts*.12-(weakness.revolt ? .14 : 0))+allies;
+ const ratio=ownPower/Math.max(1,defPower);
+ const losses=battleLesson(g,attacker,defender)?.streak||0;
+ const minRatio=Math.max(.95,prof.expansionThreshold)+losses*.18;
+ const viable=ownPower>=65&&ratio>=minRatio;
+ return {viable,ratio,ownPower,defPower,minRatio,weakness,exposed:defenses.exposed,reason:viable?'':'Insufficient deployable strength against defenders and likely allies'};
+}
+
+// Use the same terrain, garrison, contingent and logistical support values in
+// the campaign forecast and in the automatic resolution.
+export function campaignAssaultPower(g,target,terrain,attacker,defender,forces){
+ const terrainDefense=terrainCombatModifiers(terrain||target.terrain).defense;
+ const native=Object.values(g.armies).filter(a=>a.owner===defender&&!a.contingent&&a.province===target.id&&!embarked(g,a.id));
+ const defenders=[...native,...fieldContingentsAt(g,defender,target.id,attacker)];
+ const attack=forces.reduce((n,a)=>n+armyPower(g,a),0)+aidStrength(g,attacker,defender);
+ const defense=(campaignGarrison(target)*hometownModifiers(g,defender).defense+
+    defenders.reduce((n,a)=>n+armyPower(g,a),0))*terrainDefense+defenseSupport(g,defender,attacker);
+ return {attack,defense,ratio:attack/Math.max(1,defense),defenders};
+}
+
+export function minimumAssaultRatio(g,realm,enemy){
+ return 1.10+raidThreshold(g,realm,enemy)*.32+(battleLesson(g,realm,enemy)?.streak||0)*.12;
+}
+
+// List staging provinces on the objective's approach. Reverse breadth-first
+// search keeps distant claims from outscoring provinces reachable by land.
+export function objectiveApproaches(g,byId,realm,enemy,objective){
+ const routes=new Map([[objective,0]]),queue=[objective];
+ for(let i=0;i<queue.length;i++){
+  const id=queue[i],distance=routes.get(id);
+  if(distance>=3||controller(g,id)===realm)continue;
+  for(const n of byId.get(id)?.neighbors||[]){
+   if(routes.has(n)||![realm,enemy].includes(controller(g,n)))continue;
+   routes.set(n,distance+1);
+   queue.push(n);
+  }
+ }
+ return routes;
+}
+
+function borderExpeditions(g,world,realm,defender,byId){
+ const groups=new Map();
+ for(const a of Object.values(g.armies)){
+  if(a.owner!==realm||a.contingent||size(a)<=0||embarked(g,a.id)||invasionReserved(g,a.id)||
+      a.supplyStatus==='cut_off'||controller(g,a.province)!==realm)continue;
+  if(!groups.has(a.province))groups.set(a.province,[]);
+  groups.get(a.province).push(a);
+ }
+ const borders=[];
+ for(const [id,p] of byId){
+  if(controller(g,id)!==realm)continue;
+  for(const target of p.neighbors||[]){
+   if(controller(g,target)!==defender||g.provinces[target]?.owner!==defender)continue;
+   borders.push({staging:id,province:target});
+  }
+ }
+ return borders.flatMap(({staging,province})=>{
+  const routes=[];
+  for(const [origin,units] of groups){
+   const path=nearestOwnedRoute(world,origin,[staging],id=>controller(g,id)===realm,byId);
+   if(path&&path.length<=6)routes.push({path,units});
+  }
+  if(!routes.length)return [];
+  routes.sort((a,b)=>a.path.length-b.path.length||a.path[0].localeCompare(b.path[0]));
+  const forecast=campaignAssaultPower(g,g.provinces[province],byId.get(province)?.terrain,realm,defender,[]);
+  return [{
+   staging,province,routes,
+   defense:forecast.defense,
+   power:routes.reduce((n,r)=>n+r.units.reduce((x,a)=>x+armyPower(g,a),0)*Math.pow(.86,r.path.length-1),0)
+  }];
+ });
+}
+
+const territorialClaims=new Set(['county_claim','duchy_claim','kingdom_claim','dejure_claim','liberation']);
+const cbValue={county_claim:15,duchy_claim:23,kingdom_claim:24,dejure_claim:23,liberation:15,subjugation:16,
+ religious_war:14,succession_dispute:15,deposition:6,tribute_enforcement:11,independence:19};
+
+export function warOpportunities(g,world,realm,onlyTarget=null,index=null){
+ const f=g.factions[realm],profile=personalityProfile(g,realm),wars=activeWars(g);
+ if(!f||openingBar(g,realm,profile,wars))return [];
+ const byId=index||new Map(world.provinces.map(p=>[p.id,p]));
+ const borders=onlyTarget?[onlyTarget]:borderRealms(g,world,realm);
+ const opportunities=[];
+ for(const defender of borders){
+  if(warBars(g,realm,defender))continue;
+  const friendship=relation(g,realm,defender);
+  if(friendship>=35&&profile.id!=='cruel')continue;
+  const military=evaluateWarViability(g,world,realm,defender,byId);
+  if(!military.weakness||military.ratio<military.minRatio*.72)continue;
+  const fronts=borderExpeditions(g,world,realm,defender,byId);
+  if(!fronts.length)continue;
+  const {weakness}=military;
+  const isJust=profile.id==='just';
+  const options=availableCasusBelli(g,world,realm,defender).filter(c=>
+   (f.prestige||0)>=c.prestigeCost&&(!isJust||territorialClaims.has(c.cb))&&validateCasusBelli(g,world,c).valid);
+  const minLocal=minimumAssaultRatio(g,realm,defender)+(defender===g.player ? .10 : 0);
+  const favor=weakness.fronts*11+(weakness.revolt?16:0)+(weakness.succession?12:0)+(weakness.strained?10:0)+(military.exposed?17:0);
+  const minScore=profile.id==='cautious'?54:profile.id==='diplomatic'||isJust?49:41;
+
+  for(const option of [...options,null]){
+   const approach=option?objectiveApproaches(g,byId,realm,defender,option.goal):null;
+   for(const front of fronts){
+    const depth=approach?.get(front.province)??0;
+    if(option&&!approach.has(front.province))continue;
+    const ratio=front.power/Math.max(1,front.defense);
+    if(ratio<minLocal*.74)continue;
+    const p=g.provinces[front.province];
+    const claim=option?cbValue[option.cb]+(tPreferredCb(profile.id,option.cb)?10:0):0;
+    const rival=cap(-friendship*.26,-12,22);
+    const forceFit=cap((military.ratio/military.minRatio-1)*23,-9,27)+cap((ratio/minLocal-1)*23,-9,29);
+    const value=(p.development||0)*1.1+claim+favor+rival+forceFit
+     +(front.routes[0].path.length===1?6:0)-depth*7-Math.min(14,diplomaticThreat(g,realm)*.14);
+    if(value<minScore&&(option||value<minScore-17))continue;
+    const leading=front.routes.find(r=>r.path.length===1);
+    const staged=leading?.units.reduce((n,a)=>n+armyPower(g,a),0)||0;
+    const ready=Boolean(option&&military.viable&&staged>=65&&staged/Math.max(1,front.defense)>=minLocal);
+    opportunities.push({defender,cb:option?.cb||null,target:option?.target||null,objective:option?.goal||front.province,
+      province:front.province,staging:front.staging,score:value,ready,reasons:weakness.reasons});
+   }
+  }
+ }
+ return opportunities.sort((a,b)=>Number(b.ready)-Number(a.ready)||b.score-a.score||
+   a.defender.localeCompare(b.defender)||a.objective.localeCompare(b.objective)||a.staging.localeCompare(b.staging));
+}
+
+export function openStrategicWar(g,world,realm,opening){
+ if(!opening?.ready||humanControlsRealm(g,realm)||!councilPermission(g,realm,'war')||
+    !evaluateWarViability(g,world,realm,opening.defender).viable)return null;
+ const target=g.provinces[opening.province],defender=opening.defender;
+ if(!target||controller(g,opening.staging)!==realm||controller(g,target.id)!==defender||
+    !world.provinces.find(p=>p.id===opening.staging)?.neighbors?.includes(target.id))return null;
+ const forces=localCampaignForces(g,{owner:realm,province:opening.staging}).filter(a=>a.supplyStatus!=='cut_off');
+ const terrain=world.provinces.find(p=>p.id===target.id)?.terrain;
+ const {attack,ratio}=campaignAssaultPower(g,target,terrain,realm,defender,forces);
+ if(attack<65||ratio<minimumAssaultRatio(g,realm,defender)+(defender===g.player ? .10 : 0))return null;
+ const res=declareCasusBelliWar(g,world,realm,opening.defender,opening.cb,opening.target);
+ if(!res.ok)return null;
+ initStrategy(g).lastWarDeclared[realm]=g.turn;
+ for(const ally of callToArmsOptions(g,realm,res.war)){
+  if(!humanControlsRealm(g,ally)&&relation(g,ally,realm)>=15&&!activeWars(g).some(w=>committedTo(w,ally)))
+   callToArms(g,world,realm,res.war,ally);
+ }
+ const reasons=opening.reasons.length?opening.reasons.join(', '):'a favorable opening on the frontier';
+ note(g,realm,`${g.factions[realm].name} saw ${reasons} and opened a campaign against ${g.factions[opening.defender].name}.`);
+ return res.war;
+}
+
+export function strategicTargetScore(g,world,army,p,combinedPower=null,forecast=null){
  const realm=army.owner,other=controller(g,p.id),t=temperament(g,realm),w=war(g,realm,other);
  const claim=Object.values(g.conflict?.claims||{}).some(c=>c.realm===realm&&c.province===p.id&&c.expires>g.turn);
- const defense=campaignGarrison(p)+Object.values(g.armies).filter(a=>a.owner===other&&!a.contingent&&a.province===p.id&&!embarked(g,a.id)).concat(fieldContingentsAt(g,other,p.id,realm)).reduce((n,a)=>n+campaignArmyPower(a,armyReadiness(g,a)),0)+defenseSupport(g,other,realm);
- const ratio=((combinedPower??campaignArmyPower(army,armyReadiness(g,army)))+aidStrength(g,realm,other)+fieldContingentsAt(g,realm,army.province,other).reduce((n,a)=>n+campaignArmyPower(a,armyReadiness(g,a)),0))/Math.max(1,defense);
+ const defense=forecast?.defense??campaignAssaultPower(g,p,p.terrain,realm,other,[]).defense;
+ const ratio=forecast?.ratio??(((combinedPower??armyPower(g,army))+aidStrength(g,realm,other)+
+    fieldContingentsAt(g,realm,army.province,other).reduce((n,a)=>n+armyPower(g,a),0))/Math.max(1,defense));
  const faithBonus=(t.profile==='zealous'&&realmFaith(g,realm)&&realmFaith(g,other)&&realmFaith(g,realm)!==realmFaith(g,other))?18:0;
  const crisisBonus=(g.politics?.realms?.[other]?.claimantCrisis?.active||(ruler(g,other)?.age??25)<18||Object.values(g.conflict?.factions||{}).some(fx=>fx.realm===other&&fx.status==='civil war'))?25:0;
  const jitter=aiJitter(g,realm,'tgt:'+p.id,14);
- return Math.round((ratio-1)*70+p.development*2+(w?24:0)+(w?.goal===p.id?55:0)+(claim?22:0)+(p.owner===realm?65:0)+faithBonus+crisisBonus-relation(g,realm,other)*.30+(t.aggression-50)*.7-(t.prudence-50)*.35-(g.strategy?.plans[realm]?.goal==='recover'?20:0)-(battleLesson(g,realm,other)?.streak||0)*12+jitter);
+ return Math.round((Math.min(4,ratio)-1)*55+p.development*2+(w?24:0)+(w?.goal===p.id?55:0)+(claim?22:0)+(p.owner===realm?65:0)+faithBonus+crisisBonus-relation(g,realm,other)*.30+(t.aggression-50)*.7-(t.prudence-50)*.35-(g.strategy?.plans[realm]?.goal==='recover'?20:0)-(battleLesson(g,realm,other)?.streak||0)*12+jitter);
 }
 
 export function raidThreshold(g,realm,defender){
@@ -249,14 +457,12 @@ function shouldAbandonObjective(g,world,realm,old,fronts){
  if(obj.targetRealm&&['conquer','tribute'].includes(obj.kind)){
   if(!land(g,obj.targetRealm).length)return 'target collapsed';
   if(alliance(g,realm,obj.targetRealm)||nonAggression(g,realm,obj.targetRealm)||truce(g,realm,obj.targetRealm)||hasHostageBar(g,realm,obj.targetRealm))return 'diplomatic bar';
-  const v=evaluateWarViability(g,world,realm,obj.targetRealm);
-  if(!v.viable&&v.ratio<0.55)return 'suicidal threat';
   if((battleLesson(g,realm,obj.targetRealm)?.streak||0)>=2)return 'repeated defeats';
  }
  return null;
 }
 
-export function choosePlan(g,world,realm,old=null){
+export function choosePlan(g,world,realm,old=null,byId=null){
  const f=g.factions[realm],t=temperament(g,realm),prof=PERSONALITY_PROFILES[t.profile];
  const borders=borderRealms(g,world,realm);
  const rank=borders.map(id=>({id,threat:threatAssessment(g,world,realm,id)})).sort((a,b)=>b.threat-a.threat||a.id.localeCompare(b.id));
@@ -277,53 +483,39 @@ export function choosePlan(g,world,realm,old=null){
    g.strategy.abandoned=g.strategy.abandoned.slice(0,100);
    note(g,realm,`${f.name} abandoned ${old.objective.kind} objective (${abandonReason}).`);
   }else if(old.warSignature===warSignature(g,realm)&&g.turn<old.review){
-   return {...old,fronts,threats:rank.slice(0,5),personality:t.name,profile:t.profile,review:g.turn+6};
+   return {...old,fronts,threats:rank.slice(0,5),personality:t.name,profile:t.profile};
   }
  }
 
- let goal='prosper',target=null,objKind='prosper_realm',cbHint=null;
+ let goal='prosper',target=null,objKind='prosper_realm',opening=null;
  const postureRoll=aiJitter(g,realm,'posture',12);
- const effectiveAggression=t.aggression+postureRoll;
  const effectiveDiplomacy=t.diplomacy-postureRoll*0.5;
  if(fronts.length){
   goal=fronts[0].goal;target=fronts[0].target;
   objKind=goal==='defend'?'defend_core':'prosecute_war';
  }else if(f.food<0||f.treasury<150||f.stability<35||unrest>65){
   goal='recover';objKind='stabilize_realm';
+ }else if(!humanControlsRealm(g,realm)&&(opening=warOpportunities(g,world,realm,null,byId)[0])){
+  goal='conquer';target=opening.defender;
+  objKind=opening.cb==='religious_war'?'religious_campaign':opening.cb?'conquer_target':'prepare_claim';
  }else if(top?.threat>=(t.profile==='cautious'?60:72)||coalTarget){
   goal='defend';target=coalTarget||top?.id||null;objKind=coalTarget?'coalition_response':'fortify_frontier';
- }else if((effectiveAggression>=57||['ambitious','martial','cruel','zealous'].includes(t.profile))&&f.treasury>(t.profile==='cautious'?600:400)&&(postureRoll>-8||['ambitious','cruel'].includes(t.profile))){
-  const candidates=borders.filter(id=>{
-   if(alliance(g,realm,id)||nonAggression(g,realm,id)||truce(g,realm,id)||hasHostageBar(g,realm,id))return false;
-   if(t.profile==='just'&&!availableCasusBelli(g,world,realm,id).some(c=>['county_claim','duchy_claim','kingdom_claim','dejure_claim','liberation'].includes(c.cb)))return false;
-   if(relation(g,realm,id)>=35&&t.profile!=='cruel')return false;
-   return evaluateWarViability(g,world,realm,id).viable;
-  }).sort((a,b)=>{
-   const fa=(t.profile==='zealous'&&realmFaith(g,realm)&&realmFaith(g,a)&&realmFaith(g,realm)!==realmFaith(g,a))?-200:0;
-   const fb=(t.profile==='zealous'&&realmFaith(g,realm)&&realmFaith(g,b)&&realmFaith(g,realm)!==realmFaith(g,b))?-200:0;
-   const ca=(g.politics?.realms?.[a]?.claimantCrisis?.active||(ruler(g,a)?.age??25)<18||Object.values(g.conflict?.factions||{}).some(fx=>fx.realm===a&&fx.status==='civil war'))?-180:0;
-   const cb=(g.politics?.realms?.[b]?.claimantCrisis?.active||(ruler(g,b)?.age??25)<18||Object.values(g.conflict?.factions||{}).some(fx=>fx.realm===b&&fx.status==='civil war'))?-180:0;
-   const ja=aiJitter(g,realm,'cand:'+a,120),jb=aiJitter(g,realm,'cand:'+b,120);
-   return (militaryStrength(g,a)+fa+ca+ja+(battleLesson(g,realm,a)?.streak||0)*150)-(militaryStrength(g,b)+fb+cb+jb+(battleLesson(g,realm,b)?.streak||0)*150)||a.localeCompare(b);
-  });
-  if(candidates.length){
-   goal='conquer';target=candidates[0];
-   const cbs=availableCasusBelli(g,world,realm,target);
-   cbHint=cbs[0]?.cb||null;
-   objKind=t.profile==='zealous'&&cbs.some(c=>c.cb==='religious_war')?'religious_campaign':'conquer_target';
-  }
  }else if(effectiveDiplomacy>=58||['diplomatic','just'].includes(t.profile)){
   goal='diplomacy';target=top?.id||borders[0]||null;objKind='build_alliances';
  }else if((t.profile==='greedy'||postureRoll<-4)&&borders.length){
   goal='prosper';target=borders[0];objKind='commercial_hegemony';
  }
 
- const objective={
+ const province=opening?.objective??fronts[0]?.objective??null;
+ const continuing=old?.objective?.status==='active'&&old.ruler===ruler(g,realm)?.id&&
+  old.objective.kind===objKind&&old.target===target&&(old.objective.province??null)===province;
+ const objective=continuing?old.objective:{
   id:`obj_${realm}_${g.turn}`,
   kind:objKind,
   goal,
   targetRealm:target,
-  cb:cbHint,
+  cb:opening?.cb??null,
+  province,
   budget:objectiveBudget(f),
   spent:0,
   started:g.turn,
@@ -333,10 +525,10 @@ export function choosePlan(g,world,realm,old=null){
  };
 
  return {
-  goal,target,fronts,warSignature:warSignature(g,realm),
+  goal,target,fronts,opening,warSignature:warSignature(g,realm),
   threats:rank.slice(0,5),personality:t.name,profile:t.profile,
   taxPreference:prof.taxPreference,levyPreference:prof.levyPreference,
-  ruler:ruler(g,realm)?.id,review:g.turn+6,since:g.turn,objective
+  ruler:ruler(g,realm)?.id,review:g.turn+3,since:g.turn,objective,lastPolicyTurn:old?.lastPolicyTurn
  };
 }
 
@@ -385,9 +577,12 @@ function positionMultipleFronts(g,world,realm,armies,fronts){
 function positionArmy(g,world,realm,plan){
  const armies=Object.values(g.armies).filter(a=>a.owner===realm&&!a.contingent&&!embarked(g,a.id)&&size(a)>45&&!invasionReserved(g,a.id)&&controller(g,a.province)===realm).sort((a,b)=>size(b)-size(a)||a.id.localeCompare(b.id));
  if(!armies.length)return;
+ const objective=plan.fronts?.find(front=>front.goal==='conquer')?.objective;
+ const goalGuard=objective&&controller(g,objective)===realm?armies.find(a=>a.province===objective):null;
  // Relief force: if enemy occupies one of our own provinces, route a staging force to an adjacent friendly border.
  const occupiedOwned=Object.values(g.provinces).filter(p=>p.owner===realm&&controller(g,p.id)!==realm).map(p=>p.id);
- let deployable=armies;
+ let deployable=armies.filter(a=>a!==goalGuard);
+ if(!deployable.length)return;
  if(occupiedOwned.length){
   const reliefBorders=world.provinces.filter(p=>controller(g,p.id)===realm&&p.neighbors.some(nid=>occupiedOwned.includes(nid))).map(p=>p.id);
   if(reliefBorders.length){
@@ -417,10 +612,19 @@ function positionArmy(g,world,realm,plan){
  if(!plan.target||!['defend','conquer'].includes(plan.goal))return;
  const fronts=(plan.fronts||[]).filter(x=>war(g,realm,x.target));
  if(fronts.length>1){positionMultipleFronts(g,world,realm,deployable,fronts);return;}
+ if(plan.opening&&plan.goal==='conquer'&&!fronts.length){
+  for(const a of deployable.slice(0,3)){
+   const route=nearestOwnedRoute(world,a.province,[plan.opening.staging],id=>controller(g,id)===realm);
+   if(route?.length>1){onArmyMarch(g,a);a.province=route[1];}
+  }
+  return;
+ }
  const borders=world.provinces.filter(p=>controller(g,p.id)===realm&&p.neighbors.some(id=>controller(g,id)===plan.target));
  if(!borders.length)return;
- const principal=deployable[0],objective=war(g,realm,plan.target)?.goal;
- const ranked=borders.map(p=>({id:p.id,score:Math.max(...p.neighbors.filter(id=>controller(g,id)===plan.target).map(id=>strategicTargetScore(g,world,principal,g.provinces[id])))+(p.neighbors.includes(objective)?50:0)})).sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id));
+ const principal=deployable[0],warGoal=war(g,realm,plan.target)?.goal;
+ const atlas=new Map(world.provinces.map(p=>[p.id,p]));
+ const approach=warGoal?objectiveApproaches(g,atlas,realm,plan.target,warGoal):new Map();
+ const ranked=borders.map(p=>({id:p.id,score:Math.max(...p.neighbors.filter(id=>controller(g,id)===plan.target).map(id=>strategicTargetScore(g,world,principal,g.provinces[id])))+(approach.has(p.id)?Math.max(0,4-approach.get(p.id))*22:0)})).sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id));
  const occupied=new Set(),escorted=new Set(),max=plan.goal==='conquer'?Math.min(deployable.length,3):Math.min(deployable.length,Math.max(1,borders.length));
  for(const a of deployable.slice(0,max)){
   // When conquering, concentrate armies on the highest-scoring staging border so assaults hit with decisive combined power.
@@ -459,8 +663,8 @@ function applyAiPersonalityDecisions(g,world,realm,plan){
 
  // 3. Defensive pacts and reactive coalition alignment against high-threat realms.
  if(g.turn%6===0){
-  const threats=borderRealms(g,world,realm).filter(id=>id!==realm&&!humanControlsRealm(g,id)&&!war(g,realm,id)&&!alliance(g,realm,id)&&!nonAggression(g,realm,id)&&(diplomaticThreat(g,id)>=30||(threatAssessment(g,world,realm,id)>=78&&militaryStrength(g,id)>=militaryStrength(g,realm)*1.4)));
-  for(const target of threats)joinCoalition(g,realm,target);
+  const threats=borderRealms(g,world,realm).filter(id=>id!==realm&&!war(g,realm,id)&&!alliance(g,realm,id)&&!nonAggression(g,realm,id)&&(diplomaticThreat(g,id)>=30||(threatAssessment(g,world,realm,id)>=78&&militaryStrength(g,id)>=militaryStrength(g,realm)*1.4)));
+  for(const target of threats)if(!coalitionAgainst(g,target)?.members.includes(realm))joinCoalition(g,realm,target);
  }
  if(g.turn%12===0&&plan.goal==='defend'&&plan.target&&canSpend(100)){
   const partner=borderRealms(g,world,realm).filter(id=>id!==plan.target&&!humanControlsRealm(g,id)&&relation(g,id,realm)>=0&&threatAssessment(g,world,id,plan.target)>=50&&!war(g,id,realm)&&!war(g,id,plan.target)).sort((a,b)=>militaryStrength(g,b)-militaryStrength(g,a))[0];
@@ -468,7 +672,7 @@ function applyAiPersonalityDecisions(g,world,realm,plan){
    const key=pair(realm,partner)+'|'+plan.target;
    if(!g.strategy.pacts[key]){spend(100);g.strategy.pacts[key]={id:key,target:plan.target,members:[realm,partner],expires:g.turn+60};}
   }
-  if(diplomaticThreat(g,plan.target)>=30&&!humanControlsRealm(g,plan.target)){
+  if(diplomaticThreat(g,plan.target)>=30&&!coalitionAgainst(g,plan.target)?.members.includes(realm)){
    joinCoalition(g,realm,plan.target);
   }
  }
@@ -484,24 +688,6 @@ function applyAiPersonalityDecisions(g,world,realm,plan){
   if(evaluateWarViability(g,world,realm,plan.target).ratio>=1.8)demandTribute(g,realm,plan.target);
  }
 
- // 6. Controlled AI war declaration with reserve coverage, CB, and coalition deterrence check.
- if(g.turn%12===0&&plan.goal==='conquer'&&plan.target&&!humanControlsRealm(g,plan.target)&&!war(g,realm,plan.target)){
-  const reserveFloor=prof.id==='cautious'?420:280;
-  const activeOther=Object.values(g.conflict?.wars||{}).some(w=>w.status==='active'&&[w.attacker,w.defender].includes(realm));
-  const coal=coalitionAgainst(g,realm);
-  const deterredByCoalition=coal&&coal.members.length>=2&&diplomaticThreat(g,realm)>=45;
-  if(!activeOther&&!deterredByCoalition&&f.treasury>=reserveFloor&&f.stability>=38&&f.food>=20){
-   const v=evaluateWarViability(g,world,realm,plan.target);
-   if(v.viable){
-    const cbs=availableCasusBelli(g,world,realm,plan.target);
-    const preferred=cbs.find(c=>tPreferredCb(prof.id,c.cb))||cbs[0];
-    if(preferred&&(f.prestige||0)>=preferred.prestigeCost){
-     const res=declareCasusBelliWar(g,world,realm,plan.target,preferred.cb,preferred.target);
-     if(res?.ok&&g.strategy?.lastWarDeclared)g.strategy.lastWarDeclared[realm]=g.turn;
-    }
-   }
-  }
- }
 }
 
 function tPreferredCb(profId,cb){
@@ -520,13 +706,15 @@ export function tickStrategy(g,world){
  for(const [key,x] of Object.entries(s.lessons))if(g.turn-x.last>36)delete s.lessons[key];
  if(g.turn%3!==0)return;
  const ownedRealms=new Set(Object.values(g.provinces).map(p=>p.owner));
+ const byId=new Map(world.provinces.map(p=>[p.id,p]));
+ const declarations=[];
  for(const realm of Object.keys(g.politics?.realms||{})){
   if(!ownedRealms.has(realm))continue;
   const old=s.plans[realm];
-  const fronts=strategicFronts(g,world,realm);
-  const needsAbandon=old&&shouldAbandonObjective(g,world,realm,old,fronts);
-  if(!old||old.review<=g.turn||old.ruler!==ruler(g,realm)?.id||(old.warSignature??'')!==warSignature(g,realm)||needsAbandon){
-   const plan=choosePlan(g,world,realm,old);
+  const signature=warSignature(g,realm);
+  const needsAbandon=old&&shouldAbandonObjective(g,world,realm,old,old.fronts||[]);
+  if(!old||old.review<=g.turn||old.ruler!==ruler(g,realm)?.id||(old.warSignature??'')!==signature||needsAbandon){
+   const plan=choosePlan(g,world,realm,old,byId);
    if(old&&old.goal===plan.goal&&old.target===plan.target&&!needsAbandon)plan.since=old.since;
    s.plans[realm]=plan;
   }
@@ -534,5 +722,8 @@ export function tickStrategy(g,world){
   if(humanControlsRealm(g,realm))continue;
   positionArmy(g,world,realm,p);
   applyAiPersonalityDecisions(g,world,realm,p);
+  if(p.goal==='conquer'&&p.opening?.ready&&p.target!==g.player)declarations.push({realm,opening:p.opening});
  }
+ declarations.sort((a,b)=>b.opening.score-a.opening.score||a.realm.localeCompare(b.realm));
+ for(const {realm,opening} of declarations)openStrategicWar(g,world,realm,opening);
 }
