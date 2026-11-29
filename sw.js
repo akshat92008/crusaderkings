@@ -1,8 +1,15 @@
-const CACHE_NAME = 'reign-1450-v4';
+const CACHE_NAME = 'reign-1450-v5';
 const CORE_ASSETS = [
   './',
   './index.html',
   './styles.css',
+  './src/ui/v2/tokens.css',
+  './src/ui/v2/primitives.css',
+  './src/ui/v2/shell.css',
+  './src/ui/v2/screens.css',
+  './assets/ui-v2/manifest.json',
+  './assets/ui/parchment/parchmentBasic.webp',
+  './assets/game-art/ui/ornaments-04.webp',
   './assets/court-theme.css',
   './assets/hometown.css',
   './manifest.webmanifest',

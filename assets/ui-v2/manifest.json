@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "assets": {
+    "surface.vellum": {
+      "path": "assets/ui/parchment/parchmentBasic.webp",
+      "width": 1024,
+      "height": 1024,
+      "maxBytes": 100000
+    },
+    "ornament.section": {
+      "path": "assets/game-art/ui/ornaments-04.webp",
+      "maxBytes": 1000000
+    }
+  },
+  "components": {
+    "button.primary": {
+      "implementation": "css",
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "selected",
+        "focus",
+        "disabled"
+      ]
+    },
+    "button.secondary": {
+      "implementation": "css",
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "selected",
+        "focus",
+        "disabled"
+      ]
+    },
+    "event.frame": {
+      "implementation": "css",
+      "asset": "surface.vellum",
+      "states": [
+        "routine",
+        "royal",
+        "political",
+        "crisis"
+      ]
+    }
+  }
+}

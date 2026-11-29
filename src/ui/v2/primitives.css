@@ -1,0 +1,13 @@
+.ui-v2 :is(button,summary,input,select):focus-visible{outline:2px solid #f1cf85;outline-offset:3px}
+.ui-v2 :is(.goldbtn,.smallbtn,.iconbtn,.rowbtn,.v2-button){font-family:var(--v2-body);text-transform:none;letter-spacing:.01em;transition:background-color 130ms,border-color 130ms,color 130ms;cursor:pointer}
+.ui-v2 :is(.smallbtn,.rowbtn,.v2-button){border:1px solid var(--v2-line);border-radius:3px;color:var(--text-main);background:#263733;padding:7px 12px}
+.ui-v2 :is(.goldbtn,.v2-primary){border:1px solid #e3bf75;border-radius:3px;background:linear-gradient(#e1c17e,#b68b45);color:#261c10;font-weight:700}
+.ui-v2 :is(.smallbtn,.rowbtn,.v2-button):hover:not(:disabled){background:#3d5550;border-color:#e3bf75}
+.ui-v2 :is(.goldbtn,.v2-primary):hover:not(:disabled){background:#efd39a}
+.ui-v2 :is(.smallbtn,.goldbtn,.rowbtn,.v2-button):active:not(:disabled){filter:brightness(.86)}
+.ui-v2 :is(button,.v2-button):disabled{opacity:.5;cursor:not-allowed}
+.ui-v2 .v2-button[aria-pressed=true]{background:var(--verdigris);border-color:#e3bf75}
+.ui-v2 .v2-danger{background:var(--wax);color:#fff3de}
+.ui-v2 .v2-surface{border:1px solid var(--v2-line);background:var(--map-night);padding:16px;color:var(--text-main)}
+.ui-v2 .v2-paper{background:var(--vellum) var(--v2-paper) center/420px;color:#34291b}
+@media(prefers-reduced-motion:reduce){.ui-v2 *, .ui-v2 *::before,.ui-v2 *::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}

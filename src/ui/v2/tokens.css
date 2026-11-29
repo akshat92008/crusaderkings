@@ -1,0 +1,13 @@
+/* Royal Cartographer: semantic tokens. Local system fonts until licensed WOFF2 is packaged. */
+.ui-v2 {
+ --ink-void:#111513; --map-night:#172b2d; --walnut:#2b211a; --vellum:#e7d6b4;
+ --vellum-deep:#c6ad7d; --brass:#b68b45; --wax:#8b2f2b; --verdigris:#315e58;
+ --steel:#64747a; --success:#708b59; --danger:#a4483c; --text-main:#f1e7d0; --text-muted:#b7aa91;
+ --v2-display:Georgia,"Palatino Linotype",serif; --v2-body:system-ui,-apple-system,sans-serif;
+ --v2-line:#b68b4570; --v2-shadow:0 8px 28px #0008;
+ --v2-paper:url('../../../assets/ui/parchment/parchmentBasic.webp');
+ --v2-ornament:url('../../../assets/game-art/ui/ornaments-04.webp');
+ --gs-font-display:var(--v2-display); --gs-font-editorial:var(--v2-display); --gs-font-ui:var(--v2-body);
+ --chronicle-display:var(--v2-display); --chronicle-body:var(--v2-body);
+ font-family:var(--v2-body);
+}

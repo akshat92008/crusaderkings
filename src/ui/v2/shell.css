@@ -1,0 +1,36 @@
+/* Keep all existing DOM identifiers and workspace routes; only reorganize presentation. */
+.ui-v2.in-campaign .topbar{background:linear-gradient(100deg,#24251f,#172b2d 55%,#19221f);border-bottom:1px solid var(--v2-line);box-shadow:0 3px 14px #0006;gap:8px;padding:6px 12px}
+.ui-v2.in-campaign .brandcaption{display:none}
+.ui-v2.in-campaign .resource{background:transparent;border:0;box-shadow:none}
+.ui-v2.in-campaign .resource small{color:var(--text-muted);font:500 10px var(--v2-body);letter-spacing:0;text-transform:none}
+.ui-v2.in-campaign .resource b{font:600 14px var(--v2-body);font-variant-numeric:tabular-nums}
+.ui-v2.in-campaign .topbar .brandname{font-family:var(--v2-display);letter-spacing:.04em}
+.ui-v2.in-campaign .maparea .maptop{padding:6px 10px;background:#172b2d;border:0;box-shadow:none}
+.ui-v2.in-campaign .map-home{gap:6px}
+.ui-v2.in-campaign #open-chronicle{display:none}
+.ui-v2.in-campaign #open-priorities:not([hidden]){background:#612d29;border:1px solid #c9a46c;color:#fff0d5;font-weight:700}
+.ui-v2.in-campaign #hud-steward-advice{max-width:220px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.ui-v2.in-campaign #quick-nav.chronicle-nav{background:#192421f5;border:1px solid var(--v2-line);border-radius:4px;box-shadow:var(--v2-shadow)}
+.ui-v2.in-campaign #quick-nav.chronicle-nav>button{font:600 11px/1.1 var(--v2-body);letter-spacing:0;text-transform:none;color:var(--text-main);min-height:54px}
+.ui-v2.in-campaign #quick-nav.chronicle-nav>button[aria-expanded=true]{background:var(--verdigris);border-color:#d9b873;box-shadow:inset 2px 0 #e2c17f}
+.ui-v2.in-campaign #quick-nav.chronicle-nav>button i{font-size:23px}
+.ui-v2.in-campaign #quick-nav.chronicle-nav>button i img{width:26px;height:26px;object-fit:contain}
+.ui-v2.in-campaign .maparea .canvaswrap{border:0;margin:0;outline:0;box-shadow:none}
+.ui-v2.in-campaign .canvaswrap::after{box-shadow:inset 0 0 24px #16150d35}
+.ui-v2.in-campaign #management-panel,.ui-v2.in-campaign #province-drawer{background:linear-gradient(155deg,#29251f,#172b2d 75%);border-color:var(--v2-line)}
+.ui-v2.in-campaign #management-panel .tabs{background:transparent;border:0;border-bottom:1px solid var(--v2-line)}
+.ui-v2.in-campaign #management-panel .tab{border:1px solid transparent;background:transparent;text-transform:none;font-size:12px}
+.ui-v2.in-campaign #management-panel .tab.active{background:var(--verdigris);border-color:var(--v2-line)}
+.ui-v2.in-campaign #management-panel .tab span{font-size:12px}
+.ui-v2.in-campaign .navigation-trail{background:transparent;border-color:var(--v2-line)}
+@media(min-width:1000px) and (min-height:620px){
+ .ui-v2.in-campaign #quick-nav.chronicle-nav{left:10px;top:58px;bottom:auto;right:auto;transform:none;flex-direction:column;max-width:84px;padding:4px;gap:2px}
+ .ui-v2.in-campaign #quick-nav.chronicle-nav>button{min-width:64px;min-height:52px;padding:5px}
+ .ui-v2.in-campaign .maparea .canvaswrap .mapcorner.top{left:94px}
+ .ui-v2.in-campaign .maparea .mapmodes{left:94px}
+}
+@media(max-width:999px),(max-height:619px){
+ .ui-v2.in-campaign #quick-nav.chronicle-nav{max-width:calc(100% - 12px);overflow-x:auto}
+ .ui-v2.in-campaign #quick-nav.chronicle-nav>button{min-width:48px;font-size:10px}
+ .ui-v2.in-campaign #hud-steward-advice{display:none}
+}
