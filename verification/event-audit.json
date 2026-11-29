@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-29T05:00:36.361Z",
+  "generatedAt": "2026-11-29T05:33:05.513Z",
   "canonicalStats": {
     "expandedEvents": 2891,
     "baselineEvents": 512,
@@ -20,8 +20,8 @@
     "reachable": 3051,
     "reachableWithSupplemental": 3069,
     "unreachableFollowUps": [],
-    "observed10y": 1033,
-    "observed25y": 1332
+    "observed10y": 1013,
+    "observed25y": 1287
   },
   "decisions": {
     "definitions": 437,
@@ -29,7 +29,7 @@
     "unique": 437,
     "duplicateIds": [],
     "reachable": 437,
-    "observed": 126
+    "observed": 127
   },
   "totalIds": 3051,
   "uniqueIds": 3051,
@@ -153,9 +153,9 @@
       "england",
       "ottomans"
     ],
-    "unique10y": 1033,
-    "unique25y": 1332,
-    "observedDecisions": 126,
+    "unique10y": 1013,
+    "unique25y": 1287,
+    "observedDecisions": 127,
     "repeatCount25y": 0,
     "minRepeatMonths": null
   }

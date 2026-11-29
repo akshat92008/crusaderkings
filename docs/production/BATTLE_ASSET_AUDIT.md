@@ -1,6 +1,6 @@
 # Regional Battle Roster & Fallback Audit — Reign 1450
 
-Generated: `2026-11-29T04:52:25.780Z` · Status: **PASS**
+Generated: `2026-11-29T05:32:10.297Z` · Status: **PASS**
 
 - **3D Regional Families Audited:** `19` (15 distinct V2.0 families + 3 aliases + `environment`)
 - **Missing Model Paths:** `0` · **Invalid GLBs:** `0` · **Missing 2D Sprites:** `0`

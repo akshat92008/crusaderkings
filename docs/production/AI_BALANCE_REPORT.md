@@ -6,10 +6,10 @@
 ## 1. Multi-Campaign Economic, Military & Succession Stability
 | Realm Start | Horizon | ms/tick | End Provs | End Treasury | End Stability | Insolvent Realms | AI Zero-Troop Landed | AI Med Troops | AI Med Treasury | AI Max Treasury | Successions | Live Sovereign |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| england | 100y | 272.6 | 1 | 27832g | 100% | 0/44 | 0/43 | 579 | 319935g | 2505015g | 4 | Alive |
-| ottomans | 50y | 295.2 | 1 | 6616g | 87% | 0/44 | 0/43 | 514 | 211613g | 1043725g | 4 | Alive |
-| vijayanagara | 25y | 153.3 | 1 | 9091g | 91% | 0/44 | 0/42 | 512 | 112791g | 426226g | 2 | Alive |
-| ming | 25y | 144.6 | 14 | 29170g | 4% | 0/44 | 0/43 | 443 | 107049g | 374348g | 0 | Alive |
+| england | 100y | 128.9 | 1 | 15279g | 100% | 0/44 | 0/43 | 591 | 126015g | 436151g | 4 | Alive |
+| ottomans | 50y | 95.2 | 1 | 4687g | 100% | 0/44 | 0/43 | 531 | 85719g | 320538g | 1 | Alive |
+| vijayanagara | 25y | 87.3 | 1 | 7337g | 100% | 0/44 | 0/43 | 413 | 49538g | 180781g | 1 | Alive |
+| ming | 25y | 89.3 | 13 | 13026g | 5% | 0/45 | 0/42 | 427 | 45145g | 131718g | 0 | Alive |
 
 ## 2. 1000-Battle Combined-Arms Balance Matrix
 | Matchup Pairing | Battles | Attacker Win Rate | Defender Win Rate | Avg Duration (s) |

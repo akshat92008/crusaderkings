@@ -156,6 +156,18 @@ for (const seedOffset of [0, 101, 202]) {
  const st = empireStats(g, 'england');
  const annualIncome = Math.max(1, st.income * 12);
  const ratioToAnnual = Number((g.factions.england.treasury / annualIncome).toFixed(2));
+ const provOwners = new Map();
+ for (const pr of Object.values(g.provinces)) provOwners.set(pr.owner, (provOwners.get(pr.owner) || 0) + 1);
+ const armyTroops = new Map();
+ for (const ar of Object.values(g.armies)) {
+  if (!ar.contingent) armyTroops.set(ar.owner, (armyTroops.get(ar.owner) || 0) + (ar.infantry || 0) + (ar.archers || 0) + (ar.cavalry || 0));
+ }
+ let aiLandedCount = 0, aiZeroTroopCount = 0;
+ for (const fId of Object.keys(g.factions)) {
+  if (fId === 'independent' || fId === g.player || (provOwners.get(fId) || 0) <= 0) continue;
+  aiLandedCount++;
+  if ((armyTroops.get(fId) || 0) <= 0) aiZeroTroopCount++;
+ }
  report.economyObserver.push({
   seed: g.seed,
   realm: 'england',
@@ -163,6 +175,8 @@ for (const seedOffset of [0, 101, 202]) {
   endProvinces: st.provinces,
   endTreasury: Math.round(g.factions.england.treasury),
   endTroops: st.troops,
+  aiLandedCount,
+  aiZeroTroopCount,
   annualIncome,
   treasuryToAnnualRatio: ratioToAnnual,
   worstNegFoodStreak: worstFoodStreak,
@@ -171,7 +185,7 @@ for (const seedOffset of [0, 101, 202]) {
  });
 }
 const ecoOk = report.economyObserver.every(
- r => r.treasuryToAnnualRatio <= 8.0 && r.negFoodMonthsOver24 / 1200 < 0.02 && (r.endProvinces === 0 || r.endTroops > 0)
+ r => r.treasuryToAnnualRatio <= 8.0 && r.negFoodMonthsOver24 / 1200 < 0.02 && r.aiZeroTroopCount === 0
 );
 report.steps.push({
  step: 'economy:100y-observer',
@@ -224,7 +238,7 @@ const evidenceMd = [
  `- **Branch / Commit:** \`${meta.branch}@${meta.fullCommit}\` (dirty: \`${meta.dirty}\`)`,
  `- **Canonical Counts:** \`${meta.counts.districts}\` districts · \`${meta.counts.realms}\` realms · \`${meta.counts.events}\` events (+\`${evAudit.events.supplementalReactiveAndDlc}\` reactive/DLC) · \`${meta.counts.decisions}\` decisions/mandates · \`${meta.counts.testSuites}\` test suites`,
  `- **Year-10 Determinism Hash:** \`${report.determinism.hashA}\` (identical=\`${report.determinism.identical}\`)`,
- `- **100-Year Macro Economy Ratios:** ${report.economyObserver.map(r => `seed ${r.seed}: ${r.treasuryToAnnualRatio}x (${r.endTroops} troops)`).join(', ')}`,
+ `- **100-Year Macro Economy Ratios:** ${report.economyObserver.map(r => `seed ${r.seed}: ${r.treasuryToAnnualRatio}x (${r.aiZeroTroopCount}/${r.aiLandedCount} zero-troop AI)`).join(', ')}`,
  `- **Commercial Audio Guarantee:** \`${report.audioAudit.clearedCommercialRuntimeCount}\` cleared CC0 files (\`${report.audioAudit.holdUnverifiedCount}\` unverified files held out of commercial dist)`,
  `- **0 A.D. CC BY-SA 3.0 Audit:** \`${report.zeroAdAudit.total0adGlbs}\` GLBs verified (\`ok=${report.zeroAdAudit.ok}\`)`,
  `- **Overall Gate Status:** **${report.ok ? 'PASS' : 'FAIL'}**`,
@@ -245,6 +259,6 @@ writeFileSync('docs/RELEASE_EVIDENCE.md', evidenceMd, 'utf8');
 
 console.log(`Release Verification: ${report.ok ? 'PASS' : 'FAIL'} -> verification/report.json & verification/checksums.sha256`);
 console.log(`Determinism (Year 10 hash): ${report.determinism.hashA.slice(0, 16)}... identical=${report.determinism.identical}`);
-console.log('100y Observer Ratios:', report.economyObserver.map(r => `${r.treasuryToAnnualRatio}x (${r.endTroops} troops)`).join(', '));
+console.log('100y Observer Ratios:', report.economyObserver.map(r => `${r.treasuryToAnnualRatio}x (${r.aiZeroTroopCount}/${r.aiLandedCount} zero-troop AI)`).join(', '));
 
 if (!report.ok) process.exit(1);

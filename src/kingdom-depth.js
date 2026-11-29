@@ -338,21 +338,26 @@ function aiMonthly(g,world){
    }
   }
   // Surplus royal investment sinks: provincial charters, stability relief, and food provisioning.
-  if(g.turn%6===0&&nation.treasury>1050&&ownedControlled.length){
-   if(nation.stability<62){
-    nation.treasury-=220;
+  if(g.turn%3===0&&nation.treasury>1400&&ownedControlled.length){
+   const charterOutlay=Math.min(1800,Math.max(220,Math.round((nation.treasury-1200)*0.05)));
+   if(nation.stability<68){
+    nation.treasury-=charterOutlay;
     nation.stability=clamp(nation.stability+6,0,100);
     for(const pr of ownedControlled.slice(0,3))pr.unrest=clamp(pr.unrest-8,0,100);
-   }else if(nation.food<180){
-    nation.treasury-=180;
-    nation.food=clamp(nation.food+140,0,50000);
+   }else if(nation.food<220){
+    nation.treasury-=Math.min(600,charterOutlay);
+    nation.food=clamp(nation.food+160,0,50000);
    }else{
-    const targetP=choose(ownedControlled.filter(p=>p.development<16),hash(f.id+':dev:'+g.turn))||ownedControlled[0];
-    const devCost=260+targetP.development*25;
+    const targetP=choose(ownedControlled.filter(p=>p.development<18),hash(f.id+':dev:'+g.turn))||ownedControlled[0];
+    const devCost=Math.max(charterOutlay,260+targetP.development*25);
     if(targetP.development<20&&nation.treasury>devCost+450){
      nation.treasury-=devCost;
      targetP.development=clamp(targetP.development+1,1,20);
      targetP.population=clamp(targetP.population+2,4,800);
+     nation.prestige=(nation.prestige||0)+2;
+    }else if(nation.treasury>2500){
+     nation.treasury-=charterOutlay;
+     nation.prestige=(nation.prestige||0)+3;
     }
    }
   }

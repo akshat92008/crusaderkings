@@ -85,12 +85,15 @@ export function buildMonthlyLedger({
  const court = Math.max(2, Math.round(income * 0.08 + provinces * 1.5));
 
  const annualIncome = Math.max(240, income * 12);
- const safeReserve = Math.max(1800, Math.round(annualIncome * 2.2));
- const excessTreasury = Math.max(0, (Number.isFinite(treasury) ? treasury : 0) - safeReserve);
- const tier2Excess = Math.max(0, (Number.isFinite(treasury) ? treasury : 0) - safeReserve * 1.8);
+ const baseReserve = Math.max(7500, Math.round(annualIncome * 1.3));
+ // Taper giant-empire safe reserves so mega-states cannot accumulate multi-million idle hoards.
+ const safeReserve = baseReserve > 25000 ? Math.round(25000 + Math.sqrt(baseReserve - 25000) * 80) : baseReserve;
+ const curTreasury = Number.isFinite(treasury) ? treasury : 0;
+ const excessTreasury = Math.max(0, curTreasury - safeReserve);
+ const tier2Excess = Math.max(0, curTreasury - Math.max(safeReserve * 1.5, 11500));
  // Progressive reserve pressure models court patronage, currency drag & administrative leakage.
  const reserveLeakage = excessTreasury > 0
-  ? Math.max(1, Math.round(excessTreasury * 0.015 + tier2Excess * 0.022))
+  ? Math.max(1, Math.round(excessTreasury * 0.022 + tier2Excess * 0.038))
   : 0;
 
  const upkeep = milPay + supplyCost + navalCost + administration + court + reserveLeakage;

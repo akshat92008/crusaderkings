@@ -1,95 +1,232 @@
 {
   "product": "Reign 1450",
-  "generatedAt": "2026-11-29T04:51:28.591Z",
+  "generatedAt": "2026-11-29T05:32:02.666Z",
   "steps": [
     {
       "step": "build:metadata",
       "ok": true,
       "status": 0,
-      "durationMs": 497
+      "durationMs": 596
     },
     {
       "step": "check",
       "ok": true,
       "status": 0,
-      "durationMs": 5202
+      "durationMs": 2888
     },
     {
       "step": "verify:guard",
       "ok": true,
       "status": 0,
-      "durationMs": 5702
+      "durationMs": 2938
+    },
+    {
+      "step": "audit:audio-rights",
+      "ok": true,
+      "status": 0,
+      "durationMs": 0
+    },
+    {
+      "step": "audit:0ad-obligations",
+      "ok": true,
+      "status": 0,
+      "durationMs": 0
+    },
+    {
+      "step": "audit:battle-assets",
+      "ok": true,
+      "status": 0,
+      "durationMs": 0
+    },
+    {
+      "step": "manifest:runtime",
+      "ok": true,
+      "status": 0,
+      "durationMs": 0
     },
     {
       "step": "audit:events",
       "ok": true,
       "status": 0,
-      "durationMs": 48
+      "durationMs": 55199
     },
     {
       "step": "determinism:year10",
       "ok": true,
       "status": 0,
-      "durationMs": 216439
+      "durationMs": 21716
     },
     {
       "step": "economy:100y-observer",
       "ok": true,
       "status": 0,
-      "durationMs": 356481
+      "durationMs": 546762
     },
     {
       "step": "npm:test",
       "ok": true,
       "status": 0,
-      "durationMs": 387316
+      "durationMs": 266983
     },
     {
       "step": "package:check",
       "ok": true,
       "status": 0,
-      "durationMs": 727
+      "durationMs": 782
     }
   ],
   "determinism": {
     "realm": "vijayanagara",
-    "districts": 929,
-    "realms": 122,
     "months": 120,
-    "hashA": "761a502ca41d9a70:14097680",
-    "hashB": "761a502ca41d9a70:14097680",
+    "hashA": "0e2d5329b13186db:5304149",
+    "hashB": "0e2d5329b13186db:5304149",
     "identical": true,
     "zeroTerritoryZeroIncome": true
   },
   "economyObserver": [
     {
-      "seed": 2948404374,
+      "seed": 2840318249,
       "realm": "england",
       "months": 1200,
-      "endProvinces": 1,
-      "endTreasury": 27832,
-      "annualIncome": 5508,
-      "treasuryToAnnualRatio": 5.05,
+      "endProvinces": 3,
+      "endTreasury": 0,
+      "endTroops": 0,
+      "aiLandedCount": 54,
+      "aiZeroTroopCount": 0,
+      "annualIncome": 360,
+      "treasuryToAnnualRatio": 0,
       "worstNegFoodStreak": 0,
-      "negFoodMonthsOver24": 0
+      "negFoodMonthsOver24": 0,
+      "checkpoints": {
+        "10y": {
+          "provinces": 4,
+          "troops": 0,
+          "treasury": 5745,
+          "ratio": 8.11
+        },
+        "25y": {
+          "provinces": 3,
+          "troops": 0,
+          "treasury": 1788,
+          "ratio": 4.97
+        },
+        "50y": {
+          "provinces": 3,
+          "troops": 0,
+          "treasury": 0,
+          "ratio": 0
+        },
+        "100y": {
+          "provinces": 3,
+          "troops": 0,
+          "treasury": 0,
+          "ratio": 0
+        }
+      }
     },
     {
-      "seed": 3280042890,
-      "realm": "ottomans",
-      "months": 600,
-      "endProvinces": 1,
-      "endTreasury": 10637,
-      "annualIncome": 1572,
-      "treasuryToAnnualRatio": 6.77,
+      "seed": 4237173707,
+      "realm": "england",
+      "months": 1200,
+      "endProvinces": 4,
+      "endTreasury": 16299,
+      "endTroops": 0,
+      "aiLandedCount": 53,
+      "aiZeroTroopCount": 0,
+      "annualIncome": 6504,
+      "treasuryToAnnualRatio": 2.51,
       "worstNegFoodStreak": 0,
-      "negFoodMonthsOver24": 0
+      "negFoodMonthsOver24": 0,
+      "checkpoints": {
+        "10y": {
+          "provinces": 4,
+          "troops": 0,
+          "treasury": 5670,
+          "ratio": 6.75
+        },
+        "25y": {
+          "provinces": 4,
+          "troops": 0,
+          "treasury": 4338,
+          "ratio": 3.35
+        },
+        "50y": {
+          "provinces": 4,
+          "troops": 0,
+          "treasury": 8992,
+          "ratio": 3.92
+        },
+        "100y": {
+          "provinces": 4,
+          "troops": 0,
+          "treasury": 16299,
+          "ratio": 2.51
+        }
+      }
+    },
+    {
+      "seed": 125618743,
+      "realm": "england",
+      "months": 1200,
+      "endProvinces": 3,
+      "endTreasury": 14,
+      "endTroops": 0,
+      "aiLandedCount": 55,
+      "aiZeroTroopCount": 0,
+      "annualIncome": 732,
+      "treasuryToAnnualRatio": 0.02,
+      "worstNegFoodStreak": 0,
+      "negFoodMonthsOver24": 0,
+      "checkpoints": {
+        "10y": {
+          "provinces": 4,
+          "troops": 0,
+          "treasury": 5355,
+          "ratio": 6.38
+        },
+        "25y": {
+          "provinces": 3,
+          "troops": 0,
+          "treasury": 2966,
+          "ratio": 4.85
+        },
+        "50y": {
+          "provinces": 3,
+          "troops": 0,
+          "treasury": 0,
+          "ratio": 0
+        },
+        "100y": {
+          "provinces": 3,
+          "troops": 0,
+          "treasury": 14,
+          "ratio": 0.02
+        }
+      }
     }
   ],
   "eventAudit": {
-    "totalIds": 3051,
-    "uniqueIds": 3051,
-    "duplicateIds": 0,
-    "orphanFollowUps": 0,
+    "events": {
+      "definitions": 3051,
+      "supplementalReactiveAndDlc": 18,
+      "totalWithSupplemental": 3069,
+      "unique": 3051,
+      "uniqueWithSupplemental": 3069,
+      "duplicateIds": [],
+      "reachable": 3051,
+      "reachableWithSupplemental": 3069,
+      "unreachableFollowUps": [],
+      "observed10y": 1013,
+      "observed25y": 1287
+    },
+    "decisions": {
+      "definitions": 437,
+      "regionalCharterDecisions": 56,
+      "unique": 437,
+      "duplicateIds": [],
+      "reachable": 437,
+      "observed": 127
+    },
     "qualityTiers": {
       "tierA": 1863,
       "tierB": 986,
@@ -97,22 +234,48 @@
       "utility": 217
     },
     "simulatedEncounters": {
-      "realm": "vijayanagara",
-      "months": 120,
-      "unique10y": 7,
-      "repeatCount10y": 0
+      "realmsSampled": [
+        "vijayanagara",
+        "england",
+        "ottomans"
+      ],
+      "unique10y": 1013,
+      "unique25y": 1287,
+      "observedDecisions": 127,
+      "repeatCount25y": 0,
+      "minRepeatMonths": null
     }
+  },
+  "audioAudit": {
+    "totalFiles": 68,
+    "clearedCommercialRuntimeCount": 44,
+    "holdUnverifiedCount": 21,
+    "commercialCleanGuarantee": true
+  },
+  "zeroAdAudit": {
+    "total0adGlbs": 211,
+    "ok": true
+  },
+  "battleAssetAudit": {
+    "totalFamiliesAudited": 19,
+    "spriteCulturesCount": 13,
+    "ok": true
+  },
+  "runtimeManifest": {
+    "runtimeFileCount": 2071,
+    "runtimeTotalMB": 274.23,
+    "excludedAuthoringTotalMB": 4120.19
   },
   "ok": true,
   "buildMetadata": {
     "product": "Reign 1450",
     "version": "0.1.0",
     "branch": "main",
-    "commit": "99a8f6a",
-    "fullCommit": "99a8f6a0d89d52caf7d3ecdba832cfb30b150fde",
+    "commit": "692c63b",
+    "fullCommit": "692c63bca7431b798a884154beb58d6f63a0f066",
     "tag": "unknown",
     "dirty": true,
-    "generatedAt": "2026-11-29T04:56:46.859Z",
+    "generatedAt": "2026-11-29T05:32:03.202Z",
     "mapVersion": "atlas-1450-v5",
     "schemaVersion": 2,
     "counts": {
@@ -136,14 +299,14 @@
       "totalDecisions": 437
     },
     "digests": {
-      "srcTree": "73c27cbf12d3edb2141f1474",
-      "dataTree": "6dad4e21a147971c1e99d51e"
+      "srcTree": "60b0a7ec32b01078b0d06add",
+      "dataTree": "aef87fdbd96b4b1238063dc4"
     },
     "hashes": {
       "worldJson": "91dc4831e8bd947d",
       "historicalPolitiesJson": "44974f5d594da238",
       "simulationJs": "b756e8901533e972",
-      "economyLedgerJs": "3f380dcee1941b2a",
+      "economyLedgerJs": "7867fc7554de6ab4",
       "borderBattleJs": "54032f228568d1ce"
     }
   }

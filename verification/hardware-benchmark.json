@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-29T04:52:40.034432+00:00",
+  "generatedAt": "2026-11-29T05:10:15.539757+00:00",
   "environment": "Headless Chromium + SwiftShader Software WebGL2 (CDP CPU Throttling Emulation)",
   "caveat": "Physical Windows 8 GB integrated-GPU & macOS M3 native Electron runs remain external hardware validation steps.",
   "ok": true,
@@ -8,28 +8,28 @@
       "profile": "Desktop Baseline (SwiftShader 1x CPU)",
       "cpuThrottleRate": 1,
       "graphicsQuality": "medium",
-      "coldLoadMs": 13553,
-      "battleTransitionMs": 5776,
+      "coldLoadMs": 5210,
+      "battleTransitionMs": 2134,
       "campaign": {
-        "frames": 3,
-        "avgFrameMs": 401.4,
-        "p95FrameMs": 970.8,
-        "fps": 2.5,
-        "jsHeapMB": 55
+        "frames": 36,
+        "avgFrameMs": 33.66,
+        "p95FrameMs": 16.8,
+        "fps": 29.7,
+        "jsHeapMB": 58
       },
       "capital": {
-        "frames": 2,
-        "avgFrameMs": 714.3,
-        "p95FrameMs": 845.3,
-        "fps": 1.4,
-        "jsHeapMB": 94
+        "frames": 23,
+        "avgFrameMs": 43.93,
+        "p95FrameMs": 299.9,
+        "fps": 22.8,
+        "jsHeapMB": 37
       },
       "battle3d": {
-        "frames": 1,
-        "avgFrameMs": 2739.84,
-        "p95FrameMs": 2739.84,
-        "fps": 0.4,
-        "jsHeapMB": 280
+        "frames": 3,
+        "avgFrameMs": 582.27,
+        "p95FrameMs": 1130.2,
+        "fps": 1.7,
+        "jsHeapMB": 310
       },
       "errors": [],
       "pass": true
@@ -38,28 +38,28 @@
       "profile": "Low-End 8GB iGPU Emulation (SwiftShader 4x CPU)",
       "cpuThrottleRate": 4,
       "graphicsQuality": "low",
-      "coldLoadMs": 3589,
-      "battleTransitionMs": 8056,
+      "coldLoadMs": 1989,
+      "battleTransitionMs": 6232,
       "campaign": {
-        "frames": 54,
-        "avgFrameMs": 22.53,
-        "p95FrameMs": 16.7,
-        "fps": 44.4,
-        "jsHeapMB": 59
+        "frames": 68,
+        "avgFrameMs": 17.78,
+        "p95FrameMs": 16.8,
+        "fps": 56.2,
+        "jsHeapMB": 60
       },
       "capital": {
-        "frames": 29,
-        "avgFrameMs": 34.79,
-        "p95FrameMs": 125.7,
-        "fps": 28.7,
-        "jsHeapMB": 93
+        "frames": 55,
+        "avgFrameMs": 18.45,
+        "p95FrameMs": 16.8,
+        "fps": 54.2,
+        "jsHeapMB": 94
       },
       "battle3d": {
-        "frames": 5,
-        "avgFrameMs": 310.18,
-        "p95FrameMs": 533.3,
-        "fps": 3.2,
-        "jsHeapMB": 260
+        "frames": 11,
+        "avgFrameMs": 121.2,
+        "p95FrameMs": 183.4,
+        "fps": 8.3,
+        "jsHeapMB": 293
       },
       "errors": [],
       "pass": true

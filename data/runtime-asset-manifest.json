@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-29T04:51:22.730Z",
-  "runtimeFileCount": 2070,
-  "runtimeTotalBytes": 287346636,
-  "runtimeTotalMB": 274.04,
+  "generatedAt": "2026-11-29T05:32:10.314Z",
+  "runtimeFileCount": 2071,
+  "runtimeTotalBytes": 287546887,
+  "runtimeTotalMB": 274.23,
   "excludedAuthoringFileCount": 1787,
   "excludedAuthoringTotalMB": 4120.19,
   "excludedDirectories": [
@@ -7739,11 +7739,15 @@
     },
     {
       "path": "data/build-metadata.json",
-      "bytes": 905
+      "bytes": 1100
     },
     {
       "path": "data/historical-polities-1450.json",
       "bytes": 209463
+    },
+    {
+      "path": "data/runtime-asset-manifest.json",
+      "bytes": 199362
     },
     {
       "path": "data/world.json",
@@ -7951,7 +7955,7 @@
     },
     {
       "path": "src/economy-ledger.js",
-      "bytes": 4659
+      "bytes": 4888
     },
     {
       "path": "src/economy-systems.js",
@@ -8103,7 +8107,7 @@
     },
     {
       "path": "src/kingdom-depth.js",
-      "bytes": 31317
+      "bytes": 31631
     },
     {
       "path": "src/kingdom-ui.js",
@@ -8227,7 +8231,7 @@
     },
     {
       "path": "src/simple-card-battle.js",
-      "bytes": 28901
+      "bytes": 28900
     },
     {
       "path": "src/simulation.js",
@@ -8255,11 +8259,11 @@
     },
     {
       "path": "src/three-battle-scene.js",
-      "bytes": 35460
+      "bytes": 35560
     },
     {
       "path": "src/three-battle.bundle.js",
-      "bytes": 708415
+      "bytes": 708467
     },
     {
       "path": "src/three-map-scene.js",

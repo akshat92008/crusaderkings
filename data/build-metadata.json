@@ -2,11 +2,11 @@
   "product": "Reign 1450",
   "version": "0.1.0",
   "branch": "main",
-  "commit": "99a8f6a",
-  "fullCommit": "99a8f6a0d89d52caf7d3ecdba832cfb30b150fde",
+  "commit": "692c63b",
+  "fullCommit": "692c63bca7431b798a884154beb58d6f63a0f066",
   "tag": "unknown",
   "dirty": true,
-  "generatedAt": "2026-11-29T04:56:46.859Z",
+  "generatedAt": "2026-11-29T05:32:03.202Z",
   "mapVersion": "atlas-1450-v5",
   "schemaVersion": 2,
   "counts": {
@@ -30,14 +30,14 @@
     "totalDecisions": 437
   },
   "digests": {
-    "srcTree": "73c27cbf12d3edb2141f1474",
-    "dataTree": "6dad4e21a147971c1e99d51e"
+    "srcTree": "60b0a7ec32b01078b0d06add",
+    "dataTree": "aef87fdbd96b4b1238063dc4"
   },
   "hashes": {
     "worldJson": "91dc4831e8bd947d",
     "historicalPolitiesJson": "44974f5d594da238",
     "simulationJs": "b756e8901533e972",
-    "economyLedgerJs": "3f380dcee1941b2a",
+    "economyLedgerJs": "7867fc7554de6ab4",
     "borderBattleJs": "54032f228568d1ce"
   }
 }

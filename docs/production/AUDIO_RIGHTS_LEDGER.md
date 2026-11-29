@@ -1,6 +1,6 @@
 # Audio Rights & Provenance Ledger — Reign 1450
 
-Generated: `2026-11-29T04:43:36.083Z`
+Generated: `2026-11-29T05:32:09.695Z`
 
 - **Total files under `assets/audio/`:** `68`
 - **Cleared commercial runtime audio & license files (`CC0 1.0`):** `44` (364.6 KB)
