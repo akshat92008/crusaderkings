@@ -426,14 +426,22 @@ export function renderStrategy(g,world,esc){
   const province=places.get(p?.objective?.province);
   return [ambition,p?.target&&name(p.target),province].filter(Boolean).join(' · ');
  };
+ const intentions=p=>{
+  const dynasty=p?.dynasty;
+  const aim=dynasty&&({secure_claim:'Secure a dynastic claim',gather_allies:'Build lasting alliances',protect_heartland:'Protect the heartland',build_prosperity:'Develop the dynasty’s estates'}[dynasty.kind]);
+  const target=dynasty&&places.get(dynasty.province);
+  const legacy=aim?[aim,target].filter(Boolean).join(' · '):'';
+  return (legacy?'<div class="smallnote">Dynastic aim · '+esc(legacy)+'</div>':'')+
+    (p?.opening?.motive?'<div class="smallnote">'+esc(p.opening.motive)+'.</div>':'');
+ };
  const btn=(action,id,label,input='',second='')=>'<button class="rowbtn" data-action="strategy" data-type="'+esc(action)+'" data-id="'+esc(id)+'" data-input="'+esc(input)+'" data-second="'+esc(second)+'">'+esc(label)+'</button>';
  let html=section('STRATEGIC INTELLIGENCE')+'<p class="paragraph">Estimates reflect current forces, ruler temperament, relations and formal wars. Rivals reassess war opportunities every three months and respond to changing defenses when they mobilize.</p>';
  const fronts=strategicPlan(g,realm)?.fronts||[];if(fronts.length){html+=section('ACTIVE FRONTS')+'<p class="smallnote">Highest threat first. Autonomous courts reserve distinct armies for reachable fronts.</p>'+fronts.map(x=>'<div class="rule"><b>'+esc(name(x.target))+'</b><p class="smallnote">'+esc(x.goal)+' · Priority '+x.priority+(x.occupied?' · War goal occupied':'')+'</p></div>').join('');}
  const ranked=borderRealms(g,world,realm).map(id=>({id,risk:threatAssessment(g,world,realm,id)})).sort((a,b)=>b.risk-a.risk);
- for(const {id,risk} of ranked){const t=temperament(g,id),p=strategicPlan(g,id);html+='<div class="rule"><h3>'+esc(name(id))+'</h3><div class="smallnote">'+esc(t.name)+' · Threat '+risk+'/100 · Field strength '+Math.round(militaryStrength(g,id))+'</div><p class="paragraph">Estimated objective: '+esc(describe(p))+'</p><div class="smallnote">Aggression '+t.aggression+' · Prudence '+t.prudence+' · Commerce '+t.commerce+' · Diplomacy '+t.diplomacy+'</div></div>';}
+ for(const {id,risk} of ranked){const t=temperament(g,id),p=strategicPlan(g,id);html+='<div class="rule"><h3>'+esc(name(id))+'</h3><div class="smallnote">'+esc(t.name)+' · Threat '+risk+'/100 · Field strength '+Math.round(militaryStrength(g,id))+'</div><p class="paragraph">Estimated objective: '+esc(describe(p))+'</p>'+intentions(p)+'<div class="smallnote">Aggression '+t.aggression+' · Prudence '+t.prudence+' · Commerce '+t.commerce+' · Diplomacy '+t.diplomacy+'</div></div>';}
  html+=section('DEFENSIVE PACTS')+'<p class="paragraph">Five-year agreements against a named threat. Partners contribute abstract defensive reserve strength, not separate controllable armies.</p><select class="select" id="pact-partner">'+others.map(f=>'<option value="'+esc(f.id)+'">'+esc(f.name)+'</option>').join('')+'</select><select class="select" id="pact-target">'+others.map(f=>'<option value="'+esc(f.id)+'">'+esc(f.name)+'</option>').join('')+'</select>'+btn('pact','','Propose defensive pact (100g)','pact-partner','pact-target');
  for(const p of Object.values(s.pacts).filter(p=>p.members.includes(realm)&&p.expires>g.turn))html+='<div class="rule"><b>'+esc(p.members.filter(id=>id!==realm).map(name).join(', '))+' · Against '+esc(name(p.target))+'</b><div class="smallnote">'+Math.max(0,p.expires-g.turn)+' months remaining · Combined reserve support '+defenseSupport(g,realm,p.target)+'</div>'+btn('leave',p.id,'Dissolve pact')+'</div>';
- html+=section('FOREIGN RULERS');for(const f of others){const p=strategicPlan(g,f.id),t=temperament(g,f.id);html+='<details class="rule"><summary>'+esc(f.name)+' · '+esc(t.name)+'</summary><p class="paragraph">Objective: '+esc(describe(p))+'</p><div class="smallnote">Aggression '+t.aggression+' · Prudence '+t.prudence+' · Commerce '+t.commerce+' · Diplomacy '+t.diplomacy+'</div></details>';}
+ html+=section('FOREIGN RULERS');for(const f of others){const p=strategicPlan(g,f.id),t=temperament(g,f.id);html+='<details class="rule"><summary>'+esc(f.name)+' · '+esc(t.name)+'</summary><p class="paragraph">Objective: '+esc(describe(p))+'</p>'+intentions(p)+'<div class="smallnote">Aggression '+t.aggression+' · Prudence '+t.prudence+' · Commerce '+t.commerce+' · Diplomacy '+t.diplomacy+'</div></details>';}
  return html;
 }
 

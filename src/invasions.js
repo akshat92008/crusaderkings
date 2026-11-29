@@ -121,6 +121,7 @@ export function planEnemyInvasion(g,world){
    choice.war=declared.id;
    choice.cb=declared.cb;
    choice.reason=opening.reasons[0]||'favorable ground and an available army';
+   choice.motive=opening.motive;
   }else{
    const war=g.conflict.wars[choice.war];
    choice.cb=war.cb;

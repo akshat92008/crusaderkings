@@ -1,0 +1,139 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import test from 'node:test';
+import {advanceMonth,createGame,recruitmentQuote,restoreGame,snapshot} from '../src/simulation.js';
+import {aiRecruitmentBudget} from '../src/campaign-balance.js';
+import {changeOpinion} from '../src/chronicle-systems.js';
+import {campaignAssaultPower,choosePlan,rulerMotive,warOpportunities} from '../src/strategic-ai.js';
+import {createSiegeState,equipSiegeEngine} from '../src/military-systems.js';
+import {fleetStats,tickNaval} from '../src/naval-systems.js';
+import {coordinateCardBattleAI,stepCardBattle} from '../src/simple-card-battle.js';
+
+const atlas=JSON.parse(readFileSync(new URL('../data/world.json',import.meta.url)));
+
+function neighbors(){
+ const factionIds=['england','france','burgundy'];
+ const provinces=factionIds.map(id=>structuredClone(atlas.provinces.find(p=>p.owner===id)));
+ const [england,france,burgundy]=provinces;
+ england.neighbors=[france.id];
+ france.neighbors=[england.id,burgundy.id];
+ burgundy.neighbors=[france.id];
+ for(const p of provinces)Object.assign(p,{fort:0,development:6,unrest:0,terrain:'plains'});
+ const world={...atlas,provinces,factions:atlas.factions.filter(f=>factionIds.includes(f.id))};
+ const g=createGame(world,'england');
+ for(const id of factionIds){
+  Object.assign(g.factions[id],{treasury:1800,prestige:95,stability:80,food:600,legitimacy:75,relations:{},treaties:{}});
+ }
+ return {world,g,england,france,burgundy};
+}
+
+test('Hard and Normal share levy prices, quantities and recruitment budgets',()=>{
+ const {g,france}=neighbors();
+ const normal=recruitmentQuote(g,france.id,'infantry','france');
+ g.kingdom.difficulty='hard';
+ assert.deepEqual(recruitmentQuote(g,france.id,'infantry','france'),normal);
+ const reserve={treasury:900,food:200,population:670,armySize:180,goal:'defend',provinces:3};
+ assert.deepEqual(aiRecruitmentBudget({...reserve,difficulty:'hard'}),aiRecruitmentBudget({...reserve,difficulty:'normal'}));
+});
+
+test('a wealthy wartime rival funds real levies and appoints a qualified commander',()=>{
+ const {world,g,france,burgundy}=neighbors();
+ g.conflict.wars.rival={id:'rival',attacker:'france',defender:'burgundy',goal:burgundy.id,status:'active',score:0,started:0};
+ const army=Object.values(g.armies).find(a=>a.owner==='france');
+ Object.assign(army,{infantry:60,archers:0,cavalry:0,morale:80});
+ g.turn=2;
+ g.factions.france.treasury=2400;
+ const before=g.provinces[france.id].unrest;
+ advanceMonth(g,world);
+ const troops=Object.values(g.armies).filter(a=>a.owner==='france').reduce((n,a)=>n+a.infantry+a.archers+a.cavalry,0);
+ assert.ok(troops>60,'surplus was converted into troops');
+ assert.ok(g.provinces[france.id].unrest>before,'the same levy unrest cost applies');
+ const officer=g.politics.people[g.military.armies[army.id]?.commander];
+ assert.ok(officer?.alive&&officer.realm==='france'&&officer.age>=18);
+});
+
+test('siege engineers require the same materials and research for a rival',()=>{
+ const {g,france,burgundy}=neighbors();
+ const a=Object.values(g.armies).find(a=>a.owner==='france'),stock=g.economy.provinces[france.id].stock;
+ const target=g.provinces[burgundy.id];
+ target.buildings.fort=2;
+ const intact=campaignAssaultPower(g,target,'plains','france','burgundy',[a]).defense;
+ stock.tools=0;
+ stock.timber=0;
+ const before=g.factions.france.treasury;
+ assert.equal(equipSiegeEngine(g,'france',a.id,'catapult').ok,false);
+ assert.equal(g.factions.france.treasury,before);
+ stock.tools=100;
+ stock.timber=100;
+ assert.ok(equipSiegeEngine(g,'france',a.id,'catapult').ok);
+ assert.ok(stock.tools<100&&stock.timber<100);
+ assert.equal(g.military.armies[a.id].engines.catapult,1);
+ assert.ok(campaignAssaultPower(g,target,'plains','france','burgundy',[a]).defense<intact);
+});
+
+test('a grudge changes target valuation and a dynastic objective outlives its ruler',()=>{
+ const {world,g,france,england}=neighbors();
+ const realm='france',peer='england';
+ const r=g.politics.people[g.politics.realms[realm].ruler],other=g.politics.realms[peer].ruler;
+ r.traits=['ambitious','wrathful','proud'];
+ const army=Object.values(g.armies).find(a=>a.owner===realm);
+ army.infantry=600;
+ const before=warOpportunities(g,world,realm,peer)[0];
+ assert.ok(before?.ready);
+ assert.ok(changeOpinion(g,r.id,other,-70));
+ assert.match(rulerMotive(g,realm,peer).reason,/personal grievance/);
+ const after=warOpportunities(g,world,realm,peer)[0];
+ assert.ok(after.score>before.score);
+ const first=choosePlan(g,world,realm);
+ assert.equal(first.dynasty.province,england.id);
+ const heir={...r,id:'new-sovereign',name:'The successor',traits:['cautious','patient']};
+ g.politics.people[heir.id]=heir;
+ g.politics.realms[realm].ruler=heir.id;
+ g.turn=6;
+ const next=choosePlan(g,world,realm,first);
+ assert.equal(next.dynasty.started,first.dynasty.started);
+ assert.equal(next.dynasty.province,england.id);
+ assert.notEqual(next.ruler,first.ruler);
+ const restored=restoreGame(snapshot(g),world);
+ assert.equal(restored.strategy.dynasticAims[realm].province,england.id);
+ assert.equal(g.provinces[france.id].owner,realm);
+});
+
+test('a rival shipyard uses real stores to intercept an approaching blockade',()=>{
+ const {world,g,england,france}=neighbors();
+ const war={id:'sea',status:'active',attacker:'england',defender:'france',goal:france.id,started:0,score:0};
+ g.conflict.wars[war.id]=war;
+ const enemy={id:'english-galley',realm:'england',port:england.id,target:france.id,status:'approach',remaining:1,ships:{transport:0,galley:1,warship:0}};
+ g.naval.fleets[enemy.id]=enemy;
+ const stock=g.economy.provinces[france.id].stock;
+ stock.tools=30;
+ stock.timber=60;
+ const before=g.factions.france.treasury;
+ g.turn=1;
+ tickNaval(g,world);
+ const guard=Object.values(g.naval.fleets).find(f=>f.realm==='france'&&f.port===france.id);
+ assert.ok(guard&&fleetStats(guard).power>=26);
+ assert.equal(g.naval.blockades[france.id],undefined);
+ assert.equal(g.factions.france.treasury,before-260);
+ assert.equal(stock.timber,40);
+});
+
+test('siege artillery fires from standoff range while mounted reserves hold for a breach',()=>{
+ const unit=(id,side,kind,z)=>({
+  id,side,kind,type:kind,x:0,z,life:100,troopCount:80,troops:80,range:kind==='archers'?16:3,morale:75,
+  formationId:'shield_wall',homeDirection:side==='attacker'?1:-1
+ });
+ const cavalry=unit('horse','defender','cavalry',28);
+ const bombardiers=unit('crew','defender','archers',0);
+ const infantry=unit('screen','defender','infantry',15);
+ const guards=unit('guard','attacker','infantry',-30);
+ const siege=createSiegeState(2,true);
+ siege.defenderEngines={ram:0,catapult:0,bombard:1};
+ const state={groups:[cavalry,bombardiers,infantry,guards],siege,elapsed:4,fieldTime:4,effects:[],projectiles:[]};
+ assert.equal(coordinateCardBattleAI(state),'Screening the siege crews');
+ assert.equal(cavalry.siegeHold,true);
+ stepCardBattle(state,.1);
+ assert.equal(cavalry.z,28,'the cavalry did not rush the intact defenses');
+ assert.ok(infantry.z<15,'the screening infantry advances while cavalry waits');
+ assert.ok(state.projectiles.some(p=>p.kind==='shot'&&p.sz===0),'bombard fires beyond ordinary archer range');
+});

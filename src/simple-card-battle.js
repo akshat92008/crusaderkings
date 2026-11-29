@@ -105,6 +105,25 @@ export function assignAiReserves(groups,side='defender',opts={}){
  for(const g of picked)g.reserve=true;
  return picked;
 }
+function siegeCrews(groups,side,engines){
+ const crews=new Map();
+ if(!engines)return crews;
+ const assault=groups.filter(g=>g.side===side).sort((a,b)=>
+   Number(Boolean(a.isCommander))-Number(Boolean(b.isCommander))||soldiers(b)-soldiers(a)||byId(a,b));
+ if(!assault.length)return crews;
+ const foot=assault.filter(g=>cardRole(g)==='foot'),ranged=assault.filter(g=>cardRole(g)==='ranged');
+ for(const [kind,power,preferred] of [['ram',12,foot],['catapult',20,ranged],['bombard',32,ranged]]){
+  const units=preferred.length?preferred:foot.length?foot:assault;
+  for(let i=0;i<(engines[kind]||0);i++){
+   const unit=units[i%units.length],crew=crews.get(unit.id)||{power:0,artillery:false};
+   crew.power+=power;
+   crew.artillery||=kind!=='ram';
+   crews.set(unit.id,crew);
+  }
+ }
+ return crews;
+}
+
 export function coordinateCardBattleAI(state,opts={}){
  const side=opts.side||'defender';
  const foeSide=side==='defender'?'attacker':'defender';
@@ -116,6 +135,9 @@ export function coordinateCardBattleAI(state,opts={}){
  const now=Number.isFinite(state.elapsed)?state.elapsed:(state.fieldTime||0);
  const siegeActive=!!state.siege&&!siegeBreached(state.siege);
  const holdingWalls=siegeActive&&state.siege.assaultSide!==side;
+ const assaultSide=state.siege?.assaultSide||'attacker';
+ const engines=siegeActive?(assaultSide==='attacker'?state.siege.attackerEngines:state.siege.defenderEngines):null;
+ const crews=siegeCrews(live,assaultSide,engines);
 
  // Automatic enemy commander rally horn when morale wavers (25s cooldown, fair rules).
  const cmd=ours.find(g=>g.isCommander);
@@ -157,6 +179,7 @@ export function coordinateCardBattleAI(state,opts={}){
 
  let posture='Coordinated advance';
  if(holdingWalls)posture='Siege defense';
+ else if(siegeActive&&crews.size)posture='Screening the siege crews';
  else if(threatenedArchers.length&&foot.length)posture='Screen archers';
  else if(incomingCav.length&&foot.length)posture='Anti-cavalry brace';
  else if(exposedArchers.length&&mounted.length)posture='Flank archers';
@@ -166,6 +189,7 @@ export function coordinateCardBattleAI(state,opts={}){
 
  for(const g of ours){
   g.focusTargetId=null;
+  g.siegeHold=false;
   const role=cardRole(g);
   const nearestFoe=foes.slice().sort((a,b)=>distance(g,a)-distance(g,b)||byId(a,b))[0];
   if(!nearestFoe)continue;
@@ -189,11 +213,18 @@ export function coordinateCardBattleAI(state,opts={}){
    }else if(role==='ranged'){
     g.formationId='volley_line';
     g.fieldOrder='hold';
-    const siegeThreat=foes.slice().sort((a,b)=>distance(g,a)-distance(g,b))[0];
+    const targets=foes.filter(foe=>crews.has(foe.id)&&distance(g,foe)<=(g.range||14));
+    const siegeThreat=(targets.length?targets:foes).slice().sort((a,b)=>distance(g,a)-distance(g,b)||byId(a,b))[0];
     if(siegeThreat)g.focusTargetId=siegeThreat.id;
    }else{
     g.fieldOrder='hold';
    }
+   continue;
+  }
+
+  if(siegeActive&&crews.size&&!crews.has(g.id)&&role==='mounted'){
+   g.fieldOrder='hold';
+   g.siegeHold=true;
    continue;
   }
 
@@ -319,9 +350,7 @@ export function stepCardBattle(state,dt,terrainInfo=null){
  const groups=state.groups.slice().sort(byId),live=groups.filter(g=>!g.reserve&&!g.routed&&g.life>0&&g.troopCount>0);
  const siege=state.siege||null,siegeActive=!!siege&&!siegeBreached(siege),assaultSide=siege?.assaultSide||'attacker';
  const engines=siege?(assaultSide==='attacker'?siege.attackerEngines:siege.defenderEngines):null;
- const sharedEnginePower=engines?(engines.ram||0)*12+(engines.catapult||0)*20+(engines.bombard||0)*32:0;
- const hasArtillery=!!(engines&&((engines.catapult||0)>0||(engines.bombard||0)>0));
- const assaultCount=Math.max(1,live.filter(g=>g.side===assaultSide).length);
+ const crews=siegeActive?siegeCrews(live,assaultSide,engines):new Map();
  const snapshot=new Map(live.map(g=>[g.id,{x:g.x,z:g.z,life:g.life}])),hits=new Map(),targetLoad=new Map();
  for(const g of groups){
   g.attackPulse=Math.max(0,(g.attackPulse||0)-dt);g.hitFlash=Math.max(0,(g.hitFlash||0)-dt);g.deployFlash=Math.max(0,(g.deployFlash||0)-dt);g.rallyBuffTimer=Math.max(0,(g.rallyBuffTimer||0)-dt);g.skirmishing=false;
@@ -335,20 +364,22 @@ export function stepCardBattle(state,dt,terrainInfo=null){
   }
   const enemies=live.filter(e=>e.side!==g.side),pos=snapshot.get(g.id);
   const corridorOpen=siegeCorridorBreached(siege,pos?.x??g.x);
-  const structure=siegeActive&&g.side===assaultSide&&!corridorOpen?siegeTarget(siege,g):null;
+  const structure=siegeActive&&g.side===assaultSide&&!corridorOpen&&!g.siegeHold?siegeTarget(siege,g):null;
   if(!pos||(!enemies.length&&!structure)){g.moving=false;continue;}
   const role=cardRole(g),form=g.formationId||'';
   const terrain=terrainInfo?.(g);
   g.terrainName=terrain?.name||state.terrainType||'plains';g.height=terrain?.height||0;
   const tired=clamp(g.fatigue||0,0,1);
   const reach=role==='ranged'?clamp(g.range||14,8,24):clamp(g.range||2.5,1.5,4),speed=clamp(g.speed||4,2.5,9)*clamp(terrain?.speed??1,.8,1.1)*(1-0.20*tired);
-  const regSiegePower=Number.isFinite(g.siegePower)?g.siegePower:Number.isFinite(g.readiness?.siege)?g.readiness.siege:(sharedEnginePower/assaultCount);
-  const isArtillery=hasArtillery||regSiegePower>=20;
+  const crew=crews.get(g.id);
+  const individualPower=Number.isFinite(g.siegePower)?g.siegePower:0;
+  const regSiegePower=(crew?.power||0)+individualPower;
+  const isArtillery=crew?.artillery||individualPower>=20;
   // During an active siege before breach, assaulting regiments attack the gate/towers unless non-artillery archers have an enemy in range.
   const rangedEnemy=structure&&role==='ranged'&&!isArtillery?enemies.filter(e=>distance(pos,snapshot.get(e.id))<=reach).sort((a,b)=>distance(pos,snapshot.get(a.id))-distance(pos,snapshot.get(b.id))||byId(a,b))[0]||null:null;
   if(structure&&!rangedEnemy){
    const dx=structure.x-pos.x,dz=structure.z-pos.z,d=Math.hypot(dx,dz);
-   const structReach=role==='ranged'?clamp(g.range||14,10,22):isArtillery?16:clamp(g.range||2.5,2.5,4.2);
+   const structReach=isArtillery?Math.max(18,clamp(g.range||14,10,22)):role==='ranged'?clamp(g.range||14,10,22):clamp(g.range||2.5,2.5,4.2);
    const step=Math.min(Math.max(0,d-structReach*.85),speed*dt);
    g.moving=step>0.01;g.vx=d?dx/d*step/dt:0;g.vz=d?dz/d*step/dt:0;
    if(d>0.01){g.facingX=dx/d;g.facingZ=dz/d;g.facing=Math.atan2(g.facingX,g.facingZ);}
@@ -376,8 +407,8 @@ export function stepCardBattle(state,dt,terrainInfo=null){
   if(!enemies.length){g.moving=false;continue;}
   const score=e=>distance(pos,snapshot.get(e.id))+(g.lane!==e.lane?3:0)+(cardRole(g)==='mounted'&&cardRole(e)==='ranged'?-6:0)+Math.min(10,Math.max(0,(targetLoad.get(e.id)||0)/Math.max(1,soldiers(e))-1)*4);
   const best=enemies.slice().sort((a,b)=>score(a)-score(b)||byId(a,b))[0],old=enemies.find(e=>e.id===g.cardTargetId);
-  const fieldOrder=siegeActive&&g.side===assaultSide?null:g.fieldOrder;
-  const focus=!siegeActive&&enemies.find(enemy=>enemy.id===g.focusTargetId);
+  const fieldOrder=siegeActive&&g.side===assaultSide&&!g.siegeHold?null:g.fieldOrder;
+  const focus=(!siegeActive||g.side!==assaultSide)&&enemies.find(enemy=>enemy.id===g.focusTargetId);
   const e=rangedEnemy||focus||(old&&score(old)<=score(best)+4?old:best);
   g.cardTargetId=e.id;
   targetLoad.set(e.id,(targetLoad.get(e.id)||0)+soldiers(g));

@@ -19,7 +19,7 @@ function regionalTitlesByRealm(titles){
  return byRealm;
 }
 
-export function feudalHierarchy(g,r,prefilteredHoldings=null){
+export function feudalHierarchy(g,r,prefilteredHoldings=null,prefilteredBaronies=null){
  const ruler=g.politics?.realms?.[r]?.ruler,people=g.politics?.people||{};
  const titles=g.feudal?.titles||{};
  const regions=(regionalTitlesByRealm(titles).get(r)||[]).filter(t=>people[t.holder]?.alive&&g.feudal?.prisoners?.[t.holder]?.status!=='held');
@@ -61,7 +61,7 @@ export function feudalHierarchy(g,r,prefilteredHoldings=null){
 
  // Include subordinate baronies held by distinct barons without double-counting counties.
  const subBaronsByProv=Object.create(null);
- for(const b of Object.values(g.feudal?.baronies||{})){
+ for(const b of prefilteredBaronies??Object.values(g.feudal?.baronies||{})){
   if(b.realm!==r||!byHolding[b.province])continue;
   baronyCount++;
   if(b.holder!==byHolding[b.province].lord&&people[b.holder]?.alive){
@@ -130,7 +130,8 @@ export function creditEstateIncome(g,id,amount,hierarchy){
  remainder-=delegated;
  // If distinct sub-barons hold city/temple baronies in this county (not already paid above), split a modest share to their purses.
  if(remainder>0&&g.feudal?.baronies){
-  const rawSub=(hierarchy?.subBaronsByProv?.[id])||Object.values(g.feudal.baronies).filter(b=>b.province===id&&b.holder!==h.lord&&g.politics.people[b.holder]?.alive);
+  const rawSub=hierarchy?.subBaronsByProv?(hierarchy.subBaronsByProv[id]||[]):
+   Object.values(g.feudal.baronies).filter(b=>b.province===id&&b.holder!==h.lord&&g.politics.people[b.holder]?.alive);
   const subBarons=rawSub.filter(b=>h.subholdings?.[b.kind]?.holder!==b.holder);
   if(subBarons.length){
    const share=Math.floor(remainder*0.12/subBarons.length);

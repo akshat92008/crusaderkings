@@ -61,19 +61,100 @@ export function navalAction(g,world,action,id,extra,third){const n=initNaval(g,w
  if(!fleet||fleet.realm!==realm)return no('Select your fleet.');
  if(action==='voyage')return startVoyage(g,fleet,extra,third);
  if(action==='blockade')return startBlockade(g,fleet,extra);
- if(action==='break-blockade'){const block=n.blockades[fleet.port],enemy=n.fleets[block?.fleet];if(fleet.status!=='docked'||!enemy||!portBlocked(g,fleet.port)||fleetStats(fleet).power<16)return no('Need a docked war fleet at a blockaded port.');const win=navalFight(g,fleet,enemy);if(win){if(n.fleets[enemy.id])endBlockade(g,enemy);else delete n.blockades[fleet.port];return ok('Blockade broken.');}return ok('Sortie defeated.');}
+ if(action==='break-blockade')return breakBlockade(g,fleet);
  if(action==='recall'&&['blockade','approach'].includes(fleet.status)){endBlockade(g,fleet);return ok('Fleet recalled.');}
  return no('Unknown naval order.');}
+function breakBlockade(g,fleet){
+ const n=g.naval,block=n.blockades[fleet.port],enemy=n.fleets[block?.fleet];
+ if(fleet.status!=='docked'||!enemy||!portBlocked(g,fleet.port)||fleetStats(fleet).power<16)return no('Need a docked war fleet at a blockaded port.');
+ const win=navalFight(g,fleet,enemy);
+ if(win){
+  if(n.fleets[enemy.id])endBlockade(g,enemy);
+  else delete n.blockades[fleet.port];
+  return ok('Blockade broken.');
+ }
+ return ok('Sortie defeated.');
+}
+
+function manageRivalFleets(g){
+ const n=g.naval,orders=new Set(),threats=new Map();
+ const fleets=Object.values(n.fleets).sort((a,b)=>a.id.localeCompare(b.id));
+ const docked=new Map();
+ for(const fleet of fleets){
+  const current=docked.get(fleet.port);
+  if(fleet.status==='docked'&&(!current||fleetStats(fleet).power>fleetStats(current).power))docked.set(fleet.port,fleet);
+ }
+ for(const fleet of fleets){
+  const owner=g.provinces[fleet.target]?.owner;
+  if(!owner||!['approach','blockade'].includes(fleet.status)||!war(g,fleet.realm,owner))continue;
+  const current=threats.get(fleet.target);
+  if(!current||fleetStats(fleet).power>fleetStats(current).power)threats.set(fleet.target,fleet);
+ }
+ // React before an approach resolves. An occupied shipyard cannot build relief.
+ for(const [port,enemy] of threats){
+  const realm=g.provinces[port].owner,f=g.factions[realm],fleet=docked.get(port);
+  if(!f||humanControlsRealm(g,realm)||orders.has(realm)||controller(g,port)!==realm)continue;
+  const hostile=fleetStats(enemy).power,ours=fleet?fleetStats(fleet).power:0;
+  if(ours>hostile*1.1&&portBlocked(g,port)){
+   if(breakBlockade(g,fleet).ok)orders.add(realm);
+   continue;
+  }
+  if(ours>=hostile/1.1||portBlocked(g,port))continue;
+  const reinforcement=fleets.find(other=>other.realm===realm&&other.port!==port&&
+   !threats.has(other.port)&&fleetStats(other).power>=hostile/1.1&&
+   voyageMonths(g,other.port,port)<=enemy.remaining&&fleetDestinations(g,other).some(p=>p.province===port));
+  if(reinforcement&&startVoyage(g,reinforcement,port).ok){orders.add(realm);continue;}
+  for(const kind of ['warship','galley']){
+   if(f.treasury>=SHIPS[kind].cost+180&&buildShip(g,realm,port,kind).ok){orders.add(realm);break;}
+  }
+ }
+ if(g.turn%6!==0)return;
+ const active=Object.values(g.conflict?.wars||{}).filter(w=>w.status==='active');
+ for(const port of Object.values(n.ports)){
+  const realm=g.provinces[port.province]?.owner,f=g.factions[realm],fleet=docked.get(port.province);
+  if(!f||realm==='independent'||humanControlsRealm(g,realm)||orders.has(realm)||f.treasury<500||
+     controller(g,port.province)!==realm||threats.has(port.province))continue;
+  const fronts=active.filter(w=>w.attacker===realm||w.defender===realm);
+  if(!fronts.length)continue;
+  const targets=Object.values(n.ports).filter(other=>other.province!==port.province&&
+   other.basins.some(b=>port.basins.includes(b))&&war(g,realm,g.provinces[other.province]?.owner)&&
+   controller(g,other.province)!==realm&&!portBlocked(g,other.province));
+  if(!targets.length)continue;
+  let best=null;
+  for(const target of targets){
+   const defense=docked.get(target.province),power=defense?fleetStats(defense).power:0;
+   const score=(g.provinces[target.province]?.development||0)*2-power*.6-
+    voyageMonths(g,port.province,target.province)*3+(fronts.some(w=>w.goal===target.province)?24:0);
+   if(!best||score>best.score)best={port:target.province,power,score};
+  }
+  const ourPower=fleet?fleetStats(fleet).power:0;
+  const capital=g.kingdom?.courts?.[realm]?.capital;
+  const threatAtHome=targets.some(t=>fleetStats(docked.get(t.province)||{ships:{}}).power>=16);
+  const reserve=port.province===capital&&threatAtHome?26:0;
+  if(fleet&&ourPower>=16&&ourPower>best.power*1.15+reserve&&
+     (!reserve||fleets.some(other=>other!==fleet&&other.realm===realm&&other.port===port.province&&
+       other.status==='docked'&&fleetStats(other).power>=reserve))){
+   if(startBlockade(g,fleet,best.port).ok)orders.add(realm);
+   continue;
+  }
+  if(ourPower>=Math.max(26,best.power*1.15+reserve))continue;
+  for(const kind of ['warship','galley']){
+   if(f.treasury>=SHIPS[kind].cost+250&&buildShip(g,realm,port.province,kind).ok){orders.add(realm);break;}
+  }
+ }
+}
+
 function navalFight(g,attacker,defender){const a=fleetStats(attacker).power,d=fleetStats(defender).power;const win=a>d*1.1;const loser=win?defender:attacker,winner=win?attacker:defender;
  for(const k of Object.keys(SHIPS)){loser.ships[k]=Math.floor(loser.ships[k]*.45);winner.ships[k]=Math.ceil(winner.ships[k]*.8);}
  if(!fleetStats(loser).count){delete g.naval.fleets[loser.id];if(loser.target&&g.naval.blockades[loser.target]?.fleet===loser.id)delete g.naval.blockades[loser.target];}note(g,attacker.realm,win?'Naval engagement won.':'Naval engagement lost.');note(g,defender.realm,win?'Enemy fleet won the naval engagement.':'Defending fleet repelled the enemy.');return win;}
 export function tickNaval(g,world){const n=initNaval(g,world);if(n.lastTick===g.turn)return;n.lastTick=g.turn;
- for(const f of Object.values(n.fleets)){if(!n.fleets[f.id])continue;if(f.status==='voyage'){if(--f.remaining>0)continue;const v=Object.values(n.voyages).find(x=>x.fleet===f.id),a=g.armies[v?.army],dest=g.provinces[f.target]?.owner===f.realm&&controller(g,f.target)===f.realm&&!portBlocked(g,f.target)?f.target:returnPort(g,f);
+ manageRivalFleets(g);
+ for(const f of Object.values(n.fleets).sort((a,b)=>Number(b.status==='voyage')-Number(a.status==='voyage'))){if(!n.fleets[f.id])continue;if(f.status==='voyage'){if(--f.remaining>0)continue;const v=Object.values(n.voyages).find(x=>x.fleet===f.id),a=g.armies[v?.army],dest=g.provinces[f.target]?.owner===f.realm&&controller(g,f.target)===f.realm&&!portBlocked(g,f.target)?f.target:returnPort(g,f);
   if(a&&dest)a.province=dest;else if(a)delete g.armies[a.id];if(v)delete n.voyages[v.army];if(dest){f.port=dest;dock(g,f);note(g,f.realm,'Fleet completed its voyage to '+dest+'.');}else delete n.fleets[f.id];continue;}
  if(f.status==='approach'){if(!war(g,f.realm,g.provinces[f.target]?.owner)){endBlockade(g,f);continue;}if(--f.remaining>0)continue;
- const defender=Object.values(n.fleets).find(x=>x.realm===g.provinces[f.target]?.owner&&x.port===f.target&&x.status==='docked'&&fleetStats(x).power>0);
+ const defender=Object.values(n.fleets).filter(x=>x.realm===g.provinces[f.target]?.owner&&x.port===f.target&&x.status==='docked'&&fleetStats(x).power>0).sort((a,b)=>fleetStats(b).power-fleetStats(a).power||a.id.localeCompare(b.id))[0];
  if(defender&&!navalFight(g,f,defender)){if(n.fleets[f.id])endBlockade(g,f);continue;}if(portBlocked(g,f.target)){endBlockade(g,f);continue;}f.status='blockade';n.blockades[f.target]={fleet:f.id,realm:f.realm,started:g.turn};note(g,f.realm,'Blockade established at '+f.target+'.');continue;}
  if(f.status==='blockade'){if(!portBlocked(g,f.target)){endBlockade(g,f);continue;}const p=g.provinces[f.target];p.unrest=cap(p.unrest+1,0,100);continue;}
  if(f.status==='docked'&&(g.provinces[f.port]?.owner!==f.realm||controller(g,f.port)!==f.realm)){const dest=returnPort(g,f);if(dest)f.port=dest;else delete n.fleets[f.id];}}
- if(g.turn%12===0)for(const p of Object.values(n.ports)){const realm=g.provinces[p.province]?.owner;if(!realm||humanControlsRealm(g,realm)||realm==='independent'||g.factions[realm]?.treasury<700)continue;const fleet=Object.values(n.fleets).find(f=>f.realm===realm&&f.port===p.province&&f.status==='docked');if(!fleet||fleetStats(fleet).count<3)buildShip(g,realm,p.province,'galley');else{const target=blockadeTargets(g,fleet)[0];if(target)startBlockade(g,fleet,target.province);}}
+
 }

@@ -1,4 +1,4 @@
-import {homeRealm,queueHome,tickHometown,hometownModifiers,homeFoodOutput,homeRecruitmentRequirement,applyCapitalSiegeDamage} from './hometown.js';
+import {homeRealm,queueHomeProject,tickHometown,hometownModifiers,homeFoodOutput,homeRecruitmentRequirement,applyCapitalSiegeDamage} from './hometown.js';
 import {invasionReserved} from './invasion-reservations.js';
 import {allocateCommanderName} from './name-pools.js';
 import {humanControlsRealm,reconcileCareer} from './player-career.js';
@@ -148,41 +148,71 @@ export function setPolicy(g,key,value){
 }
 export function build(g,provinceId,kind){
  if(!humanControlsRealm(g,g.player))return {ok:false,msg:'This is a sovereign action, unavailable during a vassal career.'};
- const p=g.provinces[provinceId],f=g.factions[g.player],b=BUILDINGS[kind];
- if(!p||p.owner!==g.player||controller(g,p.id)!==g.player)return {ok:false,msg:'Select your own province'};
+ return developProvince(g,g.player,provinceId,kind);
+}
+export function developProvince(g,realm,provinceId,kind,world=null){
+ const p=g.provinces[provinceId],f=g.factions[realm],b=Object.hasOwn(BUILDINGS,kind)?BUILDINGS[kind]:null;
+ if(!p||p.owner!==realm||controller(g,p.id)!==realm)return {ok:false,msg:'Select your own province'};
  if(!b)return {ok:false,msg:'Unknown building'};
- if(homeRealm(g))return queueHome(g,null,'building',kind,provinceId);
+ if(homeRealm(g,realm))return queueHomeProject(g,world,realm,'building',kind,provinceId);
  const level=p.buildings[kind]||0;
  if(level>=3)return {ok:false,msg:'Maximum building level reached'};
- const price=Math.round(b.cost*(level+1)*civicModifiers(g,g.player).build*economyModifiers(g,g.player).cost);
+ const price=Math.round(b.cost*(level+1)*civicModifiers(g,realm).build*economyModifiers(g,realm).cost);
  if(f.treasury<price)return {ok:false,msg:`Need ${price} gold`};
  f.treasury-=price;p.buildings[kind]++;p.development=clamp(p.development+1,1,20);
  if(kind==='farm')p.unrest=clamp(p.unrest-3,0,100);
  if(kind==='fort')p.unrest=clamp(p.unrest-2,0,100);
- makeLog(g,`${b.name} level ${p.buildings[kind]} completed in province ${provinceId}.`);
+ if(realm===g.player)makeLog(g,`${b.name} level ${p.buildings[kind]} completed in province ${provinceId}.`);
  return {ok:true,msg:`Built ${b.name}`};
 }
-export function recruitmentQuote(g,provinceId,type='infantry'){
- const p=g.provinces[provinceId],f=g.factions[g.player],prices={infantry:110,archers:150,cavalry:240};if(!p||!f||!Object.hasOwn(prices,type))return null;
- const doctrine=militaryDoctrine(f),primary=['infantry','archers','cavalry'].reduce((best,t,i,a)=>doctrine.mix[i]>doctrine.mix[a.indexOf(best)]?t:best,'infantry');
- const prosMod=prosperityModifiers(g,g.player).levy*greatWorkModifiers(g,g.player).levy,reason=homeRecruitmentRequirement(g,provinceId,type);
- return {available:!reason,reason,cost:Math.round(prices[type]*(type===primary?.82:1)*Math.max(.4,1-(p.buildings.barracks*.06))*economyModifiers(g,g.player).cost*hometownModifiers(g,g.player).cost),count:Math.max(1,Math.round((type==='cavalry'?25:50)*politicalLevy(g,g.player)*civicModifiers(g,g.player).levy*heritageModifiers(g,g.player).levy*prosMod*hometownModifiers(g,g.player).recruit)),doctrine};
+export function levyRates(g,realm){
+ const f=g.factions[realm];
+ if(!f)return null;
+ const doctrine=militaryDoctrine(f);
+ const primary=['infantry','archers','cavalry'].reduce((best,t,i,a)=>doctrine.mix[i]>doctrine.mix[a.indexOf(best)]?t:best,'infantry');
+ const home=hometownModifiers(g,realm),prosMod=prosperityModifiers(g,realm).levy*greatWorkModifiers(g,realm).levy;
+ return {
+  doctrine,primary,cost:home.cost*economyModifiers(g,realm).cost,
+  manpower:politicalLevy(g,realm)*civicModifiers(g,realm).levy*heritageModifiers(g,realm).levy*prosMod*home.recruit
+ };
+}
+export function recruitmentQuote(g,provinceId,type='infantry',realm=g.player,rates=null){
+ const p=g.provinces[provinceId],prices={infantry:110,archers:150,cavalry:240};
+ if(!p||!Object.hasOwn(prices,type))return null;
+ const terms=rates??levyRates(g,realm);
+ if(!terms)return null;
+ const reason=homeRecruitmentRequirement(g,provinceId,type);
+ const cost=Math.round(prices[type]*(type===terms.primary?.82:1)*Math.max(.4,1-(p.buildings.barracks*.06))*terms.cost);
+ const count=Math.max(1,Math.round((type==='cavalry'?25:50)*terms.manpower));
+ return {available:!reason,reason,cost,count,doctrine:terms.doctrine};
 }
 export function recruit(g,provinceId,type='infantry'){
  if(!humanControlsRealm(g,g.player))return {ok:false,msg:'This is a sovereign action, unavailable during a vassal career.'};
- const p=g.provinces[provinceId],f=g.factions[g.player];
- if(!p||p.owner!==g.player||controller(g,p.id)!==g.player)return {ok:false,msg:'Select your own province'};
- const quote=recruitmentQuote(g,provinceId,type);if(!quote)return {ok:false,msg:'Unknown troop type'};const {cost,doctrine,count:recruited}=quote;
+ return raiseRealmLevy(g,g.player,provinceId,type);
+}
+export function raiseRealmLevy(g,realm,provinceId,type,armyId=undefined){
+ const p=g.provinces[provinceId],f=g.factions[realm];
+ if(!p||p.owner!==realm||controller(g,p.id)!==realm)return {ok:false,msg:'Select your own province'};
+ const quote=recruitmentQuote(g,provinceId,type,realm);
+ if(!quote)return {ok:false,msg:'Unknown troop type'};
+ const {cost,doctrine,count:recruited}=quote;
  if(!quote.available)return {ok:false,msg:quote.reason};
  if(f.treasury<cost)return {ok:false,msg:`Need ${cost} gold`};
- f.treasury-=cost;p.unrest=clamp(p.unrest+(f.policies.levy===2?7:2),0,100);
+ const local=armiesAt(g,provinceId,realm);
+ let a=armyId===undefined?local[0]:local.find(unit=>unit.id===armyId);
+ if(armyId&&!a)return {ok:false,msg:'Select a friendly army at the recruiting province.'};
+ f.treasury-=cost;
+ p.unrest=clamp(p.unrest+(f.policies.levy===2?7:2),0,100);
  if((p.population||0)>5)p.population=Math.max(5,Number((p.population-recruited/2000).toFixed(2)));
- let a=armiesAt(g,provinceId,g.player)[0];
- if(!a){a={id:'a'+g.nextId++,owner:g.player,province:provinceId,infantry:0,archers:0,cavalry:0,experience:0,morale:75,commander:allocateCommanderName(g,g.player,g.nextId)};g.armies[a.id]=a;}
- a[type]+=recruited;initMilitary(g);syncRegiments(g,a);
+ if(!a){
+  const id='a'+g.nextId++;
+  a={id,owner:realm,province:provinceId,infantry:0,archers:0,cavalry:0,experience:0,morale:75,commander:allocateCommanderName(g,realm,id)};
+  g.armies[id]=a;
+ }
+ a[type]+=recruited;syncRegiments(g,a);
  a.doctrine=doctrine.id;
- makeLog(g,`${recruited} ${type} recruited in ${provinceId}.`);
- return {ok:true,msg:doctrine.unique+' tradition: regiment recruited'};
+ if(realm===g.player)makeLog(g,`${recruited} ${type} recruited in ${provinceId}.`);
+ return {ok:true,army:a.id,count:recruited,cost,msg:doctrine.unique+' tradition: regiment recruited'};
 }
 export function isAdjacent(world,src,dst){return !!world.provinces.find(p=>p.id===src)?.neighbors?.includes(dst);}
 export function startMarch(g,world,fromId,toId){
@@ -456,13 +486,14 @@ function resolveRivalCampaigns(g,world){
 export function advanceMonth(g,world){
  world=campaignWorld(g,world);
  g.turn++;g.month++;if(g.month===12){g.month=0;g.year++;}
- const provsByOwner=new Map(),armiesByOwner=new Map();
+ const provsByOwner=new Map(),armiesByOwner=new Map(),fiscal=new Map();
  for(const pr of Object.values(g.provinces)){let arr=provsByOwner.get(pr.owner);if(!arr){arr=[];provsByOwner.set(pr.owner,arr);}arr.push(pr);}
  for(const a of Object.values(g.armies)){let arr=armiesByOwner.get(a.owner);if(!arr){arr=[];armiesByOwner.set(a.owner,arr);}arr.push(a);}
  for(const f of Object.values(g.factions)){
   if(f.id==='independent')continue;
   const land=provsByOwner.get(f.id)||[];
   const s=empireStats(g,f.id,{provs:land,armies:armiesByOwner.get(f.id)||[]});
+  fiscal.set(f.id,{balance:s.balance,foodDelta:s.foodDelta});
   f.treasury=Math.round(f.treasury+s.balance);
   f.food=clamp(Math.round(f.food+s.foodDelta),-1000,50000);
   let avgUnrest=0;const homeOrder=hometownModifiers(g,f.id).order;
@@ -489,7 +520,7 @@ export function advanceMonth(g,world){
  if(g.turn%8===0){
   const me=g.factions[g.player];if(me){me.prestige+=1;makeLog(g,`The royal council convenes to review the realm's affairs.`);}
  }
- advanceKingdomSystems(g,world);
+ advanceKingdomSystems(g,world,fiscal);
  tickDeepSystems(g,world);
  tickDlcSystems(g,world);
  tickCrossroads(g,world);

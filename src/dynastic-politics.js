@@ -877,7 +877,13 @@ export function tickPolitics(g,world){
   const holdingsByRealm=new Map();
   for(const pair of Object.entries(p.holdings)){const hr=pair[1]?.realm;if(!hr)continue;let arr=holdingsByRealm.get(hr);if(!arr){arr=[];holdingsByRealm.set(hr,arr);}arr.push(pair);}
   const estates=Object.fromEntries(Object.keys(p.realms).map(r=>[r,politicalEstates(g,r,holdingsByRealm.get(r)||[])]));
-  const hierarchies=Object.fromEntries(Object.keys(p.realms).map(r=>[r,feudalHierarchy(g,r,holdingsByRealm.get(r)||[])]));
+  const baroniesByRealm=new Map();
+  for(const barony of Object.values(g.feudal?.baronies||{})){
+   if(!baroniesByRealm.has(barony.realm))baroniesByRealm.set(barony.realm,[]);
+   baroniesByRealm.get(barony.realm).push(barony);
+  }
+  const hierarchies=Object.fromEntries(Object.keys(p.realms).map(r=>
+   [r,feudalHierarchy(g,r,holdingsByRealm.get(r)||[],baroniesByRealm.get(r)||[])]));
   const deepBonuses=Object.fromEntries(Object.keys(p.realms).map(r=>[r,obligationLawModifiers(g,r).opinion+bloodlineModifiers(g,r).vassalOpinion+societyModifiers(g,r).vassalOpinion+greatWorkModifiers(g,r).vassalOpinion]));
   for(const [id,v] of Object.entries(p.holdings)){
    const f=g.factions[v.realm],lord=p.people[v.lord];
