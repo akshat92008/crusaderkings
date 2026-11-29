@@ -3,7 +3,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const out = path.join(root, 'dist', 'web');
+const out = path.join(root, 'public');
 const required = ['index.html', 'styles.css', 'manifest.webmanifest', 'sw.js', 'src', 'data', 'assets'];
 const notices = ['LICENSE', 'THIRD_PARTY_LICENSES.txt', 'docs/HISTORICAL_CONTEXT.md', 'docs/COMMERCIAL_LICENSING.md', 'docs/production/ASSET_LICENSE_REGISTER.md', 'docs/production/AUDIO_RIGHTS_LEDGER.md', 'docs/production/0ad_asset_provenance.json'];
 
