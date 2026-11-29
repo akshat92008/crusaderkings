@@ -5,8 +5,12 @@
   "type": "module",
   "description": "1450 world grand-strategy sandbox with playable browser WebGL battles",
   "scripts": {
-    "start": "python3 -m http.server 8080",
+    "dev": "node server.mjs",
+    "start": "node server.mjs",
+    "build": "node scripts/check-sources.mjs",
+    "lint": "node scripts/check-sources.mjs",
     "test": "node --test tests/*.test.mjs",
+    "endurance": "node scripts/endurance-harness.mjs",
     "check": "node scripts/check-sources.mjs",
     "verify:guard": "node scripts/verify_guard.mjs",
     "audit:events": "node scripts/audit_events.mjs",

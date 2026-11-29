@@ -26,7 +26,7 @@ const topFiles = [
 const copyDirs = [
  'src', 'data', 'assets/branding', 'assets/game-art', 'assets/hometown',
  'assets/battle/sprites', 'assets/battle/characters', 'assets/battle/0ad',
- 'assets/battle/arenas', 'assets/ui/parchment', 'assets/ui-v2',
+ 'assets/battle/arenas', 'assets/ui/parchment', 'assets/ui-v2', 'assets/three/basis',
  ...(COMMERCIAL_CLEAN ? ['assets/audio/sfx/kenney'] : ['assets/audio/music', 'assets/audio/sfx']),
  'assets/icons', 'assets/video',
  'assets/characters_3d', 'assets/terrain'

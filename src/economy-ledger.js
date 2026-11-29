@@ -77,12 +77,12 @@ export function buildMonthlyLedger({
  const supplyCost = Math.max(0, Math.round(logistics));
  const navalCost = Math.max(0, Math.round(navalUpkeep));
 
- const bureauCapacity = Math.min(0.45, Math.max(0, stewardship) * 0.04 + Math.max(0, tech - 1) * 0.025);
- const rawAdmin = (Math.pow(Math.max(1, provinces), 1.15) * 1.45) + (Math.max(0, population) * 0.022);
- const administration = Math.max(1, Math.round(rawAdmin * (1 - bureauCapacity)));
+ const bureauCapacity = Math.min(0.42, Math.max(0, stewardship) * 0.035 + Math.max(0, tech - 1) * 0.02);
+ const rawAdmin = (Math.pow(Math.max(1, provinces), 1.24) * 2.35) + (Math.max(0, population) * 0.044);
+ const administration = Math.max(2, Math.round(rawAdmin * (1 - bureauCapacity)));
 
- // Standing court patronage & palace maintenance scales gently with realm prosperity.
- const court = Math.max(2, Math.round(income * 0.08 + provinces * 1.5));
+ // Standing court patronage, palace administration & garrison overhead scales with realm prosperity and footprint.
+ const court = Math.max(4, Math.round(income * 0.16 + provinces * 2.6));
 
  const annualIncome = Math.max(240, income * 12);
  const baseReserve = Math.max(7500, Math.round(annualIncome * 1.3));

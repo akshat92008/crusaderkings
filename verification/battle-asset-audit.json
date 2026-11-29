@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-29T05:32:10.297Z",
+  "generatedAt": "2026-11-29T12:08:24.261Z",
   "ok": true,
   "requiredFamiliesCount": 15,
   "totalFamiliesAudited": 19,
@@ -228,7 +228,7 @@
     {
       "family": "environment",
       "label": "Battlefield Flora, Highland Geology & Military Camp Props",
-      "roleCount": 22,
+      "roleCount": 32,
       "missingCoreRoles": [],
       "fallbackChain": [
         "biome_specific_prop",

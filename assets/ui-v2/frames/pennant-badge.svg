@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="44" viewBox="0 0 240 44" fill="none">
+  <defs>
+    <linearGradient id="penFill" x1="0" y1="0" x2="240" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5C1D19" stop-opacity="0.96"/>
+      <stop offset="55%" stop-color="#271314" stop-opacity="0.94"/>
+      <stop offset="100%" stop-color="#111317" stop-opacity="0.0"/>
+    </linearGradient>
+  </defs>
+  <path d="M2 2 H234 L218 22 L234 42 H2 Z" fill="url(#penFill)"/>
+  <path d="M2 2 H234 L218 22 L234 42 H2 Z" stroke="#B68B45" stroke-opacity="0.75" stroke-width="1.4"/>
+  <path d="M6 6 H224" stroke="#E4C37E" stroke-opacity="0.28" stroke-width="1"/>
+</svg>

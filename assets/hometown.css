@@ -180,44 +180,67 @@
 @media(min-width:1150px){.ht-town-layout{grid-template-columns:minmax(0,1fr) minmax(270px,330px)}}
 @media(max-width:600px){.ht-scene{margin:0}.ht-resources div{padding:5px 2px}.ht-job{flex-wrap:wrap}.ht-tabs{gap:4px}.ht-tabs button{flex:1 1 calc(33.33% - 4px);padding:7px 6px;font-size:11px;min-height:36px}.ht-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ht-card{padding:9px}.ht-card .ht-button{width:100%;font-size:12px}.ht-header p{font-size:12px}.ht-scene-toolbar{padding:7px 8px}.ht-zoom-controls button{padding:8px 7px;font-size:11px}.ht-scene-toolbar small{font-size:10px}.ht-scene-scroll{max-height:58vh}.ht-card>.ht-complex{width:100px;height:85px}.ht-town-inspector{padding:12px}.ht-ledger-bar{padding:7px 9px}.ht-work-row{grid-template-columns:minmax(84px,1fr) auto auto auto;gap:4px}}
 
-/* Capital overview */
+/* Capital overview — Forged Obsidian Charcoal, Burgundy Silk & Gold */
 #hometown-screen {
-  background: radial-gradient(ellipse at 45% 0%, #274548, #122427 60%);
-  color: #f2e9d5;
+  background: radial-gradient(ellipse at 45% 0%, #2C1217 0%, #13161E 54%, #0B0D12 100%);
+  color: #F4E9D2;
 }
-#hometown-screen .ht-header,
+#hometown-screen .ht-header {
+  background: linear-gradient(135deg, #4E161C 0%, #270A0E 48%, #14171F 100%);
+  border: 1.5px solid #B58C45;
+  box-shadow: inset 0 1px 0 rgba(255, 232, 180, 0.2), 0 8px 24px rgba(0, 0, 0, 0.72);
+}
 #hometown-screen .ht-scene-toolbar {
-  background: #182f32;
-  border-color: #9e855770;
+  background: linear-gradient(180deg, #1E1820 0%, #12151C 100%);
+  border-color: #96723A;
   box-shadow: none;
 }
-#hometown-screen .ht-header h2 { font-family: Georgia, serif; font-weight: 600 }
+#hometown-screen .ht-header h2 { font-family: Georgia, serif; font-weight: 700; color: #FFF3D6; }
+#hometown-screen .ht-res-icon { vertical-align: middle; margin-right: 4px; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.8)); }
+#hometown-screen .ht-resources { background: rgba(12, 14, 19, 0.96); border-bottom-color: rgba(186, 144, 72, 0.35); }
+#hometown-screen .ht-resources div { background: linear-gradient(180deg, #1B1E27 0%, #111319 100%); border-color: #96723A; }
 #hometown-screen .ht-tabs { margin-top: 9px; padding-bottom: 3px }
 #hometown-screen .ht-tabs button {
-  background: #172e31;
+  background: linear-gradient(180deg, #1E222B 0%, #13161D 100%);
   font: 600 12px system-ui, sans-serif;
-  border-color: #9e855770;
+  border-color: rgba(186, 144, 72, 0.45);
   min-height: 40px;
 }
-#hometown-screen .ht-tabs button[aria-pressed="true"] { background: #344a46; border-color: #d5af69 }
+#hometown-screen .ht-tabs button[aria-pressed="true"] {
+  background: linear-gradient(180deg, #742126 0%, #441216 100%);
+  border-color: #EAD08C;
+  color: #FFF4DC;
+}
 #hometown-screen .ht-mode-bar,
-#hometown-screen .ht-scene-help { background: #14292b; border-color: #9e855770 }
+#hometown-screen .ht-scene-help {
+  background: linear-gradient(180deg, #191C24 0%, #101218 100%);
+  border-color: rgba(186, 144, 72, 0.45);
+}
 .ht-project-levels { display: flex; flex-wrap: wrap; gap: 10px; margin-block: 10px 7px; align-items: center }
 .ht-project-levels > span:first-child,
 .ht-project-levels > span:last-child { display:inline-flex; align-items:center; gap:6px; padding: 5px 8px; background: #8f754616; border:1px solid #9e855744; border-radius: 4px }
 .ht-project-levels .ht-complex { width:34px; height:28px; flex:none }
 .ht-cost-row { display:flex; flex-wrap:wrap; gap:5px; margin:6px 0 }
-.ht-cost-chip { font-size:11.5px; padding:3px 7px; border-radius:4px; border:1px solid #9e855770; background:#14282b; color:#f2e9d5 }
+.ht-cost-chip { font-size:11.5px; padding:3px 7px; border-radius:4px; border:1px solid rgba(186, 144, 72, 0.45); background:#171B22; color:#F2E9D5 }
 .ht-cost-chip.ok { border-color:#5b8f64; color:#c2ecc7 }
 .ht-cost-chip.short { border-color:#c76359; color:#ffc2ba; font-weight:650 }
 .ht-cost-chip.time { border-color:#c49a45; color:#f4ce89 }
 .ht-project-levels b { margin-left: 3px }
 .ht-project-shortage { font-weight: 700 }
-.ht-advanced { border: 1px solid #9e855770; border-radius: 5px; margin-top: 10px; background: #162b2d }
-.ht-advanced > summary { color: #f2e9d5; padding: 10px; cursor: pointer; font: 600 12px system-ui, sans-serif }
+.ht-advanced { border: 1px solid rgba(186, 144, 72, 0.45); border-radius: 5px; margin-top: 10px; background: #14171F }
+.ht-advanced > summary { color: #F4E9D2; padding: 10px; cursor: pointer; font: 600 12px system-ui, sans-serif }
 .ht-advanced > .ht-card,
 .ht-advanced > .ht-workforce-card,
 .ht-advanced > .ht-trade,
 .ht-advanced > .ht-ledger { margin: 8px }
 .ht-job progress { display: block; width: 138px; margin-top: 3px; accent-color: #4f7158 }
 .ht-tile:disabled:not(.ht-plot-occupied) { opacity: .45; cursor: default }
+.ht-scene-scroll { position: relative }
+.ht-3d-viewport { position: sticky; top: 0; left: 0; width: 100%; height: clamp(320px, 50vh, 480px); margin-bottom: calc(-1 * clamp(320px, 50vh, 480px)); z-index: 6; pointer-events: none; overflow: hidden }
+.ht-scene-scroll.ht-3d-active .ht-3d-viewport { pointer-events: auto; background: #26352e }
+.ht-3d-canvas { display: block; width: 100%; height: 100%; cursor: grab; outline: none }
+.ht-3d-canvas:active { cursor: grabbing }
+.ht-scene-scroll.ht-3d-active .ht-stage { pointer-events: none; z-index: 1; opacity: .02 }
+@media (max-width: 600px) {
+  .ht-3d-viewport { height: 280px; margin-bottom: -280px }
+}

@@ -28,6 +28,7 @@ import {
  bloodlineModifiers,societyModifiers,greatWorkModifiers
 } from './ck2-deep-systems.js';
 export {ensureCharacterGenetics,setChildhoodFocus};
+import {runSuccessionTransition} from './succession-pipeline.js';
 
 // Persistent fictional characters, dynasties, marriage contracts, and provincial political institutions.
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -160,7 +161,7 @@ export function initPolitics(g,world){
  const p=g.politics={version:1,next:1,seed:145012,people:{},realms:{},holdings:{},situations:{},marriages:[],dynasties:{},lastTick:-1};
  for(const f of world.factions){
   const old=g.kingdom.courts[f.id];
-  const r=person(g,f.id,old.ruler.age,{name:old.ruler.name,sex:'male',house:old.dynasty,prestige:25,skills:{diplomacy:old.ruler.diplomacy,martial:old.ruler.martial,stewardship:old.ruler.stewardship,intrigue:2,learning:2}});
+  const r=person(g,f.id,old.ruler.age,{name:old.ruler.name,sex:'male',role:'landed',house:old.dynasty,prestige:25,skills:{diplomacy:old.ruler.diplomacy,martial:old.ruler.martial,stewardship:old.ruler.stewardship,intrigue:2,learning:2}});
   const wife=person(g,f.id,Math.max(18,r.age-4),{sex:'female',house:allocateHouseName(g,{realm:f.id,seed:`consort:${f.id}`})});
   link(r,wife);
   const parent=person(g,f.id,r.age+23,{house:r.house});
@@ -170,7 +171,7 @@ export function initPolitics(g,world){
   const h=person(g,f.id,Math.min(old.heir.age,Math.max(1,r.age-18),Math.max(1,wife.age-18)),{name:old.heir.name,house:r.house,parents:[r.id,wife.id],sex:'male'});
   person(g,f.id,Math.max(1,h.age-3),{house:r.house,parents:[r.id,wife.id],sex:'female'});
   const council={};
-  for(const role of ['chancellor','marshal','steward','spymaster','scholar'])council[role]=person(g,f.id,25+hash(f.id+role)%30,{sex:(hash(f.id+role)%6===0)?'female':'male',house:allocateHouseName(g,{realm:f.id,seed:`council:${f.id}:${role}`})}).id;
+  for(const role of ['chancellor','marshal','steward','spymaster','scholar'])council[role]=person(g,f.id,25+hash(f.id+role)%30,{sex:role==='marshal'?'male':((hash(f.id+role)%6===0)?'female':'male'),role:role==='marshal'?'commander':undefined,house:allocateHouseName(g,{realm:f.id,seed:`council:${f.id}:${role}`})}).id;
   p.realms[f.id]={ruler:r.id,law:'eldest',council,lastLaw:-120};
  }
  for(const id of Object.keys(g.provinces))newHolding(g,id);
@@ -588,6 +589,7 @@ function succeedRealmCrown(g,world,p,c,realm,estateHeir){
   }
   log(g,c.name+' ('+(c.deathReason||'passed at court')+') died. '+h.name+' inherited the crown.');
  }
+ runSuccessionTransition(g,world,realm,c,h);
  return nextEstateHeir;
 }
 
@@ -877,7 +879,13 @@ export function tickPolitics(g,world){
   const holdingsByRealm=new Map();
   for(const pair of Object.entries(p.holdings)){const hr=pair[1]?.realm;if(!hr)continue;let arr=holdingsByRealm.get(hr);if(!arr){arr=[];holdingsByRealm.set(hr,arr);}arr.push(pair);}
   const estates=Object.fromEntries(Object.keys(p.realms).map(r=>[r,politicalEstates(g,r,holdingsByRealm.get(r)||[])]));
-  const hierarchies=Object.fromEntries(Object.keys(p.realms).map(r=>[r,feudalHierarchy(g,r,holdingsByRealm.get(r)||[])]));
+  const baroniesByRealm=new Map();
+  for(const barony of Object.values(g.feudal?.baronies||{})){
+   if(!baroniesByRealm.has(barony.realm))baroniesByRealm.set(barony.realm,[]);
+   baroniesByRealm.get(barony.realm).push(barony);
+  }
+  const hierarchies=Object.fromEntries(Object.keys(p.realms).map(r=>
+   [r,feudalHierarchy(g,r,holdingsByRealm.get(r)||[],baroniesByRealm.get(r)||[])]));
   const deepBonuses=Object.fromEntries(Object.keys(p.realms).map(r=>[r,obligationLawModifiers(g,r).opinion+bloodlineModifiers(g,r).vassalOpinion+societyModifiers(g,r).vassalOpinion+greatWorkModifiers(g,r).vassalOpinion]));
   for(const [id,v] of Object.entries(p.holdings)){
    const f=g.factions[v.realm],lord=p.people[v.lord];

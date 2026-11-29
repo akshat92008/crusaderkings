@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="ringGold" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F2D79B"/>
+      <stop offset="50%" stop-color="#A88240"/>
+      <stop offset="100%" stop-color="#58401B"/>
+    </linearGradient>
+  </defs>
+  <circle cx="32" cy="32" r="29.5" stroke="#080A0C" stroke-width="3"/>
+  <circle cx="32" cy="32" r="28" stroke="url(#ringGold)" stroke-width="2.4"/>
+  <circle cx="32" cy="32" r="24.8" stroke="#7A5C2C" stroke-opacity="0.7" stroke-width="1"/>
+  <polygon points="32,2 34.5,6 29.5,6" fill="#E9C77E"/>
+  <polygon points="32,62 34.5,58 29.5,58" fill="#A88240"/>
+  <circle cx="6" cy="32" r="1.6" fill="#D7B26A"/>
+  <circle cx="58" cy="32" r="1.6" fill="#D7B26A"/>
+</svg>

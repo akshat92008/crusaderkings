@@ -13,8 +13,10 @@ import {sampledSoldierBudget,createFrameBudgetMonitor,disposeThreeObject} from '
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+import {KTX2Loader} from 'three/addons/loaders/KTX2Loader.js';
 import {clone as cloneSkeleton} from 'three/addons/utils/SkeletonUtils.js';
 import {buildMedievalBattlefield} from './battlefield-art.js';
+export {THREE, GLTFLoader, MeshoptDecoder, KTX2Loader};
 
 const cap=(v,a,b)=>Math.max(a,Math.min(b,v));
 const meshes={
@@ -176,11 +178,13 @@ export class ThreeBattleScene {
   }catch{}
   this.isSoftwareGl=probeSoftware||/SwiftShader|llvmpipe|softpipe|Software|Basic Render|Mesa/i.test(rendererStr);
   this.scene=new THREE.Scene();this.scene.background=new THREE.Color(0x9da9a0);
-  this.scene.fog=new THREE.FogExp2(0x9da9a0,.0034);
-  this.camera=new THREE.PerspectiveCamera(60,1,.5,340);
+  this.scene.fog=new THREE.FogExp2(0x9da9a0,.0026);
+  this.camera=new THREE.PerspectiveCamera(48,1,.5,380);
   this.scene.add(new THREE.HemisphereLight(0xd9e5da,0x51452f,2.05));
-  const sunlight=new THREE.DirectionalLight(0xffe8b8,2.25);sunlight.position.set(-35,70,55);this.scene.add(sunlight);
-  const rimLight=new THREE.DirectionalLight(0xa7c5d9,0.55);rimLight.position.set(42,30,-52);this.scene.add(rimLight);
+  const sunlight=new THREE.DirectionalLight(0xffe8b8,2.35);sunlight.position.set(-42,68,52);this.scene.add(sunlight);
+  const rimLight=new THREE.DirectionalLight(0xa7c5d9,0.65);rimLight.position.set(42,30,-52);this.scene.add(rimLight);
+  this.skyDome=this._createSkyDome(config.biome);
+  this.regimentStandards=new Map();
   this.batches={};this.tmp=new THREE.Object3D();this.color=new THREE.Color();
   this._sharedHorse=createSharedHorseAssets();
   this._sharedAssets=new Set([...Object.values(this._sharedHorse.geo),...Object.values(this._sharedHorse.mat)]);
@@ -212,15 +216,45 @@ export class ThreeBattleScene {
   };
   return {attacker:make(0xf3d69b),defender:make(0xe36b58)};
  }
+ _createSkyDome(biome){
+  const desert=String(biome||'').toLowerCase()==='desert';
+  const geo=new THREE.SphereGeometry(285,24,14);
+  const pos=geo.attributes.position;
+  const cols=new Float32Array(pos.count*3);
+  const zenith=new THREE.Color(desert?0x5e7d9a:0x4b6e8a);
+  const mid=new THREE.Color(desert?0xc2ae8e:0x9eb2b8);
+  const horizon=new THREE.Color(desert?0xe7cca2:0xd8ccb4);
+  const c=new THREE.Color();
+  for(let i=0;i<pos.count;i++){
+   const ny=cap((pos.getY(i)+20)/290,0,1);
+   if(ny<0.32)c.copy(horizon).lerp(mid,ny/0.32);
+   else c.copy(mid).lerp(zenith,(ny-0.32)/0.68);
+   cols[i*3]=c.r;cols[i*3+1]=c.g;cols[i*3+2]=c.b;
+  }
+  geo.setAttribute('color',new THREE.BufferAttribute(cols,3));
+  const mat=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide,fog:false,depthWrite:false});
+  const mesh=new THREE.Mesh(geo,mat);mesh.renderOrder=-1;
+  this.scene.add(mesh);
+  return mesh;
+ }
  _createRiverVisual(){
   const g=new THREE.Group();g.name='River Crossing';
-  const water=new THREE.Mesh(new THREE.PlaneGeometry(340,9.2),new THREE.MeshLambertMaterial({color:0x366982,transparent:true,opacity:0.78,side:THREE.DoubleSide}));
-  water.rotation.x=-Math.PI/2;water.position.y=-0.12;g.add(water);
-  const fordMat=new THREE.MeshLambertMaterial({color:0x8e836e});
-  const fordGeo=new THREE.BoxGeometry(7.5,0.22,9.6);
-  for(const fx of [-22,0,22]){
-   const slab=new THREE.Mesh(fordGeo,fordMat);
-   slab.position.set(fx,-0.16,0);g.add(slab);
+  const water=new THREE.Mesh(new THREE.PlaneGeometry(340,9.6),new THREE.MeshLambertMaterial({color:0x336a84,transparent:true,opacity:0.84,side:THREE.DoubleSide}));
+  water.rotation.x=-Math.PI/2;water.position.y=-0.10;g.add(water);
+  const shimmer=new THREE.Mesh(new THREE.PlaneGeometry(340,2.6),new THREE.MeshBasicMaterial({color:0x7fb4c9,transparent:true,opacity:0.25,side:THREE.DoubleSide}));
+  shimmer.rotation.x=-Math.PI/2;shimmer.position.y=-0.06;g.add(shimmer);
+  const stoneMat=new THREE.MeshLambertMaterial({color:0x938772});
+  const timberMat=new THREE.MeshLambertMaterial({color:0x6e4e34});
+  // Timber & stone main bridge at x=0 plus stone river fords at x=±24
+  const deck=new THREE.Mesh(new THREE.BoxGeometry(8.2,0.55,11.8),timberMat);
+  deck.position.set(0,0.42,0);g.add(deck);
+  for(const side of [-3.9,3.9]){
+   const rail=new THREE.Mesh(new THREE.BoxGeometry(0.32,0.72,11.8),timberMat);
+   rail.position.set(side,0.92,0);g.add(rail);
+  }
+  for(const fx of [-24,24]){
+   const slab=new THREE.Mesh(new THREE.BoxGeometry(7.6,0.28,10.2),stoneMat);
+   slab.position.set(fx,-0.08,0);g.add(slab);
   }
   this.scene.add(g);
   return g;
@@ -237,9 +271,18 @@ export class ThreeBattleScene {
   const terrain=String(this.terrainType||'plains').toLowerCase();
   const atkFam=detailedRegionalFamilyForRealm(this.regionalRealms.attacker);
   const treeKey=terrain==='desert'||atkFam==='africa'||atkFam==='ottoman'?'tree_palm_date':atkFam==='north_india'||atkFam==='south_india'||atkFam==='southeast_asia'?'tree_banyan':atkFam==='china'||atkFam==='japan'?'tree_bamboo':terrain==='forest'||terrain==='mountain'||terrain==='hills'?'tree_pine':'tree_oak';
-  const rockKey=terrain==='desert'?'rock_desert':terrain==='hills'||terrain==='mountain'?'rock_highland':terrain==='coastal'?'rock_shore':'rock_gray';
+  const rockKey=terrain==='desert'?'cliff_desert':terrain==='hills'||terrain==='mountain'?'cliff_med':atkFam==='africa'?'cliff_savanna':'cliff_temp';
   const tentKey=atkFam==='persia'||atkFam==='ottoman'||atkFam==='steppe'?'tent_arab':atkFam==='africa'?'tent_kush':'tent_big';
-  const picks=[['tree',roles[treeKey]?.path||roles.tree_oak?.path],['bush',roles.bush_scrub?.path],['rock',roles[rockKey]?.path||roles.rock_gray?.path],['tent',roles[tentKey]?.path||roles.tent_big?.path]].filter(([,p])=>p);
+  const landmarkKey=terrain==='desert'||atkFam==='persia'||atkFam==='ottoman'?'ruin_stone':(terrain==='hills'||terrain==='mountain')?'watchtower_stone':'watchtower_wood';
+  const picks=[
+   ['tree',roles[treeKey]?.path||roles.tree_oak?.path],
+   ['bush',roles.bush_scrub?.path],
+   ['cliff',roles[rockKey]?.path||roles.rock_gray?.path],
+   ['rock',roles.rock_gray?.path],
+   ['tent',roles[tentKey]?.path||roles.tent_big?.path],
+   ['landmark',roles[landmarkKey]?.path],
+   ['palisade',roles.palisade_long?.path]
+  ].filter(([,p])=>p);
   const loaded=await Promise.allSettled(picks.map(([,p])=>loader.loadAsync(p)));
   if(this.disposed)return;
   const templates={};
@@ -255,26 +298,38 @@ export class ThreeBattleScene {
    const h=Math.max(0.2,box.max.y-box.min.y);
    const s=targetH/h;
    obj.scale.setScalar(s);
-   const y=terrainHeight(x,z,terrain)-box.min.y*s;
+   const y=terrainHeight(x,z,terrain)-box.min.y*s-0.08;
    obj.position.set(x,y,z);obj.rotation.y=rotY;
    envGroup.add(obj);
   };
   const covers=terrainForestCovers(terrain);
   for(const g of covers){
-   const nTrees=Math.max(2,Math.round(5*density*(g.density||0.8)));
+   const nTrees=Math.max(3,Math.round(8*density*(g.density||0.85)));
    for(let i=0;i<nTrees;i++){
-    const a=i*Math.PI*2/nTrees+0.3,r=g.radius*(0.28+0.5*(i%2));
-    place(templates.tree,g.x+Math.cos(a)*r,g.z+Math.sin(a)*r,5.2+(i%3)*1.1,a);
+    const a=i*Math.PI*2/nTrees+0.3,r=g.radius*(0.2+0.68*((i*37%10)/10));
+    place(templates.tree,g.x+Math.cos(a)*r,g.z+Math.sin(a)*r,5.4+(i%3)*1.2,a);
    }
-   if(templates.bush)place(templates.bush,g.x+1.5,g.z-1.2,1.6,0.8);
+   if(templates.bush){
+    place(templates.bush,g.x+1.8,g.z-1.4,1.7,0.8);
+    place(templates.bush,g.x-2.0,g.z+1.6,1.5,2.1);
+   }
   }
-  const rockSpots=[[-46,-20],[48,18],[-52,22],[50,-26],[0,-48],[-44,44],[44,-44]];
-  for(let i=0;i<Math.ceil(rockSpots.length*density);i++){
-   const [rx,rz]=rockSpots[i];
-   place(templates.rock,rx,rz,1.8+(i%3)*0.6,i*0.9);
+  const cliffSpots=[[-56,-22,6.2,0.4],[56,16,5.8,2.2],[-62,24,6.6,-0.7],[58,-28,6.0,1.5],[-48,46,5.2,0.9],[50,-46,5.4,2.7]];
+  for(let i=0;i<Math.ceil(cliffSpots.length*density);i++){
+   const [rx,rz,rh,ry]=cliffSpots[i];
+   place(templates.cliff||templates.rock,rx,rz,rh,ry);
   }
-  for(const [tx,tz,rot] of [[-48,48,0],[46,48,-0.4],[-48,-48,Math.PI],[46,-48,Math.PI-0.4]]){
-   place(templates.tent,tx,tz,3.6,rot);
+  if(templates.landmark){
+   place(templates.landmark,-38,-22,terrain==='hills'||terrain==='mountain'?7.8:6.5,0.45);
+   place(templates.landmark,39,24,6.4,-2.4);
+  }
+  if(templates.palisade){
+   for(const px of [-32,-24,24,32]){
+    place(templates.palisade,px,38,3.2,0);
+   }
+  }
+  for(const [tx,tz,rot] of [[-46,44,0.2],[46,44,-0.35],[-48,-44,Math.PI],[46,-44,Math.PI-0.4]]){
+   place(templates.tent,tx,tz,3.8,rot);
   }
   this.envGroup=envGroup;
   this.envGroup.visible=this.graphicsQuality!=='low';
@@ -283,9 +338,13 @@ export class ThreeBattleScene {
  async prepareCharacters(){
   const loader=new GLTFLoader();
   try{
+   if(typeof document!=='undefined'&&this.renderer){
+    this.ktx2Loader=new KTX2Loader().setTranscoderPath('assets/three/basis/').detectSupport(this.renderer);
+    loader.setKTX2Loader(this.ktx2Loader);
+   }
    await MeshoptDecoder.ready;
    loader.setMeshoptDecoder(MeshoptDecoder);
-  }catch(e){console.warn('MeshoptDecoder init warning:',e);}
+  }catch(e){console.warn('Meshopt/KTX2 init warning:',e);}
   this.regionalTemplates={};
   try{
    const [knight,rogue]=await Promise.all([
@@ -486,13 +545,43 @@ export class ThreeBattleScene {
     }
    }
   }
-  let dt=elapsed-this.lastRenderTime;this.lastRenderTime=elapsed;
+   let dt=elapsed-this.lastRenderTime;this.lastRenderTime=elapsed;
   this.updateCharacters(groups,cap(dt,0,.05));
+  this._updateRegimentStandards(groups,elapsed);
   this.updateSiegeVisuals(siege,capitalLayout,groups,elapsed);
   this.environment?.update(elapsed);
   this.renderer.render(this.scene,this.camera);
   if(frameStart)this.frameBudget?.record((globalThis.performance?.now?.()||frameStart)-frameStart);
   return null;
+ }
+ _updateRegimentStandards(groups,elapsed){
+  if(!this.regimentStandards)return;
+  const activeIds=new Set();
+  for(const g of groups||[]){
+   if((g.troopCount||0)<=0||(g.life||0)<=0||(g.routed&&(g.routAge||0)>=2.5))continue;
+   activeIds.add(g.id);
+   let st=this.regimentStandards.get(g.id);
+   if(!st){
+    const grp=new THREE.Group();
+    const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.08,5.2,6),new THREE.MeshLambertMaterial({color:0x4b3523}));
+    pole.position.y=2.6;grp.add(pole);
+    const finial=new THREE.Mesh(new THREE.SphereGeometry(0.16,6,5),new THREE.MeshLambertMaterial({color:0xe4c37e}));
+    finial.position.y=5.28;grp.add(finial);
+    const clothCol=g.side==='attacker'?(g.isCommander?0xe4c37e:0x3f8f99):0xb83f36;
+    const flag=new THREE.Mesh(new THREE.PlaneGeometry(1.75,0.95,4,1),new THREE.MeshLambertMaterial({color:clothCol,side:THREE.DoubleSide}));
+    flag.position.set(0.88,4.55,0);grp.add(flag);
+    this.scene.add(grp);
+    st={grp,flag};
+    this.regimentStandards.set(g.id,st);
+   }
+   const gy=terrainHeight(g.x,g.z,this.terrainType||'plains');
+   st.grp.visible=true;
+   st.grp.position.set(g.x,gy,g.z);
+   st.flag.rotation.y=Math.sin(elapsed*4.2+g.x*0.3)*0.24;
+  }
+  for(const [id,st] of this.regimentStandards){
+   if(!activeIds.has(id))st.grp.visible=false;
+  }
  }
  _buildCapitalCompound(b,x,z,y){
   const grp=new THREE.Group();
@@ -656,6 +745,11 @@ export class ThreeBattleScene {
    for(const a of Object.values(this.commanderAuras)){this.scene.remove(a.grp);disposeThreeObject(a.grp);}
    this.commanderAuras=null;
   }
+  if(this.regimentStandards){
+   for(const st of this.regimentStandards.values()){this.scene.remove(st.grp);disposeThreeObject(st.grp);}
+   this.regimentStandards.clear();
+  }
+  if(this.skyDome){this.scene.remove(this.skyDome);disposeThreeObject(this.skyDome);this.skyDome=null;}
   if(this._envTemplates){for(const t of Object.values(this._envTemplates))disposeThreeObject(t);this._envTemplates=null;}
   for(const t of Object.values(this.templates||{}))disposeThreeObject(t?.scene);
   for(const fam of Object.values(this.regionalTemplates||{}))for(const t of Object.values(fam||{}))disposeThreeObject(t?.scene);

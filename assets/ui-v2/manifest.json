@@ -1,89 +1,699 @@
 {
-  "schemaVersion": 1,
+  "version": "2.0.0",
+  "theme": "Royal Cartographer's War Chamber",
   "assets": {
     "surface.vellum": {
       "path": "assets/ui/parchment/parchmentBasic.webp",
       "width": 1024,
       "height": 1024,
-      "maxBytes": 100000
+      "maxBytes": 100000,
+      "states": [
+        "default"
+      ]
     },
     "ornament.section": {
       "path": "assets/game-art/ui/ornaments-04.webp",
-      "maxBytes": 1000000
+      "maxBytes": 1000000,
+      "states": [
+        "default"
+      ]
     },
     "button.secondary-normal": {
       "path": "assets/game-art/ui/buttons-00.webp",
       "width": 192,
       "height": 81,
-      "maxBytes": 10000
+      "maxBytes": 10000,
+      "states": [
+        "default"
+      ]
     },
     "button.secondary-hover": {
       "path": "assets/game-art/ui/buttons-01.webp",
       "width": 192,
       "height": 81,
-      "maxBytes": 10000
+      "maxBytes": 10000,
+      "states": [
+        "default"
+      ]
     },
     "button.secondary-pressed": {
       "path": "assets/game-art/ui/buttons-02.webp",
       "width": 192,
       "height": 81,
-      "maxBytes": 10000
+      "maxBytes": 10000,
+      "states": [
+        "default"
+      ]
     },
     "button.secondary-disabled": {
       "path": "assets/game-art/ui/buttons-03.webp",
       "width": 192,
       "height": 81,
-      "maxBytes": 10000
+      "maxBytes": 10000,
+      "states": [
+        "default"
+      ]
     },
     "button.danger-normal": {
       "path": "assets/game-art/ui/buttons-08.webp",
       "width": 192,
       "height": 81,
-      "maxBytes": 10000
+      "maxBytes": 10000,
+      "states": [
+        "default"
+      ]
     },
     "button.danger-hover": {
       "path": "assets/game-art/ui/buttons-09.webp",
       "width": 192,
       "height": 81,
-      "maxBytes": 10000
+      "maxBytes": 10000,
+      "states": [
+        "default"
+      ]
     },
     "button.danger-pressed": {
       "path": "assets/game-art/ui/buttons-10.webp",
       "width": 192,
       "height": 81,
-      "maxBytes": 10000
+      "maxBytes": 10000,
+      "states": [
+        "default"
+      ]
     },
     "button.danger-disabled": {
       "path": "assets/game-art/ui/buttons-11.webp",
       "width": 192,
       "height": 81,
-      "maxBytes": 10000
+      "maxBytes": 10000,
+      "states": [
+        "default"
+      ]
     },
     "button.primary-normal": {
       "path": "assets/game-art/ui/buttons-12.webp",
       "width": 192,
       "height": 81,
-      "maxBytes": 10000
+      "maxBytes": 10000,
+      "states": [
+        "default"
+      ]
     },
     "surface.panel": {
       "path": "assets/game-art/ui/panels-00.webp",
-      "maxBytes": 50000
+      "maxBytes": 50000,
+      "states": [
+        "default"
+      ]
     },
     "font.display": {
       "path": "assets/ui-v2/fonts/SourceSerif4Variable-Roman.woff2",
       "maxBytes": 427740,
       "format": "woff2",
       "license": "OFL-1.1",
-      "source": "https://github.com/adobe-fonts/source-serif/tree/release"
+      "source": "https://github.com/adobe-fonts/source-serif/tree/release",
+      "states": [
+        "default"
+      ]
     },
     "font.body": {
       "path": "assets/ui-v2/fonts/SourceSans3VF-Upright.woff2",
       "maxBytes": 165760,
       "format": "woff2",
       "license": "OFL-1.1",
-      "source": "https://github.com/adobe-fonts/source-sans/tree/release"
+      "source": "https://github.com/adobe-fonts/source-sans/tree/release",
+      "states": [
+        "default"
+      ]
+    },
+    "surface.parchmentBasic": {
+      "path": "assets/ui-v2/parchment/parchmentBasic.webp",
+      "kind": "texture",
+      "license": "CC0 / Repository UI",
+      "states": [
+        "default"
+      ]
+    },
+    "surface.parchmentAncient": {
+      "path": "assets/ui-v2/parchment/parchmentAncient.webp",
+      "kind": "texture",
+      "license": "CC0 / Repository UI",
+      "states": [
+        "default"
+      ]
+    },
+    "surface.parchmentFolded": {
+      "path": "assets/ui-v2/parchment/parchmentFolded.webp",
+      "kind": "texture",
+      "license": "CC0 / Repository UI",
+      "states": [
+        "default"
+      ]
+    },
+    "border.panelLight": {
+      "path": "assets/ui-v2/frames/panel-border-000.png",
+      "kind": "9slice",
+      "slice": 12,
+      "license": "Kenney CC0",
+      "states": [
+        "default"
+      ]
+    },
+    "border.panelBrass": {
+      "path": "assets/ui-v2/frames/panel-border-007.png",
+      "kind": "9slice",
+      "slice": 14,
+      "license": "Kenney CC0",
+      "states": [
+        "default",
+        "hover"
+      ]
+    },
+    "border.panelFiligree": {
+      "path": "assets/ui-v2/frames/panel-border-014.png",
+      "kind": "9slice",
+      "slice": 14,
+      "license": "Kenney CC0",
+      "states": [
+        "default",
+        "selected"
+      ]
+    },
+    "border.eventVellum": {
+      "path": "assets/ui-v2/frames/panel-border-025.png",
+      "kind": "9slice",
+      "slice": 16,
+      "license": "Kenney CC0",
+      "states": [
+        "default",
+        "political",
+        "crisis"
+      ]
+    },
+    "border.portraitFrame": {
+      "path": "assets/ui-v2/frames/panel-border-030.png",
+      "kind": "9slice",
+      "slice": 12,
+      "license": "Kenney CC0",
+      "states": [
+        "default",
+        "hover",
+        "selected"
+      ]
+    },
+    "chrome.dividerSimple": {
+      "path": "assets/ui-v2/chrome/divider-000.png",
+      "kind": "divider",
+      "license": "Kenney CC0",
+      "states": [
+        "default"
+      ]
+    },
+    "chrome.dividerOrnate": {
+      "path": "assets/ui-v2/chrome/divider-003.png",
+      "kind": "divider",
+      "license": "Kenney CC0",
+      "states": [
+        "default"
+      ]
+    },
+    "chrome.dividerFade": {
+      "path": "assets/ui-v2/chrome/divider-fade-001.png",
+      "kind": "divider",
+      "license": "Kenney CC0",
+      "states": [
+        "default"
+      ]
+    },
+    "button.waxSeal": {
+      "path": "assets/ui-v2/buttons/wax-seal.svg",
+      "kind": "vector",
+      "license": "First-party CC0",
+      "states": [
+        "default",
+        "hover",
+        "pressed"
+      ]
+    },
+    "heraldry.crestFrame": {
+      "path": "assets/ui-v2/heraldry/crest-frame.svg",
+      "kind": "vector",
+      "license": "First-party CC0",
+      "states": [
+        "default"
+      ]
+    },
+    "battle.orderBadge": {
+      "path": "assets/ui-v2/battle/order-badge.svg",
+      "kind": "vector",
+      "license": "First-party CC0",
+      "states": [
+        "default",
+        "active"
+      ]
+    },
+    "icon.crown": {
+      "path": "assets/ui-v2/icons/domain-crown.svg",
+      "kind": "icon",
+      "license": "First-party CC0",
+      "states": [
+        "default",
+        "hover",
+        "selected"
+      ]
+    },
+    "icon.court": {
+      "path": "assets/ui-v2/icons/domain-court.svg",
+      "kind": "icon",
+      "license": "First-party CC0",
+      "states": [
+        "default",
+        "hover",
+        "selected"
+      ]
+    },
+    "icon.diplomacy": {
+      "path": "assets/ui-v2/icons/domain-diplomacy.svg",
+      "kind": "icon",
+      "license": "First-party CC0",
+      "states": [
+        "default",
+        "hover",
+        "selected"
+      ]
+    },
+    "icon.economy": {
+      "path": "assets/ui-v2/icons/domain-economy.svg",
+      "kind": "icon",
+      "license": "First-party CC0",
+      "states": [
+        "default",
+        "hover",
+        "selected"
+      ]
+    },
+    "icon.military": {
+      "path": "assets/ui-v2/icons/domain-military.svg",
+      "kind": "icon",
+      "license": "First-party CC0",
+      "states": [
+        "default",
+        "hover",
+        "selected"
+      ]
+    },
+    "icon.capital": {
+      "path": "assets/ui-v2/icons/domain-capital.svg",
+      "kind": "icon",
+      "license": "First-party CC0",
+      "states": [
+        "default",
+        "hover",
+        "selected"
+      ]
+    },
+    "icon.chronicle": {
+      "path": "assets/ui-v2/icons/domain-chronicle.svg",
+      "kind": "icon",
+      "license": "First-party CC0",
+      "states": [
+        "default",
+        "hover",
+        "selected"
+      ]
+    },
+    "icon.search": {
+      "path": "assets/ui-v2/icons/search-lens.svg",
+      "kind": "icon",
+      "license": "First-party CC0",
+      "states": [
+        "default",
+        "hover"
+      ]
+    },
+    "border.forgedPanel": {
+      "path": "assets/ui-v2/frames/forged-panel.svg",
+      "kind": "9slice",
+      "slice": 14,
+      "license": "First-party CC0",
+      "states": [
+        "default"
+      ]
+    },
+    "chrome.forgedTopbarCap": {
+      "path": "assets/ui-v2/frames/forged-topbar-cap.svg",
+      "kind": "vector",
+      "license": "First-party CC0",
+      "states": [
+        "default"
+      ]
+    },
+    "heraldry.medallionRim": {
+      "path": "assets/ui-v2/frames/medallion-rim.svg",
+      "kind": "vector",
+      "license": "First-party CC0",
+      "states": [
+        "default"
+      ]
+    },
+    "battle.pennantBadge": {
+      "path": "assets/ui-v2/frames/pennant-badge.svg",
+      "kind": "vector",
+      "license": "First-party CC0",
+      "states": [
+        "default"
+      ]
+    },
+    "forged.squareIconFrame": {
+      "path": "assets/ui-v2/forged/square-icon-frame.png",
+      "kind": "9slice",
+      "slice": 18,
+      "license": "First-party Commissioned",
+      "states": [
+        "default",
+        "hover"
+      ]
+    },
+    "forged.circleIconFrame": {
+      "path": "assets/ui-v2/forged/circle-icon-frame.png",
+      "kind": "frame",
+      "license": "First-party Commissioned",
+      "states": [
+        "default",
+        "hover"
+      ]
+    },
+    "forged.nobleOvalFrame": {
+      "path": "assets/ui-v2/forged/noble-oval-frame.png",
+      "kind": "frame",
+      "license": "First-party Commissioned",
+      "states": [
+        "default",
+        "selected"
+      ]
+    },
+    "forged.royalCrownFrame": {
+      "path": "assets/ui-v2/forged/royal-crown-frame.png",
+      "kind": "frame",
+      "license": "First-party Commissioned",
+      "states": [
+        "default",
+        "selected"
+      ]
+    },
+    "forged.circularFiligreeFrame": {
+      "path": "assets/ui-v2/forged/circular-filigree-frame.png",
+      "kind": "frame",
+      "license": "First-party Commissioned",
+      "states": [
+        "default"
+      ]
+    },
+    "forged.militaryCardFrame": {
+      "path": "assets/ui-v2/forged/military-card-frame.png",
+      "kind": "9slice",
+      "slice": 28,
+      "license": "First-party Commissioned",
+      "states": [
+        "default",
+        "selected"
+      ]
+    },
+    "forged.panelCharcoal": {
+      "path": "assets/ui-v2/forged/panel-charcoal.png",
+      "kind": "9slice",
+      "slice": 22,
+      "license": "First-party Commissioned",
+      "states": [
+        "default"
+      ]
+    },
+    "forged.panelBrass": {
+      "path": "assets/ui-v2/forged/panel-brass.png",
+      "kind": "9slice",
+      "slice": 22,
+      "license": "First-party Commissioned",
+      "states": [
+        "default",
+        "hover"
+      ]
+    },
+    "forged.panelParchment": {
+      "path": "assets/ui-v2/forged/panel-parchment.png",
+      "kind": "9slice",
+      "slice": 26,
+      "license": "First-party Commissioned",
+      "states": [
+        "default"
+      ]
+    },
+    "forged.dividerGold": {
+      "path": "assets/ui-v2/forged/divider-gold.png",
+      "kind": "divider",
+      "license": "First-party Commissioned",
+      "states": [
+        "default"
+      ]
+    },
+    "forged.pillarGold": {
+      "path": "assets/ui-v2/forged/pillar-gold.png",
+      "kind": "divider",
+      "license": "First-party Commissioned",
+      "states": [
+        "default"
+      ]
+    },
+    "forged.cornerFiligree": {
+      "path": "assets/ui-v2/forged/corner-filigree.png",
+      "kind": "ornament",
+      "license": "First-party Commissioned",
+      "states": [
+        "default"
+      ]
+    },
+    "forged.scrollFrame": {
+      "path": "assets/ui-v2/forged/scroll-frame.png",
+      "kind": "9slice",
+      "slice": 28,
+      "license": "First-party Commissioned",
+      "states": [
+        "default"
+      ]
+    },
+    "forged.crestEagle": {
+      "path": "assets/ui-v2/forged/crest-eagle.png",
+      "kind": "ornament",
+      "license": "First-party Commissioned",
+      "states": [
+        "default"
+      ]
+    },
+    "painted.gold": {
+      "path": "assets/ui-v2/icons/painted-gold.png",
+      "kind": "icon",
+      "license": "First-party Commissioned",
+      "states": [
+        "default"
+      ]
+    },
+    "painted.food": {
+      "path": "assets/ui-v2/icons/painted-food.png",
+      "kind": "icon",
+      "license": "First-party Commissioned",
+      "states": [
+        "default"
+      ]
+    },
+    "painted.timber": {
+      "path": "assets/ui-v2/icons/painted-timber.png",
+      "kind": "icon",
+      "license": "First-party Commissioned",
+      "states": [
+        "default"
+      ]
+    },
+    "painted.stone": {
+      "path": "assets/ui-v2/icons/painted-stone.png",
+      "kind": "icon",
+      "license": "First-party Commissioned",
+      "states": [
+        "default"
+      ]
+    },
+    "painted.iron": {
+      "path": "assets/ui-v2/icons/painted-iron.png",
+      "kind": "icon",
+      "license": "First-party Commissioned",
+      "states": [
+        "default"
+      ]
+    },
+    "painted.manpower": {
+      "path": "assets/ui-v2/icons/painted-manpower.png",
+      "kind": "icon",
+      "license": "First-party Commissioned",
+      "states": [
+        "default"
+      ]
+    },
+    "painted.trade": {
+      "path": "assets/ui-v2/icons/painted-trade.png",
+      "kind": "icon",
+      "license": "First-party Commissioned",
+      "states": [
+        "default"
+      ]
+    },
+    "painted.build": {
+      "path": "assets/ui-v2/icons/painted-build.png",
+      "kind": "icon",
+      "license": "First-party Commissioned",
+      "states": [
+        "default"
+      ]
+    },
+    "painted.crown": {
+      "path": "assets/ui-v2/icons/painted-crown.png",
+      "kind": "icon",
+      "license": "First-party Commissioned",
+      "states": [
+        "default",
+        "selected"
+      ]
+    },
+    "painted.legitimacy": {
+      "path": "assets/ui-v2/icons/painted-legitimacy.png",
+      "kind": "icon",
+      "license": "First-party Commissioned",
+      "states": [
+        "default"
+      ]
+    },
+    "painted.prestige": {
+      "path": "assets/ui-v2/icons/painted-prestige.png",
+      "kind": "icon",
+      "license": "First-party Commissioned",
+      "states": [
+        "default"
+      ]
+    },
+    "painted.stability": {
+      "path": "assets/ui-v2/icons/painted-stability.png",
+      "kind": "icon",
+      "license": "First-party Commissioned",
+      "states": [
+        "default"
+      ]
+    },
+    "painted.chancellor": {
+      "path": "assets/ui-v2/icons/painted-chancellor.png",
+      "kind": "icon",
+      "license": "First-party Commissioned",
+      "states": [
+        "default"
+      ]
+    },
+    "painted.steward": {
+      "path": "assets/ui-v2/icons/painted-steward.png",
+      "kind": "icon",
+      "license": "First-party Commissioned",
+      "states": [
+        "default"
+      ]
+    },
+    "painted.marshal": {
+      "path": "assets/ui-v2/icons/painted-marshal.png",
+      "kind": "icon",
+      "license": "First-party Commissioned",
+      "states": [
+        "default"
+      ]
+    },
+    "painted.spymaster": {
+      "path": "assets/ui-v2/icons/painted-spymaster.png",
+      "kind": "icon",
+      "license": "First-party Commissioned",
+      "states": [
+        "default"
+      ]
+    },
+    "painted.diplomacy": {
+      "path": "assets/ui-v2/icons/painted-diplomacy.png",
+      "kind": "icon",
+      "license": "First-party Commissioned",
+      "states": [
+        "default",
+        "selected"
+      ]
+    },
+    "painted.war": {
+      "path": "assets/ui-v2/icons/painted-war.png",
+      "kind": "icon",
+      "license": "First-party Commissioned",
+      "states": [
+        "default",
+        "selected"
+      ]
+    },
+    "painted.marriage": {
+      "path": "assets/ui-v2/icons/painted-marriage.png",
+      "kind": "icon",
+      "license": "First-party Commissioned",
+      "states": [
+        "default"
+      ]
+    },
+    "painted.truce": {
+      "path": "assets/ui-v2/icons/painted-truce.png",
+      "kind": "icon",
+      "license": "First-party Commissioned",
+      "states": [
+        "default"
+      ]
+    },
+    "painted.chronicle": {
+      "path": "assets/ui-v2/icons/painted-chronicle.png",
+      "kind": "icon",
+      "license": "First-party Commissioned",
+      "states": [
+        "default",
+        "selected"
+      ]
+    },
+    "painted.capital": {
+      "path": "assets/ui-v2/icons/painted-capital.png",
+      "kind": "icon",
+      "license": "First-party Commissioned",
+      "states": [
+        "default",
+        "selected"
+      ]
+    },
+    "painted.tech": {
+      "path": "assets/ui-v2/icons/painted-tech.png",
+      "kind": "icon",
+      "license": "First-party Commissioned",
+      "states": [
+        "default",
+        "selected"
+      ]
+    },
+    "license.SourceSans3": {
+      "path": "assets/ui-v2/fonts/SourceSans3-OFL.md",
+      "kind": "license",
+      "states": [
+        "default"
+      ]
+    },
+    "license.SourceSerif4": {
+      "path": "assets/ui-v2/fonts/SourceSerif4-OFL.md",
+      "kind": "license",
+      "states": [
+        "default"
+      ]
     }
   },
+  "schemaVersion": 1,
   "components": {
     "button.primary": {
       "implementation": "css",

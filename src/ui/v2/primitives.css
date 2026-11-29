@@ -1,30 +1,298 @@
-.ui-v2 :is(button,summary,input,select):focus-visible{outline:2px solid #f1cf85;outline-offset:3px}
-.ui-v2 :is(.goldbtn,.smallbtn,.iconbtn,.rowbtn,.v2-button){font-family:var(--v2-body);text-transform:none;letter-spacing:.01em;transition:background-color 130ms,border-color 130ms,color 130ms;cursor:pointer}
-.ui-v2 :is(.smallbtn,.rowbtn,.v2-button){border:1px solid var(--v2-line);border-radius:3px;color:var(--text-main);background:#263733;padding:7px 12px}
-.ui-v2 :is(.goldbtn,.v2-primary){border:1px solid #e3bf75;border-radius:3px;background:linear-gradient(#e1c17e,#b68b45);color:#261c10;font-weight:700}
-.ui-v2 :is(.smallbtn,.rowbtn,.v2-button):hover:not(:disabled){background:#3d5550;border-color:#e3bf75}
-.ui-v2 :is(.goldbtn,.v2-primary):hover:not(:disabled){background:#efd39a}
-.ui-v2 :is(.smallbtn,.goldbtn,.rowbtn,.v2-button):active:not(:disabled){filter:brightness(.86)}
-.ui-v2 :is(button,.v2-button):disabled{opacity:.5;cursor:not-allowed}
-.ui-v2 .v2-button[aria-pressed=true]{background:var(--verdigris);border-color:#e3bf75}
-.ui-v2 .v2-danger{background:var(--wax);color:#fff3de}
-.ui-v2 .v2-surface{border:1px solid var(--v2-line);background:var(--map-night);padding:16px;color:var(--text-main)}
-.ui-v2 .v2-paper{background:var(--vellum) var(--v2-paper) center/420px;color:#34291b}
-@media(prefers-reduced-motion:reduce){.ui-v2 *, .ui-v2 *::before,.ui-v2 *::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+/* ==========================================================================
+   REIGN 1450 — UI v2 Primitives
+   Unified Buttons, Surfaces, Portraits, Heraldry, Tooltips, Unit Cards & Modals
+   ========================================================================== */
 
-/* Generated frame material, cropped inward to remove fringe pixels. Native text and focus retained. */
-.ui-v2 :is(.v2-button,.smallbtn):not(.v2-primary):not(.v2-danger):not(.danger){background-color:#242a25;background-image:var(--v2-secondary-normal);background-position:center;background-repeat:no-repeat;background-size:116% 172%}
-.ui-v2 :is(.v2-button,.smallbtn):not(.v2-primary):not(.v2-danger):not(.danger):hover:not(:disabled){background-image:var(--v2-secondary-hover)}
-.ui-v2 :is(.v2-button,.smallbtn):not(.v2-primary):not(.v2-danger):not(.danger):active:not(:disabled){background-image:var(--v2-secondary-pressed)}
-.ui-v2 :is(.v2-button,.smallbtn):not(.v2-primary):not(.v2-danger):not(.danger):disabled{background-image:var(--v2-secondary-disabled)}
-.ui-v2 :is(.goldbtn,.v2-primary),.ui-v2 #start-screen #start-new.goldbtn.primary,.ui-v2 .field-command .battle-commands #battle-start{background-color:#b68b45;background-image:var(--v2-primary-normal);background-position:center;background-repeat:no-repeat;background-size:116% 172%;color:#21180d;border-color:#e4bf76;text-shadow:0 1px #e5c88780}
-.ui-v2 :is(.goldbtn,.v2-primary):hover:not(:disabled),.ui-v2 #start-screen #start-new.goldbtn.primary:hover,.ui-v2 .field-command .battle-commands #battle-start:hover{background-image:var(--v2-primary-normal);filter:brightness(1.14)}
-.ui-v2 :is(.goldbtn,.v2-primary):active:not(:disabled){filter:brightness(.9)}
-.ui-v2 :is(.goldbtn,.v2-primary):disabled{filter:grayscale(.55)}
-.ui-v2 :is(.v2-danger,.smallbtn.danger){background-color:#6b302a;background-image:var(--v2-danger-normal);background-position:center;background-size:116% 172%;color:#fff1dd}
-.ui-v2 :is(.v2-danger,.smallbtn.danger):hover:not(:disabled){background-image:var(--v2-danger-hover)}
-.ui-v2 :is(.v2-danger,.smallbtn.danger):active:not(:disabled){background-image:var(--v2-danger-pressed)}
-.ui-v2 :is(.v2-danger,.smallbtn.danger):disabled{background-image:var(--v2-danger-disabled)}
-.ui-v2 :is(.v2-button,.smallbtn)[aria-pressed=true]{outline:1px solid #d3b475;outline-offset:-3px}
-.ui-v2 :is(.v2-button,.smallbtn,.goldbtn):focus-visible{outline:2px solid #fff1bd;outline-offset:2px}
-.ui-v2[data-high-contrast=true] :is(.v2-button,.smallbtn,.goldbtn){background-image:none!important;background-color:#151515!important;color:#fff!important;text-shadow:none}
+body.ui-v2 .ui-btn,
+body.ui-v2 .goldbtn,
+body.ui-v2 .smallbtn,
+body.ui-v2 .btnblock,
+body.ui-v2 .rowbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  min-height: 34px;
+  padding: 7px 13px;
+  border-radius: var(--r-sm);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-transform: none;
+  letter-spacing: 0.015em;
+  transition: background var(--dur-fast) var(--ease-ui), border-color var(--dur-fast) var(--ease-ui), transform var(--dur-fast) var(--ease-ui), filter var(--dur-fast) var(--ease-ui);
+}
+
+body.ui-v2 .ui-btn-primary,
+body.ui-v2 .goldbtn {
+  background: linear-gradient(180deg, #DCBA78 0%, #B68B45 100%);
+  color: #1A140D;
+  border: 1px solid #F0D49B;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 245, 220, 0.4);
+}
+body.ui-v2 .ui-btn-primary:hover:not(:disabled),
+body.ui-v2 .goldbtn:hover:not(:disabled) {
+  filter: brightness(1.08);
+  border-color: #FFF0C8;
+}
+body.ui-v2 .ui-btn-primary:active:not(:disabled),
+body.ui-v2 .goldbtn:active:not(:disabled) {
+  transform: translateY(1px);
+  filter: brightness(0.95);
+}
+
+body.ui-v2 .ui-btn-secondary,
+body.ui-v2 .smallbtn,
+body.ui-v2 .rowbtn {
+  background: linear-gradient(180deg, #21252C 0%, #13161B 100%);
+  color: var(--text-main);
+  border: 1px solid var(--brass-hairline);
+  box-shadow: inset 0 1px 0 rgba(255, 232, 180, 0.1), 0 2px 6px rgba(0, 0, 0, 0.45);
+  justify-content: flex-start;
+  text-align: left;
+}
+body.ui-v2 .ui-btn-secondary:hover:not(:disabled),
+body.ui-v2 .smallbtn:hover:not(:disabled),
+body.ui-v2 .rowbtn:hover:not(:disabled) {
+  background: linear-gradient(180deg, #2C313A 0%, #191D24 100%);
+  border-color: var(--brass-bright);
+}
+body.ui-v2 .ui-btn-secondary.is-selected,
+body.ui-v2 .smallbtn[aria-pressed="true"],
+body.ui-v2 .smallbtn[aria-expanded="true"] {
+  background: linear-gradient(180deg, #4B3A21 0%, #2B2012 100%);
+  border-color: var(--brass-bright);
+  color: #FFF3D6;
+  box-shadow: inset 0 0 0 1px rgba(228, 195, 126, 0.35);
+}
+
+/* Eliminated Web OS <select> Dropdown Chrome -> Custom Forged Brass Controls */
+body.ui-v2 select,
+body.ui-v2 .select,
+#hometown-screen select {
+  -webkit-appearance: none;
+  appearance: none;
+  background-color: #15181E !important;
+  background-image: linear-gradient(180deg, rgba(44, 49, 58, 0.35), rgba(14, 16, 20, 0.4)), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5L6 6l4.5-4.5' stroke='%23E6C783' stroke-width='1.7' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: 0 0, right 8px center !important;
+  background-size: auto, 10px 7px !important;
+  color: #F4E7C8 !important;
+  border: 1px solid #96723A !important;
+  border-radius: 4px;
+  padding: 5px 26px 5px 9px;
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 232, 180, 0.12), 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+body.ui-v2 select:hover,
+#hometown-screen select:hover {
+  border-color: var(--brass-bright) !important;
+}
+
+body.ui-v2 .ui-btn-destructive,
+body.ui-v2 .btnblock.danger,
+body.ui-v2 .smallbtn.danger,
+body.ui-v2 .rowbtn.negative {
+  background: linear-gradient(180deg, #5C2623 0%, #3E1816 100%);
+  color: #F7D8D3;
+  border: 1px solid rgba(212, 107, 92, 0.55);
+}
+body.ui-v2 .ui-btn-destructive:hover:not(:disabled),
+body.ui-v2 .smallbtn.danger:hover:not(:disabled),
+body.ui-v2 .rowbtn.negative:hover:not(:disabled) {
+  background: linear-gradient(180deg, #742E2A 0%, #52201D 100%);
+  border-color: #EA8B7D;
+}
+
+body.ui-v2 .iconbtn,
+body.ui-v2 .ui-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: var(--r-sm);
+  background: linear-gradient(180deg, #1E222B 0%, #11141B 100%);
+  color: var(--text-main);
+  border: 1px solid var(--brass-hairline);
+  box-shadow: inset 0 1px 0 rgba(255, 232, 180, 0.12), 0 2px 5px rgba(0, 0, 0, 0.45);
+  transition: background var(--dur-fast) var(--ease-ui), border-color var(--dur-fast) var(--ease-ui);
+}
+body.ui-v2 .iconbtn:hover:not(:disabled),
+body.ui-v2 .ui-icon-btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, #2A2F3B 0%, #171B23 100%);
+  border-color: var(--brass-bright);
+}
+body.ui-v2 .iconbtn[aria-pressed="true"],
+body.ui-v2 .ui-icon-btn.is-selected {
+  background: linear-gradient(180deg, #561A20 0%, #320D11 100%);
+  border-color: var(--brass-bright);
+  color: var(--brass-bright);
+}
+
+/* Tactile Surfaces & Kenney 9-Slice Framing */
+body.ui-v2 .ui-surface {
+  background: linear-gradient(160deg, var(--map-night) 0%, var(--map-night-deep) 100%);
+  border: 1px solid var(--brass-hairline);
+  border-radius: var(--r-md);
+  color: var(--text-main);
+  box-shadow: var(--shadow-chrome);
+}
+body.ui-v2 .ui-surface-vellum {
+  background-color: var(--vellum);
+  background-image: linear-gradient(180deg, rgba(255, 249, 235, 0.38), rgba(198, 173, 125, 0.25)), url('../../../assets/ui-v2/parchment/parchmentBasic.webp');
+  background-size: cover;
+  color: var(--ink-dark);
+  border: 8px solid transparent;
+  border-image: url('../../../assets/ui-v2/frames/panel-border-025.png') 16 stretch;
+  box-shadow: var(--shadow-vellum);
+}
+body.ui-v2 .ui-surface-walnut {
+  background: linear-gradient(165deg, #32261E 0%, var(--walnut-deep) 100%);
+  border: 1px solid var(--brass-hairline);
+  color: var(--text-main);
+  box-shadow: var(--shadow-chrome);
+}
+body.ui-v2 .ui-divider {
+  height: 12px;
+  width: 100%;
+  background: url('../../../assets/ui-v2/forged/divider-gold.png') center / contain no-repeat;
+  opacity: 0.85;
+  margin: var(--sp-3) 0;
+}
+
+/* Portraits & Heraldic Frames */
+body.ui-v2 .ui-portrait-frame,
+body.ui-v2 .portrait-mark {
+  position: relative;
+  border-radius: 50%;
+  border: 2px solid var(--brass);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 238, 198, 0.28);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+body.ui-v2 .ui-portrait-frame.is-selected {
+  border-color: var(--brass-bright);
+  box-shadow: 0 0 0 2px rgba(228, 195, 126, 0.4), 0 4px 12px rgba(0, 0, 0, 0.6);
+}
+body.ui-v2 .ui-heraldry {
+  width: 38px;
+  height: 44px;
+  display: inline-grid;
+  place-items: center;
+  background: url('../../../assets/ui-v2/heraldry/crest-frame.svg') center / contain no-repeat;
+  flex-shrink: 0;
+}
+
+/* 3-Level Progressive Causal Tooltip */
+body.ui-v2 #ui-tooltip,
+body.ui-v2 .ui-tooltip {
+  position: fixed;
+  z-index: var(--z-tooltip);
+  max-width: min(370px, calc(100vw - 16px));
+  padding: var(--sp-3);
+  border-radius: var(--r-md);
+  background: linear-gradient(170deg, #161A22 0%, #0C0E13 100%);
+  border: 1px solid var(--brass);
+  color: var(--text-main);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.78);
+  font-size: 12px;
+  line-height: 1.48;
+  pointer-events: none;
+}
+body.ui-v2 #ui-tooltip.locked,
+body.ui-v2 .ui-tooltip.locked {
+  pointer-events: auto;
+  border-color: var(--brass-bright);
+}
+body.ui-v2 .ui-tooltip .tip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding-bottom: var(--sp-1);
+  margin-bottom: var(--sp-2);
+  border-bottom: 1px solid rgba(182, 139, 69, 0.25);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--brass-bright);
+}
+body.ui-v2 .ui-tooltip .tip-summary {
+  color: var(--text-main);
+  font-weight: 600;
+}
+body.ui-v2 .ui-tooltip .tip-detail {
+  margin-top: var(--sp-2);
+  padding-top: var(--sp-2);
+  border-top: 1px dashed rgba(183, 170, 145, 0.22);
+  color: #DDD0B6;
+  font-size: 11.5px;
+}
+body.ui-v2 .ui-tooltip .tip-rule {
+  margin-top: var(--sp-2);
+  padding: var(--sp-2);
+  border-radius: var(--r-sm);
+  background: rgba(17, 21, 19, 0.65);
+  border: 1px solid rgba(182, 139, 69, 0.22);
+  color: var(--text-muted);
+  font-size: 11px;
+}
+body.ui-v2 .ui-tooltip .tip-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+}
+body.ui-v2 .ui-tooltip .tip-actions button {
+  padding: 4px 9px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--brass-hairline);
+  background: #241918;
+  color: var(--text-main);
+  font-size: 11px;
+  font-weight: 600;
+}
+body.ui-v2 .ui-tooltip .tip-actions button:hover {
+  border-color: var(--brass-bright);
+}
+
+/* Dispatch & Severity Badges */
+body.ui-v2 .ui-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+body.ui-v2 .ui-badge.urgent {
+  background: rgba(139, 47, 43, 0.26);
+  color: #F4B3AB;
+  border: 1px solid rgba(212, 107, 92, 0.6);
+}
+body.ui-v2 .ui-badge.decision {
+  background: rgba(182, 139, 69, 0.22);
+  color: var(--brass-bright);
+  border: 1px solid var(--brass-hairline);
+}
+body.ui-v2 .ui-badge.opportunity {
+  background: rgba(78, 92, 58, 0.34);
+  color: #D2E3B6;
+  border: 1px solid rgba(143, 179, 114, 0.5);
+}
+
+/* Unified Toast */
+body.ui-v2 #toast.toast {
+  background: linear-gradient(180deg, #1A1E26 0%, #0E1015 100%);
+  border: 1px solid var(--brass);
+  border-radius: var(--r-md);
+  color: var(--text-main);
+  box-shadow: var(--shadow-chrome);
+}

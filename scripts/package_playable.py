@@ -22,7 +22,7 @@ keep += ['assets/favicon.svg','assets/court-theme.css','assets/court-compass.svg
 keep += [str(p.relative_to(ROOT)) for p in (ROOT/'assets/branding').rglob('*') if p.is_file()]
 audio_subfolders = ('audio/sfx/kenney',) if COMMERCIAL_CLEAN else ('audio/music', 'audio/sfx')
 runtime_art = ('battle/0ad', 'battle/arenas', 'battle/characters', 'battle/sprites', 'game-art',
-               *audio_subfolders, 'terrain', 'ui/parchment', 'ui-v2')
+               *audio_subfolders, 'terrain', 'ui/parchment', 'ui-v2', 'three/basis')
 keep += [str(p.relative_to(ROOT)) for subfolder in runtime_art
          for p in (ROOT/'assets'/subfolder).rglob('*') if p.is_file()]
 keep += ['assets/audio/sfx/kenney_impact-sounds-LICENSE.txt','assets/audio/sfx/kenney_interface-sounds-LICENSE.txt']

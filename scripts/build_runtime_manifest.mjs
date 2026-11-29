@@ -31,6 +31,7 @@ const RUNTIME_PREFIXES = [
  'assets/battle/sprites/',
  'assets/ui/parchment/',
  'assets/ui-v2/',
+ 'assets/three/basis/',
  'assets/audio/sfx/kenney/',
  'assets/audio/sfx/kenney_impact-sounds-LICENSE.txt',
  'assets/audio/sfx/kenney_interface-sounds-LICENSE.txt',

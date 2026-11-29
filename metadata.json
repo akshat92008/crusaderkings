@@ -1,0 +1,6 @@
+{
+  "name": "Reign 1450",
+  "description": "Grand-strategy dynasty, causal economy, power blocs, multi-clause diplomacy, Living Capital, and tactical battlefield simulation set in 1450.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

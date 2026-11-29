@@ -861,7 +861,7 @@ export class BattleGame {
           if (g.side === holdSide) moveCard(g, { x: g.x, z: Math.min(-24, -Math.abs(g.z) - 8) });
         }
       }
-      this.camera.distance = this.ctx?.isThreeBattle ? 68 : 105;
+      this.camera.distance = this.ctx?.isThreeBattle ? 48 : 105;
     }
     this.selected = 0;
     this.selectedGroupId = this.groups[0]?.side === 'attacker' ? this.groups[0].id : null;
@@ -900,7 +900,7 @@ export class BattleGame {
         return;
       }
       this.cameraGoal = null;
-      this.camera.distance = clamp(this.camera.distance + e.deltaY * 0.065, 35, 165);
+      this.camera.distance = clamp(this.camera.distance + e.deltaY * 0.065, 24, 145);
     };
     this._onContext = e => e.preventDefault();
     this._onDown = e => {
@@ -1201,8 +1201,8 @@ export class BattleGame {
 
   getCamera() {
     const c = this.camera, y = c.yaw, d = c.distance;
-    const pitch = this.ctx?.isThreeBattle ? 0.48 : 0.72;
-    const spread = this.ctx?.isThreeBattle ? 0.78 : 0.68;
+    const pitch = this.ctx?.isThreeBattle ? 0.34 : 0.72;
+    const spread = this.ctx?.isThreeBattle ? 0.88 : 0.68;
     const eye = [c.target[0] + Math.sin(y) * d * spread, c.target[1] + d * pitch, c.target[2] + Math.cos(y) * d * spread];
     return { eye, target: c.target };
   }
@@ -1680,7 +1680,8 @@ export class BattleGame {
         }
       } else {
         const t = p.t;
-        instance(obj, mix(p.sx, p.tx, t), 0.8 + Math.sin(t * Math.PI) * 3, mix(p.sz, p.tz, t), 0.1, 0.1, 0.6, C.arrow);
+        const arcH = 1.0 + Math.sin(t * Math.PI) * 3.8;
+        instance(obj, mix(p.sx, p.tx, t), arcH, mix(p.sz, p.tz, t), 0.14, 0.14, 1.35, C.arrow);
       }
     }
 
@@ -1827,47 +1828,55 @@ export class BattleGame {
       const count = g.routed ? 0 : Math.max(0, Math.round(g.troops ?? maxT * clamp(g.life / Math.max(1, g.initialLife || 100), 0, 1)));
       const hpFrac = clamp((g.life || 0) / Math.max(1, g.initialLife || 100), 0, 1);
       const moraleFrac = clamp((g.morale || 0) / 100, 0, 1);
-      const bw = 62;
+      const bw = 46;
       const bx = pt[0] - bw / 2;
-      const by = pt[1] - 24;
+      const by = pt[1] - 18;
 
+      // Slim diegetic heraldic pennant badge (no opaque bulky rectangle over 3D troops)
       ctx.save?.();
-      ctx.fillStyle = isSel ? 'rgba(30, 38, 32, 0.88)' : 'rgba(11, 22, 24, 0.78)';
-      ctx.fillRect(bx - 3, by - 13, bw + 6, 30);
-      ctx.strokeStyle = isSel ? '#f3d69b' : (g.side === 'attacker' ? 'rgba(112, 184, 214, 0.65)' : 'rgba(216, 108, 86, 0.65)');
+      ctx.fillStyle = isSel ? 'rgba(28, 24, 16, 0.86)' : 'rgba(13, 21, 22, 0.72)';
+      ctx.beginPath?.();
+      ctx.moveTo?.(bx - 4, by - 11);
+      ctx.lineTo?.(bx + bw + 4, by - 11);
+      ctx.lineTo?.(bx + bw + 4, by + 2);
+      ctx.lineTo?.(pt[0], by + 6);
+      ctx.lineTo?.(bx - 4, by + 2);
+      ctx.closePath?.();
+      ctx.fill?.();
+      ctx.strokeStyle = isSel ? '#f3d69b' : (g.side === 'attacker' ? '#6eb8c4' : '#d46458');
       ctx.lineWidth = isSel ? 1.8 : 1;
-      ctx.strokeRect(bx - 3, by - 13, bw + 6, 30);
+      ctx.stroke?.();
 
-      // Unit badge + troop count
-      ctx.fillStyle = '#f2ead9';
-      ctx.font = 'bold 10px monospace';
+      // Faction diamond pip + Unit badge + count
+      ctx.fillStyle = g.side === 'attacker' ? '#e4c37e' : '#d46458';
+      ctx.fillRect(bx - 1, by - 8, 4, 7);
+      ctx.fillStyle = '#f5ecd7';
+      ctx.font = 'bold 9.5px system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(`${badge} ${count}`, pt[0], by - 2);
+      ctx.fillText(`${badge} ${count}`, pt[0] + 2, by - 1);
 
-      // HP bar (green for allied, red for hostile)
-      ctx.fillStyle = '#1b2626';
-      ctx.fillRect(bx, by + 2, bw, 5);
-      ctx.fillStyle = g.side === 'attacker' ? '#58c477' : '#d9574b';
-      ctx.fillRect(bx, by + 2, bw * hpFrac, 5);
-
-      // Morale bar (gold/amber)
-      ctx.fillStyle = '#1b2626';
-      ctx.fillRect(bx, by + 9, bw, 4);
+      // Compact HP & Morale micro-hairlines tucked cleanly under pennant
+      ctx.fillStyle = '#141c1d';
+      ctx.fillRect(bx, by + 7, bw, 3);
+      ctx.fillStyle = g.side === 'attacker' ? '#63c97f' : '#dc5b4e';
+      ctx.fillRect(bx, by + 7, bw * hpFrac, 3);
+      ctx.fillStyle = '#141c1d';
+      ctx.fillRect(bx, by + 11, bw, 2.5);
       ctx.fillStyle = moraleFrac > 0.35 ? '#ecc365' : '#d98236';
-      ctx.fillRect(bx, by + 9, bw * moraleFrac, 4);
+      ctx.fillRect(bx, by + 11, bw * moraleFrac, 2.5);
 
-      // Status tag pills
+      // Status tag callout
       const rawFlags = g.statusFlags && g.statusFlags.length ? g.statusFlags : (g.routed ? ['ROUT'] : []);
       const flags = (g.encircled && !g.routed && !rawFlags.includes('ENCIRCLED') ? ['ENCIRCLED', ...rawFlags] : rawFlags).slice(0, 2);
       if (flags.length) {
         const label = flags.map(f => f === 'HIGH_GROUND' ? 'HIGH' : f).join(' · ');
         const primaryColor = tagColors[flags[0]] || '#d6c09a';
         const pillW = Math.max(bw + 4, Math.ceil(label.length * 5.2) + 8);
-        ctx.fillStyle = 'rgba(10, 18, 20, 0.84)';
-        ctx.fillRect(pt[0] - pillW / 2, by + 18, pillW, 11);
+        ctx.fillStyle = 'rgba(10, 16, 17, 0.78)';
+        ctx.fillRect(pt[0] - pillW / 2, by + 16, pillW, 10);
         ctx.fillStyle = primaryColor;
-        ctx.font = 'bold 8px monospace';
-        ctx.fillText(label, pt[0], by + 26);
+        ctx.font = 'bold 8px system-ui, sans-serif';
+        ctx.fillText(label, pt[0], by + 23.5);
       }
       ctx.restore?.();
     }

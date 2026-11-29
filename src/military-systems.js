@@ -248,14 +248,14 @@ export function isWinterMonth(g){
  return m===11||m===0||m===1;
 }
 
-export function supplyLineStatus(g,world,army){
+export function supplyLineStatus(g,world,army,index=null){
  if(!army)return {connected:false,distance:Infinity,source:null,supplyLimit:180};
  const owner=army.owner,prov=army.province;
  const friendlyCtrl=id=>controller(g,id)===owner&&g.provinces[id]?.owner===owner;
  const canTraverse=id=>controller(g,id)===owner||fieldContingentSupports(g,army,controller(g,id))||mayEnterWithAccess(g,owner,id);
- const route=supplyRoute(world,prov,friendlyCtrl,canTraverse,4);
+ const route=supplyRoute(world,prov,friendlyCtrl,canTraverse,4,index);
  const p=g.provinces[prov];
- const terrainMod=terrainCombatModifiers(world?.provinces?.find(x=>x.id===prov)?.terrain||p?.terrain||'plains');
+ const terrainMod=terrainCombatModifiers((index?index.get(prov):world?.provinces?.find(x=>x.id===prov))?.terrain||p?.terrain||'plains');
  const dev=Math.max(1,p?.development||1),fort=Math.max(0,p?.buildings?.fort||0);
  const supplyLimit=Math.round((160+dev*24+fort*45)*terrainMod.supply);
  return {connected:route.connected,distance:route.distance,source:route.source,supplyLimit};
@@ -497,23 +497,36 @@ export function militaryAction(g,world,action,id,extra){
   return ok(`${spec.count} ${extra} added to standing retinue.`);
  }
  if(action==='specialize'){const d=REGIMENTS[extra];if(!d||!regimentOptions(g,g.player).includes(extra))return no('Regiment unavailable to this military tradition.');const used=Object.entries(r.regiments).filter(([k])=>REGIMENTS[k].type===d.type).reduce((n,[,v])=>n+v,0),n=Math.min(30,(a[d.type]||0)-used);if(n<10||f.treasury<d.cost||(p?.owner!==g.player||controller(g,a.province)!==g.player))return no('Need 10 untrained troops, gold and a friendly holding.');f.treasury-=d.cost;r.regiments[extra]=(r.regiments[extra]||0)+n;return ok(n+' troops trained as '+d.name+'.');}
- if(action==='engine'){
-  if(!homeMilitaryUnlocked(g,g.player,extra))return no('Research this siege technology in Hometown first.');
-  const d=ENGINES[extra];if(!d||r.engines[extra]>=3||p?.owner!==g.player||controller(g,a.province)!==g.player||f.treasury<d.cost)return no('Need a friendly settlement and gold; maximum three of each engine.');
-  if(extra==='bombard'&&!['gunpowder','janissary','pike','chivalry'].includes(militaryDoctrine(f).id))return no('Bombards unavailable to this doctrine.');
-  const home=homeEngineQuote(g,g.player,d);
-  if(home){if(!spendHomeEngineMaterials(g,g.player,d))return no('Need '+home.price.wood+' wood and '+home.price.iron+' iron in Hometown reserves.');}
-  else {if(!local||local.stock.tools<d.tools||local.stock.timber<d.timber)return no('Need local tools and timber.');local.stock.tools-=d.tools;local.stock.timber-=d.timber;}
-  f.treasury-=d.cost;r.engines[extra]++;return ok(d.name+' constructed.');
- }
+ if(action==='engine')return equipSiegeEngine(g,g.player,id,extra);
  if(action==='dismiss-commander'){r.commander=null;return ok('Commander relieved of duty.');}
- if(action==='commander'){const c=g.politics.people[extra];if(!eligibleCommander(g,a,extra)||Object.entries(g.military.armies).some(([key,v])=>key!==id&&v.commander===extra&&g.armies[key]))return no('Select an available adult character from your court.');r.commander=extra;return ok(c.name+' appointed commander. Martial skill '+c.skills.martial+'.');}
+ if(action==='commander'){const c=g.politics.people[extra];if(!eligibleCommander(g,a,extra)||Object.entries(g.military.armies).some(([key,v])=>key!==id&&v.commander===extra&&g.armies[key]))return no('Select an available adult character from your court.');r.commander=extra;if(c&&c.role!=='landed')c.role='commander';return ok(c.name+' appointed commander. Martial skill '+c.skills.martial+'.');}
  if(action==='resupply'){if(size(a)<=0||p?.owner!==g.player||controller(g,a.province)!==g.player||!local||f.treasury<65||local.stock.grain<8||g.turn-r.lastResupply<1)return no('Need friendly land, 65 gold and 8 grain; once per month.');f.treasury-=65;local.stock.grain-=8;r.supply=cap(r.supply+35,0,100);r.fatigue=cap(r.fatigue-15,0,100);r.lastResupply=g.turn;return ok('Army resupplied.');}
  return no('Unknown military order.');
 }
 
+export function equipSiegeEngine(g,realm,id,kind){
+ const a=g.armies[id],f=g.factions[realm],d=ENGINES[kind];
+ if(!a||a.owner!==realm||a.contingent||embarked(g,id)||!d||!f)return no('Choose a friendly field army and engine.');
+ if(!homeMilitaryUnlocked(g,realm,kind))return no('Research this siege technology in Hometown first.');
+ const p=g.provinces[a.province],local=g.economy?.provinces[a.province],r=syncRegiments(g,a);
+ if(r.engines[kind]>=3||p?.owner!==realm||controller(g,a.province)!==realm||f.treasury<d.cost)
+  return no('Need a friendly settlement and gold; maximum three of each engine.');
+ if(kind==='bombard'&&!['gunpowder','janissary','pike','chivalry'].includes(militaryDoctrine(f).id))return no('Bombards unavailable to this doctrine.');
+ const home=homeEngineQuote(g,realm,d);
+ if(home){
+  if(!spendHomeEngineMaterials(g,realm,d))return no('Need '+home.price.wood+' wood and '+home.price.iron+' iron in Hometown reserves.');
+ }else{
+  if(!local||local.stock.tools<d.tools||local.stock.timber<d.timber)return no('Need local tools and timber.');
+  local.stock.tools-=d.tools;
+  local.stock.timber-=d.timber;
+ }
+ f.treasury-=d.cost;
+ r.engines[kind]++;
+ return ok(d.name+' constructed.');
+}
+
 export function onArmyMarch(g,a){
- initMilitary(g);
+ if(!g.military)initMilitary(g);
  const r=syncRegiments(g,a);
  r.supply=cap(r.supply-9,0,100);
  r.fatigue=cap(r.fatigue+8,0,100);
@@ -556,6 +569,7 @@ export function tickMilitary(g,world){
  }
 
  const winter=isWinterMonth(g);
+ const index=new Map((world?.provinces||[]).map(p=>[p.id,p]));
  for(const a of Object.values(g.armies)){
   const r=syncRegiments(g,a),p=g.provinces[a.province],l=g.economy?.provinces[a.province];
   const friendly=(controller(g,a.province)===a.owner||fieldContingentSupports(g,a,controller(g,a.province)))&&!embarked(g,a.id);
@@ -564,8 +578,8 @@ export function tickMilitary(g,world){
   if(total<=0){r.commander=null;continue;}
 
   const eff=armyReadiness(g,a).supplyEfficiency||1;
-  const line=world?.provinces?.length?supplyLineStatus(g,world,a):{connected:friendly,distance:friendly?0:Infinity,supplyLimit:240};
-  const terrain=world?.provinces?.find(x=>x.id===a.province)?.terrain||p?.terrain||'plains';
+  const line=world?.provinces?.length?supplyLineStatus(g,world,a,index):{connected:friendly,distance:friendly?0:Infinity,supplyLimit:240};
+  const terrain=index.get(a.province)?.terrain||p?.terrain||'plains';
   const terrMod=terrainCombatModifiers(terrain);
   const demand=Math.max(2,Math.ceil(total/90));
   const winterPenalty=winter?(friendly?0:Math.round(3*terrMod.winterAttrition)):0;
@@ -597,11 +611,6 @@ export function tickMilitary(g,world){
    if(!r.commander){
     const candidates=commanderCandidates(g,a.id),marshal=g.politics.realms[a.owner]?.council?.marshal;
     r.commander=(candidates.find(c=>c.id===marshal)||candidates[0])?.id??null;
-   }
-   if(friendly&&l&&l.stock.tools>=4&&l.stock.timber>=8&&!r.engines.ram){
-    g.factions[a.owner].treasury-=150;
-    l.stock.tools-=4;l.stock.timber-=8;
-    r.engines.ram=1;
    }
   }
  }

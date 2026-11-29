@@ -1,0 +1,98 @@
+{
+  "source": "codepawl/0ad-art-glb (Wildfire Games 0 A.D., CC BY-SA 3.0)",
+  "families": {
+    "europe": {
+      "townHall": "assets/hometown/0ad/structures-britons-civic-centre.glb",
+      "house": "assets/hometown/0ad/structures-britons-house.glb",
+      "barracks": "assets/hometown/0ad/structures-britons-barracks.glb",
+      "farm": "assets/hometown/0ad/structures-britons-farmstead.glb",
+      "market": "assets/hometown/0ad/structures-britons-market.glb",
+      "church": "assets/hometown/0ad/structures-britons-temple.glb",
+      "smithy": "assets/hometown/0ad/structures-romans-blacksmith.glb",
+      "granary": "assets/hometown/0ad/structures-britons-storehouse.glb",
+      "fort": "assets/hometown/0ad/structures-britons-fortress.glb",
+      "tower": "assets/hometown/0ad/structures-britons-wooden-tower.glb",
+      "wall": "assets/hometown/0ad/structures-britons-wall-long.glb",
+      "gate": "assets/hometown/0ad/structures-britons-wall-gate.glb"
+    },
+    "mediterranean": {
+      "townHall": "assets/hometown/0ad/structures-romans-civic-centre.glb",
+      "house": "assets/hometown/0ad/structures-romans-house.glb",
+      "barracks": "assets/hometown/0ad/structures-romans-barracks.glb",
+      "farm": "assets/hometown/0ad/structures-romans-farmstead.glb",
+      "market": "assets/hometown/0ad/structures-romans-market.glb",
+      "church": "assets/hometown/0ad/structures-romans-temple.glb",
+      "smithy": "assets/hometown/0ad/structures-romans-blacksmith.glb",
+      "granary": "assets/hometown/0ad/structures-romans-storehouse.glb",
+      "fort": "assets/hometown/0ad/structures-romans-fortress.glb",
+      "tower": "assets/hometown/0ad/structures-romans-siege-wall-tower.glb",
+      "wall": "assets/hometown/0ad/structures-romans-siege-wall-long.glb",
+      "gate": "assets/hometown/0ad/structures-romans-siege-wall-gate.glb"
+    },
+    "india": {
+      "townHall": "assets/hometown/0ad/structures-mauryas-civil-centre.glb",
+      "house": "assets/hometown/0ad/structures-mauryas-house.glb",
+      "barracks": "assets/hometown/0ad/structures-mauryas-barracks.glb",
+      "farm": "assets/hometown/0ad/structures-mauryas-farmstead.glb",
+      "market": "assets/hometown/0ad/structures-mauryas-market.glb",
+      "church": "assets/hometown/0ad/structures-mauryas-temple.glb",
+      "smithy": "assets/hometown/0ad/structures-mauryas-blacksmith.glb",
+      "granary": "assets/hometown/0ad/structures-mauryas-storehouse.glb",
+      "fort": "assets/hometown/0ad/structures-mauryas-fortress.glb",
+      "palace": "assets/hometown/0ad/structures-mauryas-palace.glb",
+      "wall": "assets/hometown/0ad/structures-mauryas-wall-long.glb",
+      "gate": "assets/hometown/0ad/structures-mauryas-wall-gate.glb"
+    },
+    "persia": {
+      "townHall": "assets/hometown/0ad/structures-persians-civil-centre.glb",
+      "house": "assets/hometown/0ad/structures-persians-house.glb",
+      "barracks": "assets/hometown/0ad/structures-persians-barracks.glb",
+      "farm": "assets/hometown/0ad/structures-persians-farmstead.glb",
+      "market": "assets/hometown/0ad/structures-persians-market.glb",
+      "church": "assets/hometown/0ad/structures-persians-temple.glb",
+      "smithy": "assets/hometown/0ad/structures-persians-blacksmith.glb",
+      "granary": "assets/hometown/0ad/structures-persians-storehouse.glb",
+      "fort": "assets/hometown/0ad/structures-persians-fortress.glb",
+      "palace": "assets/hometown/0ad/structures-persians-palace.glb",
+      "tower": "assets/hometown/0ad/structures-persians-scout-tower.glb"
+    },
+    "east_asia": {
+      "townHall": "assets/hometown/0ad/structures-han-civil-centre.glb",
+      "house": "assets/hometown/0ad/structures-han-house.glb",
+      "barracks": "assets/hometown/0ad/structures-han-barracks.glb",
+      "farm": "assets/hometown/0ad/structures-han-farmstead.glb",
+      "market": "assets/hometown/0ad/structures-han-market.glb",
+      "church": "assets/hometown/0ad/structures-han-temple.glb",
+      "smithy": "assets/hometown/0ad/structures-persians-blacksmith.glb",
+      "granary": "assets/hometown/0ad/structures-han-storehouse.glb",
+      "fort": "assets/hometown/0ad/structures-han-fortress.glb",
+      "tower": "assets/hometown/0ad/structures-han-tower-large.glb",
+      "wall": "assets/hometown/0ad/structures-han-wall-long.glb",
+      "gate": "assets/hometown/0ad/structures-han-wall-gate.glb"
+    },
+    "africa": {
+      "townHall": "assets/hometown/0ad/structures-kushites-civic-centre-kush.glb",
+      "house": "assets/hometown/0ad/structures-kushites-house.glb",
+      "barracks": "assets/hometown/0ad/structures-kushites-barracks.glb",
+      "farm": "assets/hometown/0ad/structures-kushites-farmstead.glb",
+      "market": "assets/hometown/0ad/structures-kushites-market.glb",
+      "church": "assets/hometown/0ad/structures-kushites-temple.glb",
+      "smithy": "assets/hometown/0ad/structures-kushites-blacksmith.glb",
+      "granary": "assets/hometown/0ad/structures-kushites-storehouse.glb",
+      "fort": "assets/hometown/0ad/structures-kushites-fortress.glb",
+      "tower": "assets/hometown/0ad/structures-kushites-defense-tower-stone.glb"
+    }
+  },
+  "arenaProps": {
+    "geology-temp-cliffs-a": "assets/battle/0ad/environment/geology-temp-cliffs-a.glb",
+    "geology-stone-desert-furrowed-cliff": "assets/battle/0ad/environment/geology-stone-desert-furrowed-cliff.glb",
+    "geology-stone-mediterranean-greek-furrowed-cliff": "assets/battle/0ad/environment/geology-stone-mediterranean-greek-furrowed-cliff.glb",
+    "geology-stone-savanna-furrowed-cliff": "assets/battle/0ad/environment/geology-stone-savanna-furrowed-cliff.glb",
+    "structures-persians-lamassu-ruin": "assets/battle/0ad/environment/structures-persians-lamassu-ruin.glb",
+    "structures-spartans-sentry-tower": "assets/battle/0ad/environment/structures-spartans-sentry-tower.glb",
+    "structures-kushites-outpost-stone": "assets/battle/0ad/environment/structures-kushites-outpost-stone.glb",
+    "structures-special-palisade-bamboo-long": "assets/battle/0ad/environment/structures-special-palisade-bamboo-long.glb",
+    "structures-special-palisade-bamboo-tower": "assets/battle/0ad/environment/structures-special-palisade-bamboo-tower.glb",
+    "structures-britons-wooden-tower": "assets/battle/0ad/environment/structures-britons-wooden-tower.glb"
+  }
+}

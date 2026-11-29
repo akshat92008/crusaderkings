@@ -77,7 +77,7 @@ const TERRAIN_COLORS={highlands:'#8b7b59',forest:'#5d7c53',desert:'#d4b36f',plai
 function areaOf(geo){if(!geo)return 0;const ring=geo.type==='Polygon'?geo.coordinates[0]:geo.type==='MultiPolygon'?geo.coordinates[0]?.[0]:null;if(!ring)return 0;let total=0;for(let j=0;j<ring.length;j++){const a=ring[j],b=ring[(j+1)%ring.length];total+=a[0]*b[1]-b[0]*a[1];}return Math.abs(total)/2;}
 function centerOf(geo){const points=geo?.type==='Polygon'?geo.coordinates[0]:geo?.type==='MultiPolygon'?geo.coordinates[0]?.[0]:[];if(!points?.length)return [0,0];let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;for(const [x,y] of points){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}return [(x0+x1)/2,(y0+y1)/2];}
 
-const MAP_MODES=['political','vassals','diplomacy','dynasty','duchies','dejure','government','opinion','revolt','economy','control','trade','epidemics','terrain','culture','religion','historical'];
+const MAP_MODES=['political','vassals','diplomacy','dynasty','duchies','dejure','government','opinion','revolt','economy','control','trade','supply','forts','coalitions','epidemics','culture','religion','terrain','historical'];
 const GOVERNMENT_COLORS={
  feudal:'#4f7bb5',centralized:'#6a62ad',imperial:'#d6a742',sultanate:'#499665',
  republic:'#bf4b4b',steppe:'#ba8444',military:'#5b7180',shogunate:'#c7633e',
@@ -376,6 +376,21 @@ export class CampaignMap{
    return (ti.blocked?'BLOCKADED PORT':ti.tradeCenter?'TRADE HUB':ti.isPort?'SEA PORT':'INLAND')+(ti.tradePartner?' · TREATY':'');
   }
   if(this.mode==='epidemics'){const epi=g?.heritage?.epidemics?.[p.id]||g?.provinces?.[p.id]?.epidemic;return epi?epi.name||'OUTBREAK':'HEALTHY';}
+  if(this.mode==='supply'){
+   const lim=g?.operationalWar?.provinceSupply?.[p.id]??Math.round(240+(g?.provinces?.[p.id]?.population||15)*4.5+(g?.provinces?.[p.id]?.development||1)*36);
+   const winter=[10,11,0,1].includes(g?.month||0);
+   return `SUPPLY ${lim}${winter?' · WINTER':''}`;
+  }
+  if(this.mode==='forts'){
+   const lv=g?.provinces?.[p.id]?.buildings?.fort||0;
+   const zoc=g?.operationalWar?.fortZoc?.[p.id]||[];
+   return lv>0?`FORT LV.${lv}`:zoc.length?`FORT ZOC (${zoc.length})`:'UNFORTIFIED';
+  }
+  if(this.mode==='coalitions'){
+   const ae=Math.round(g?.operationalWar?.ae?.[owner]||0);
+   const coal=g?.operationalWar?.coalitions?.[owner];
+   return coal?`COALITION TARGET · AE ${ae}`:ae>=20?`HIGH AE ${ae}`:`AE ${ae}`;
+  }
   return g?.factions?.[owner]?.name||g?.independentPolities?.[p.id]?.name||'Independent';
  }
  _rawBaseColor(p){
@@ -421,6 +436,25 @@ export class CampaignMap{
    const epi=g?.heritage?.epidemics?.[p.id]||g?.provinces?.[p.id]?.epidemic;
    return epi?'#b84863':heatColor((g?.provinces?.[p.id]?.unrest||0)/6,[111,141,123],[164,116,96]);
   }
+  if(this.mode==='supply'){
+   const lim=g?.operationalWar?.provinceSupply?.[p.id]??Math.round(240+(g?.provinces?.[p.id]?.population||15)*4.5+(g?.provinces?.[p.id]?.development||1)*36);
+   return heatColor(Math.min(1,Math.max(0,(lim-140)/650)),[176,72,62],[68,158,108]);
+  }
+  if(this.mode==='forts'){
+   const lv=g?.provinces?.[p.id]?.buildings?.fort||0;
+   const zoc=g?.operationalWar?.fortZoc?.[p.id]||[];
+   if(lv>=2)return '#d4a33b';
+   if(lv===1)return '#4b8fa8';
+   if(zoc.length)return '#355f6b';
+   return '#4f5a59';
+  }
+  if(this.mode==='coalitions'){
+   const ae=g?.operationalWar?.ae?.[owner]||0;
+   const coal=g?.operationalWar?.coalitions?.[owner];
+   if(coal)return '#b83c36';
+   if(Object.values(g?.operationalWar?.coalitions||{}).some(c=>c.members?.includes(owner)))return '#4c8eab';
+   return heatColor(Math.min(1,ae/60),[82,118,98],[204,132,58]);
+  }
   return g?.factions?.[owner]?.color||this.ownerColors[owner]||'#b4b09a';
  }
  provinceColor(p){
@@ -448,6 +482,9 @@ export class CampaignMap{
   if(this.mode==='control')return {title:'Baron Seats & Fortifications',items:[{label:'Stronghold & Barons',color:'#3d9894'},{label:'Organized County',color:'#789c78'},{label:'Lightly Held',color:'#8e6650'},{label:'Sieged / Occupied',color:'#b84b44'}]};
   if(this.mode==='trade')return {title:'Trade & Maritime Network',items:[{label:'Major Trade Hub',color:'#eab848'},{label:'Prosperous / Port',color:'#369e8e'},{label:'Hinterland',color:'#686054'},{label:'Blockaded Port',color:'#b84949'}]};
   if(this.mode==='epidemics')return {title:'Pestilence & Health',items:[{label:'Healthy',color:'#6f8d7b'},{label:'Outbreak',color:'#b84863'}]};
+  if(this.mode==='supply')return {title:'Supply Limits & Winter',items:[{label:'Abundant Supply (750+)',color:'#449e6c'},{label:'Moderate Supply',color:'#b2964e'},{label:'Low Supply / Attrition Risk',color:'#b0483e'}]};
+  if(this.mode==='forts')return {title:'Forts & Zones of Control',items:[{label:'Major Fortress (Lv.2+)',color:'#d4a33b'},{label:'Frontier Fort (Lv.1)',color:'#4b8fa8'},{label:'Fort ZoC Screened',color:'#355f6b'},{label:'Unfortified',color:'#4f5a59'}]};
+  if(this.mode==='coalitions')return {title:'AE & Defensive Coalitions',items:[{label:'Coalition Target',color:'#b83c36'},{label:'Coalition Member',color:'#4c8eab'},{label:'Elevated AE',color:'#cc843a'},{label:'Peaceful',color:'#527662'}]};
   const counts=new Map();
   for(const p of this.world.provinces){const cat=this.provinceCategory(p);counts.set(cat,(counts.get(cat)||0)+1);}
   const top=[...counts.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,6);
@@ -479,6 +516,13 @@ export class CampaignMap{
   if(this.mode==='diplomacy'||this.mode==='opinion')this.lastGpuStateSig='';
   this.render();
  }
+ highlightTarget(target){
+  const next=target&&target.id?target:null;
+  if(this.highlighted?.kind===next?.kind&&this.highlighted?.id===next?.id)return;
+  this.highlighted=next;
+  this.render();
+ }
+ clearHighlight(){if(this.highlighted){this.highlighted=null;this.render();}}
  setMarchOrigin(id){this.marchOrigin=id;this.render();}
  setContextHighlight(ids=[]){const next=new Set(ids),key=[...next].sort().join('|');if(key===(this.contextHighlightKey||''))return;this.contextHighlight=next;this.contextHighlightKey=key;this.render();}
  focus(lon,lat,z=2.6){this.zoom=clamp(z,bounds.minZoom,bounds.maxZoom);this.panX=-lon*this.scale();this.panY=lat*this.scale()*this.compression;this.render();}
@@ -859,6 +903,18 @@ export class CampaignMap{
   const selected=this.visualWorld.provinces.find(p=>p.id===this.selected);
   if(selected){c.beginPath();drawGeoPath(c,selected.geometry,project);c.lineWidth=2.6;c.strokeStyle='#ffe79e';c.stroke();}
   if(this.hover&&this.hover.id!==this.selected){c.beginPath();drawGeoPath(c,this.hover.geometry,project);c.lineWidth=1.8;c.strokeStyle='rgba(255,232,168,.82)';c.stroke();}
+  if(this.highlighted){
+   const hl=this.highlighted;
+   const targets=hl.kind==='realm'
+    ?this.visualWorld.provinces.filter(p=>(this.game?.provinces?.[p.id]?.owner??p.owner)===hl.id)
+    :this.visualWorld.provinces.filter(p=>p.id===hl.id);
+   if(targets.length){
+    c.save();c.beginPath();
+    for(const tp of targets)drawGeoPath(c,tp.geometry,project);
+    c.fillStyle='rgba(228,195,126,0.22)';c.fill('evenodd');
+    c.lineWidth=2.4;c.strokeStyle='#f7dc94';c.stroke();c.restore();
+   }
+  }
 
   // Interactive march range & curved arrows always drawn cleanly on top
   if(this.marchOrigin&&this.game){

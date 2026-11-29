@@ -3,6 +3,7 @@ import {unionPartners} from './personal-unions.js';
 import {REGIMENTS,initMilitary,onArmyMarch,syncRegiments} from './military-systems.js';
 import {controller} from './campaign-war.js';
 import {allianceTerms,nonAggressionTerms} from './ck2-deep-systems.js';
+import {recordDiplomaticBreach,recordDiplomaticHonor} from './treaty-negotiation.js';
 export {allianceTerms,nonAggressionTerms};
 
 // Explicit diplomatic treaties, Alliance Call-to-Arms, Guarantees, Access, Tribute, Hostages, Marriage Treaties & Coalitions.
@@ -482,6 +483,7 @@ export function callToArms(g,world,realm,w,ally){
   if(g.factions[realm]?.treaties?.[ally]==='alliance')delete g.factions[realm].treaties[ally];
   g.factions[ally].prestige=Math.max(0,g.factions[ally].prestige-15);
   g.factions[realm].relations[ally]=cap(relation(g,realm,ally)-35,-100,100);
+  recordDiplomaticBreach(g,ally,'refused Call-to-Arms',16);
   note(g,realm,`${g.factions[ally].name} refused our Call-to-Arms.`);
   return no(`${g.factions[ally].name} declined the Call-to-Arms; alliance broken.`);
  }
@@ -498,6 +500,7 @@ export function callToArms(g,world,realm,w,ally){
   const strength=Math.min(100,Math.max(15,Math.floor(available*.2)));
   d.aid[key]={war:w.id,realm,enemy,donor:ally,strength,until:g.turn+24};
  }
+ recordDiplomaticHonor(g,ally,'honored Call-to-Arms',6);
  note(g,realm,`${g.factions[ally].name} answered our Call-to-Arms against ${g.factions[enemy].name}!`);
  return ok(`${g.factions[ally].name} joined the war on your side.`);
 }
@@ -547,6 +550,7 @@ export function diplomacyAction(g,world,action,id,extra){
   f.prestige=Math.max(0,f.prestige-15);
   f.legitimacy=cap(f.legitimacy-8,0,100);
   o.relations[r]=cap(relation(g,id,r)-30,-100,100);
+  recordDiplomaticBreach(g,r,'repudiated non-aggression pact',18);
   g.conflict.truces[pair(r,id)]=Math.max(g.conflict.truces[pair(r,id)]||0,g.turn+6);
   return ok('Agreement repudiated. Six-month withdrawal period begins.');
  }

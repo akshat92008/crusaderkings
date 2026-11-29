@@ -450,7 +450,7 @@ export function actAgainstNatureStress(g,personId,actionTag,customReason=''){
 }
 const controlled=(g,p)=>humanControlsCharacter(g,p.id)||p.id===g.politics.realms[p.realm]?.ruler&&humanControlsRealm(g,p.realm);
 const bonds=(g,p,q)=>{const b=record(g,p.id).bonds;return b[q.id]??={trust:0,grievance:0,last:-120};};
-function bond(g,p,q,trust,grievance=0){const x=bonds(g,p,q);x.trust=cap(x.trust+trust,-100,100);x.grievance=cap(x.grievance+grievance,0,100);x.last=g.turn;}
+function bond(g,p,q,trust,grievance=0){const x=bonds(g,p,q);x.trust=cap(num(x.trust)+num(trust),-100,100);x.grievance=cap(num(x.grievance)+num(grievance),0,100);x.last=g.turn;}
 function relation(g,p,q,amount){changeOpinion(g,p.id,q.id,amount);bond(g,p,q,amount,amount<0?-amount:0);bond(g,q,p,amount,amount<0?-amount:0);const r=g.chronicles?.relationships?.[pair(p.id,q.id)];if(r)r.last=g.turn;}
 function goal(g,p,kind,target=null){const x=record(g,p.id);let q=x.goal;if(!q||q.kind!==kind||q.target!==target||q.status!=='active'){q=x.goal={kind,target,started:g.turn,progress:0,status:'active'};}return q;}
 function complete(g,p,kind,target,amount=1,threshold=3){const x=record(g,p.id),q=goal(g,p,kind,target);q.progress+=amount;if(q.progress>=threshold){q.status='completed';q.ended=g.turn;x.goals[kind]=(x.goals[kind]||0)+1;if(x.goals[kind]<=3){x.influence=cap(x.influence+3,0,100);p.influence=x.influence;}p.prestige=num(p.prestige)+4;note(g,p,p.name+' achieved a personal ambition: '+kind+'.','goal',target);}}

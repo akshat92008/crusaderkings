@@ -4,8 +4,9 @@ import {renderEconomy, renderTrade} from '../kingdom-ui.js';
 import {INNOVATIONS, researchOptions, researchPointsPerQuarter, RESEARCH_COMMISSION_COST} from '../identity-systems.js';
 import {controller} from '../campaign-war.js';
 import {MONTHS, POLICY} from '../simulation.js';
+import {renderCausalEconomyPanel} from './grand-strategy-panels.js';
 
-const pages = {treasury:'Treasury', ledger:'Provinces', trade:'Trade', research:'Research', management:'Production & construction'};
+const pages = {treasury:'Treasury', markets:'8 Goods & Debt', ledger:'Provinces', trade:'Trade', research:'Research', management:'Production & construction'};
 const columns = {name:'Province', development:'Development', population:'Population', output:'Output', shortage:'Shortage'};
 const preferences = new WeakMap();
 const number = new Intl.NumberFormat('en', {maximumFractionDigits:1});
@@ -83,7 +84,7 @@ function treasury(g, stats) {
   : [['Provincial taxes',stats.taxIncome],['Treaty revenue',stats.trade],['Trade posts and local commerce',stats.tradePosts],['Army and navy upkeep',-stats.upkeep]];
  return '<div class="royal-cash"><span>Royal treasury</span><strong>'+fmt(g.factions[g.player].treasury)+' <small>gold</small></strong><span>'+signed(stats.balance)+'g monthly operating balance</span></div>'+historyChart(g)+
  '<h3>Monthly accounts</h3><dl class="royal-accounts">'+lines.map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+signed(value)+'g</dd></div>').join('')+'</dl><p class="smallnote">Authoritative monthly ledger (purchases, loans and shipments apply immediately).</p>'+
- '<label class="royal-tax">Tax policy <select class="policy-select" data-policy="tax">'+POLICY.tax.map((name,i)=>'<option value="'+i+'"'+(g.factions[g.player].policies.tax===i?' selected':'')+'>'+name+'</option>').join('')+'</select></label><p class="smallnote">Changing policy costs 80g. Higher taxes raise income and unrest.</p>';
+ '<label class="royal-tax">Tax policy <select class="policy-select" data-policy="tax">'+POLICY.tax.map((name,i)=>'<option value="'+i+'"'+(g.factions[g.player].policies.tax===i?' selected':'')+'>'+name+'</option>').join('')+'</select></label><p class="smallnote">Changing policy costs 80g. Higher taxes raise income and unrest.</p><button type="button" class="rowbtn" data-economy-page="markets">Open 8 Strategic Goods Market &amp; Fiscal Crisis Levers →</button>';
 }
 
 function trade(g,world,esc) {
@@ -136,7 +137,7 @@ function research(g,esc) {
 export function renderRoyalEconomy(g, world, esc, stats) {
  const state = preferencesFor(g);
  current = {g,world,state,esc};
- const views = {treasury:()=>treasury(g,stats), ledger:()=>ledger(g,world,state,esc), trade:()=>trade(g,world,esc), research:()=>research(g,esc), management:()=>renderEconomy(g,world,esc)};
+ const views = {treasury:()=>treasury(g,stats), markets:()=>renderCausalEconomyPanel(g,esc), ledger:()=>ledger(g,world,state,esc), trade:()=>trade(g,world,esc), research:()=>research(g,esc), management:()=>renderEconomy(g,world,esc)};
  return '<section class="royal-economy"><header class="royal-economy-hero"><img src="'+eventArt('merchant',g.player)+'" alt=""><h2>Royal economy</h2></header><nav aria-label="Economy sections">'+Object.entries(pages).map(([id,name])=>'<button type="button" data-economy-page="'+id+'" aria-pressed="'+(state.page===id)+'">'+name+'</button>').join('')+'</nav>'+views[state.page]()+'</section>';
 }
 

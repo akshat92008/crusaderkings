@@ -1,5 +1,5 @@
 /* Sovereign: 1450 — Crusader Kings II Manuscript, Aged-Parchment, Walnut & Brushed-Iron UI */
-@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&family=Crimson+Text:ital,wght@0,400;0,600;0,700;1,400&family=Inter:wght@400;500;600;700&display=swap');
+/* Local Royal Cartographer typography tokens loaded from src/ui/v2/tokens.css (zero external requests) */
 
 :root{
  --bg:#120d0a;
@@ -290,7 +290,7 @@ body.in-campaign .topbar .brand{display:none}
 }
 .quick-nav details{margin-left:auto}
 #outliner-list{
- background:linear-gradient(rgba(232,217,183,.96),rgba(214,194,150,.96)),url('ui/parchment/parchmentBasic.webp') center/cover;
+ background:linear-gradient(rgba(232,217,183,.96),rgba(214,194,150,.96));
  border:2px solid #8c6934;
  border-radius:4px;
  color:var(--ink);
@@ -389,7 +389,7 @@ body.in-campaign .topbar .brand{display:none}
  padding:5px 10px;
 }
 .map-legend-overlay{
- background:linear-gradient(rgba(235,221,189,.95),rgba(218,199,158,.95)),url('ui/parchment/parchmentBasic.webp') center/cover;
+ background:linear-gradient(rgba(235,221,189,.95),rgba(218,199,158,.95));
  border:2px solid #8a6835;
  color:var(--ink);
  box-shadow:0 6px 18px rgba(0,0,0,.7);
@@ -498,9 +498,7 @@ body.in-campaign .topbar .brand{display:none}
 
 /* Scrollable Illuminated Parchment Interior */
 .tab-content,.inspector{
- background:
-  linear-gradient(rgba(236,222,188,.93),rgba(222,202,158,.94)),
-  url('ui/parchment/parchmentBasic.webp') center/420px repeat;
+ background:linear-gradient(rgba(236,222,188,.93),rgba(222,202,158,.94));
  color:var(--ink);
  font-family:'Crimson Text',Georgia,serif;
  padding:12px 14px 18px;
@@ -516,7 +514,7 @@ body.in-campaign .topbar .brand{display:none}
  font-size:11px;
 }
 .emptyselection{
- background:linear-gradient(rgba(236,222,188,.93),rgba(222,202,158,.94)),url('ui/parchment/parchmentBasic.webp') center/cover;
+ background:linear-gradient(rgba(236,222,188,.93),rgba(222,202,158,.94));
  color:var(--ink);
  height:100%;
 }
@@ -983,9 +981,7 @@ details.province-section .rule,
 
 /* CK2 Character Sheet & 5 Color-Coded Attributes */
 .character-hero{
- background:
-  linear-gradient(rgba(239,225,193,.88),rgba(222,202,158,.92)),
-  url('ui/parchment/parchmentFolded.webp') center/cover!important;
+ background:linear-gradient(rgba(239,225,193,.88),rgba(222,202,158,.92))!important;
  border:2px solid #967138!important;
  padding:12px!important;
 }
@@ -1077,8 +1073,7 @@ details.province-section .rule,
   radial-gradient(circle at calc(100% - 12px) 12px,#f0ce7c 0,#b28338 3.5px,#4e351a 5px,transparent 5.5px),
   radial-gradient(circle at 12px calc(100% - 12px),#f0ce7c 0,#b28338 3.5px,#4e351a 5px,transparent 5.5px),
   radial-gradient(circle at calc(100% - 12px) calc(100% - 12px),#f0ce7c 0,#b28338 3.5px,#4e351a 5px,transparent 5.5px),
-  linear-gradient(rgba(241,229,197,.95),rgba(224,203,157,.96)),
-  url('ui/parchment/parchmentAncient.webp') center/cover;
+  linear-gradient(rgba(241,229,197,.95),rgba(224,203,157,.96));
  border:3px solid #8a642e;
  outline:1px solid rgba(138,100,46,.38);
  outline-offset:-10px;
@@ -1409,9 +1404,7 @@ body.in-battle .topbar,body.in-battle .mobile-thumb-bar{pointer-events:none}
 .battle-units .unitcard .unithealth{background:#140d09;border:1px solid #6b502a}
 .battle-units .unitcard .unithealth span{background:linear-gradient(90deg,#689f54,#b7da7f)}
 .resultcard{
- background:
-  linear-gradient(rgba(239,225,193,.96),rgba(220,199,153,.96)),
-  url('ui/parchment/parchmentAncient.webp') center/cover;
+ background:linear-gradient(rgba(239,225,193,.96),rgba(220,199,153,.96));
  border:3px solid #9c753a;
  color:var(--ink);
  box-shadow:0 0 0 4px #241810,0 24px 65px rgba(0,0,0,.9);

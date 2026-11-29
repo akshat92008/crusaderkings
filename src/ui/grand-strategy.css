@@ -888,3 +888,493 @@ body:has(#hometown-screen:not([hidden])) .toast.visible {
     bottom: calc(82px + env(safe-area-inset-bottom));
   }
 }
+
+/* ==========================================================================
+   11. DEEP GRAND STRATEGY CAUSAL PANELS (ECONOMY · BLOCS · TREATIES · BATTLE)
+   ========================================================================== */
+.gs-panel {
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid var(--gs-brass-hairline);
+  border-top: 2px solid var(--gs-brass);
+  border-radius: 5px;
+  background: linear-gradient(165deg, rgba(20, 40, 45, 0.92), rgba(11, 23, 26, 0.96));
+  color: var(--gs-ivory);
+}
+.gs-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.gs-header h3 {
+  margin: 0 0 2px;
+  font-size: 14px;
+}
+.gs-subhead {
+  margin: 12px 0 6px;
+  font-family: var(--gs-font-display);
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gs-brass-bright);
+}
+.gs-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 3px;
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  border: 1px solid var(--gs-brass-subtle);
+  background: rgba(16, 33, 37, 0.9);
+  color: var(--gs-ivory);
+  font-variant-numeric: tabular-nums;
+}
+.gs-badge.gs-good { border-color: rgba(78, 140, 94, 0.65); background: rgba(29, 64, 41, 0.85); color: #bce3c3; }
+.gs-badge.gs-warn { border-color: rgba(219, 150, 64, 0.65); background: rgba(74, 52, 20, 0.85); color: #f6d598; }
+.gs-badge.gs-danger { border-color: rgba(204, 92, 79, 0.72); background: rgba(82, 29, 25, 0.9); color: #f8c6be; }
+.gs-up { color: #9ad6a5; }
+.gs-down { color: #ee9e92; }
+.gs-warn-text { color: #f0ca82; }
+.gs-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.gs-kpi {
+  padding: 6px 8px;
+  border: 1px solid var(--gs-brass-subtle);
+  border-radius: 4px;
+  background: rgba(10, 21, 24, 0.85);
+}
+.gs-kpi small {
+  display: block;
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--gs-muted);
+}
+.gs-kpi strong {
+  font-size: 13.5px;
+  color: var(--gs-ivory);
+  font-variant-numeric: tabular-nums;
+}
+.gs-goods-table td, .gs-goods-table th {
+  font-size: 11.5px;
+  padding: 5px 6px;
+}
+.gs-levers, .gs-blocs-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.gs-lever {
+  padding: 7px 8px;
+  border: 1px solid var(--gs-brass-subtle);
+  border-radius: 4px;
+  background: rgba(10, 21, 24, 0.7);
+}
+.gs-bloc-card {
+  padding: 8px 10px;
+  border: 1px solid var(--gs-brass-subtle);
+  border-radius: 4px;
+  background: rgba(11, 23, 27, 0.82);
+}
+.gs-bloc-card.is-dominant {
+  border-color: var(--gs-brass);
+  box-shadow: inset 3px 0 0 var(--gs-brass);
+}
+.gs-bloc-head {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  margin-bottom: 5px;
+}
+.gs-bloc-head em {
+  font-style: normal;
+  font-size: 10px;
+  color: var(--gs-brass-bright);
+}
+.gs-bar {
+  height: 5px;
+  background: rgba(255, 255, 255, 0.09);
+  border-radius: 2px;
+  overflow: hidden;
+  margin-bottom: 6px;
+}
+.gs-bar > i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--gs-brass-deep), var(--gs-brass-bright));
+}
+.gs-btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+.gs-btn-row .rowbtn {
+  flex: 1 1 auto;
+  width: auto;
+  margin: 0;
+  padding: 5px 7px;
+  font-size: 11px;
+}
+.gs-clauses-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0;
+}
+.gs-clause-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.gs-clauses-grid .rowbtn.is-selected {
+  border-color: var(--gs-brass-bright);
+  background: linear-gradient(180deg, #29494e, #1a3136);
+  color: var(--gs-brass-bright);
+}
+.gs-breakdown-list, .gs-fc-list, .gs-grievance-list {
+  list-style: none;
+  margin: 6px 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11.5px;
+}
+.gs-breakdown-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 7px;
+  border-radius: 3px;
+  background: rgba(9, 19, 22, 0.72);
+  border: 1px solid rgba(200, 159, 76, 0.14);
+}
+.ui-v2 #management-panel .rule.gs-forecast-card,
+.gs-forecast-card {
+  border-left: 3px solid var(--gs-brass) !important;
+  background: linear-gradient(165deg, rgba(20, 40, 45, 0.96), rgba(11, 23, 26, 0.99)) !important;
+  background-image: linear-gradient(165deg, rgba(20, 40, 45, 0.96), rgba(11, 23, 26, 0.99)) !important;
+  color: var(--gs-ivory) !important;
+  padding: 10px 12px !important;
+}
+.gs-policy-fc {
+  margin-top: 6px;
+  color: #e4d4b4;
+}
+
+/* ==========================================================================
+   12. UNIFIED LUXURY OBSIDIAN SLATE + ENGRAVED BRASS SYSTEM (ZERO PARCHMENT CLASH)
+   ========================================================================== */
+.game-art-icon.game-art-svg {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  background: none !important;
+  color: var(--gs-brass-bright);
+  flex-shrink: 0;
+}
+.game-art-icon.game-art-svg svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+#quick-nav.chronicle-nav .game-art-icon.game-art-svg {
+  width: 20px;
+  height: 20px;
+}
+.topresources .resicon .game-art-icon.game-art-svg {
+  width: 17px;
+  height: 17px;
+}
+
+/* Unified Obsidian Interior across Management Drawer, Province Drawer, Outliner & Legend */
+.ui-v2 #management-panel .tab-content,
+.ui-v2 #province-drawer .inspector,
+.ui-v2 #province-drawer .emptyselection {
+  background: linear-gradient(180deg, #0f1f24 0%, #0b171b 100%) !important;
+  color: var(--gs-ivory) !important;
+  font-family: var(--gs-font-ui) !important;
+}
+.ui-v2 #outliner-list,
+.ui-v2 .map-legend-overlay {
+  background: linear-gradient(165deg, rgba(19, 38, 43, 0.97), rgba(10, 21, 24, 0.98)) !important;
+  border: 1px solid var(--gs-brass-hairline) !important;
+  border-top: 2px solid var(--gs-brass) !important;
+  color: var(--gs-ivory) !important;
+}
+.ui-v2 .outliner-group h4,
+.ui-v2 .map-legend-overlay b {
+  color: var(--gs-brass-bright) !important;
+  border-bottom-color: var(--gs-brass-subtle) !important;
+}
+.ui-v2 .outliner-row {
+  color: var(--gs-ivory) !important;
+  border-bottom-color: rgba(200, 159, 76, 0.16) !important;
+}
+.ui-v2 .outliner-row small {
+  color: var(--gs-muted) !important;
+}
+
+/* Crisp High-Contrast Typography across ALL 22 Management Tabs & Province Inspector */
+.ui-v2 #management-panel .tab-content h1,
+.ui-v2 #management-panel .tab-content h2,
+.ui-v2 #management-panel .tab-content h3,
+.ui-v2 #management-panel .tab-content h4,
+.ui-v2 #province-drawer .inspector h2,
+.ui-v2 #province-drawer .inspector h3,
+.ui-v2 #province-drawer .emptyselection h2 {
+  color: #f6eedc !important;
+  font-family: var(--gs-font-display) !important;
+}
+.ui-v2 #management-panel .tab-content .sectiontitle,
+.ui-v2 #province-drawer .inspector .sectiontitle,
+.ui-v2 #management-panel .tab-content .label,
+.ui-v2 #province-drawer .inspector .eyebrow {
+  color: var(--gs-brass-bright) !important;
+  border-bottom-color: var(--gs-brass-hairline) !important;
+}
+.ui-v2 #management-panel .tab-content .paragraph,
+.ui-v2 #province-drawer .inspector .paragraph,
+.ui-v2 #management-panel .tab-content .smallnote,
+.ui-v2 #province-drawer .inspector .smallnote,
+.ui-v2 #province-drawer .emptyselection p,
+.ui-v2 #province-drawer .inspector .owner,
+.ui-v2 #management-panel .tab-content p,
+.ui-v2 #management-panel .tab-content label,
+.ui-v2 #management-panel .tab-content dt,
+.ui-v2 #management-panel .tab-content dd,
+.ui-v2 #management-panel .tab-content li {
+  color: #dcd4c2 !important;
+}
+.ui-v2 #management-panel .tab-content strong,
+.ui-v2 #management-panel .tab-content b,
+.ui-v2 #province-drawer .inspector strong,
+.ui-v2 #province-drawer .inspector b {
+  color: #faf3e4 !important;
+}
+.ui-v2 #management-panel .tab-content .up,
+.ui-v2 #province-drawer .inspector .up {
+  color: #9ad6a5 !important;
+}
+.ui-v2 #management-panel .tab-content .down,
+.ui-v2 #province-drawer .inspector .down {
+  color: #f2a498 !important;
+}
+.ui-v2 #management-panel .tab-content .character-link,
+.ui-v2 #province-drawer .inspector .character-link {
+  color: #f0cf84 !important;
+  text-decoration-color: rgba(240, 207, 132, 0.45) !important;
+}
+.ui-v2 #management-panel .tab-content .character-link:hover,
+.ui-v2 #province-drawer .inspector .character-link:hover {
+  color: #fff0c2 !important;
+}
+
+/* Unified Obsidian Cards, Rules, Facts, Subholdings, Details, Inputs & Buttons */
+.ui-v2 #management-panel .rule,
+.ui-v2 #province-drawer .rule,
+.ui-v2 #management-panel .realm-overview,
+.ui-v2 #province-drawer .fact,
+.ui-v2 #province-drawer .subholding-card,
+.ui-v2 #province-drawer .province-section,
+.ui-v2 #management-panel .character-hero,
+.ui-v2 #management-panel .house-head,
+.ui-v2 #management-panel .statlist,
+.ui-v2 #management-panel .chronicle-journal,
+.ui-v2 #management-panel .chronicle-day {
+  background: linear-gradient(165deg, rgba(22, 43, 48, 0.92), rgba(12, 25, 29, 0.96)) !important;
+  border: 1px solid rgba(200, 159, 76, 0.28) !important;
+  border-radius: 5px !important;
+  color: var(--gs-ivory) !important;
+}
+.ui-v2 #management-panel .character-hero h2,
+.ui-v2 #management-panel .character-hero p {
+  color: var(--gs-ivory) !important;
+}
+.ui-v2 #management-panel .trait-chip {
+  background: rgba(200, 159, 76, 0.14) !important;
+  border-color: rgba(200, 159, 76, 0.42) !important;
+  color: #f4e6c6 !important;
+}
+.ui-v2 #province-drawer .subholding-summary {
+  background: rgba(200, 159, 76, 0.12) !important;
+  border-color: rgba(200, 159, 76, 0.35) !important;
+  color: #f4e6c6 !important;
+}
+.ui-v2 #province-drawer .subholding-head b,
+.ui-v2 #province-drawer .fact b,
+.ui-v2 #province-drawer .fact label {
+  color: var(--gs-ivory) !important;
+}
+.ui-v2 #province-drawer .fact label {
+  color: var(--gs-brass-bright) !important;
+}
+.ui-v2 #management-panel details > summary,
+.ui-v2 #province-drawer details > summary {
+  color: #f4dfac !important;
+  font-family: var(--gs-font-display);
+}
+.ui-v2 #management-panel .priority-detail,
+.ui-v2 #management-panel .rowbtn,
+.ui-v2 #province-drawer .rowbtn,
+.ui-v2 #province-drawer .btnblock,
+.ui-v2 #province-drawer .building-grid button {
+  background: linear-gradient(180deg, #1f393f, #13252a) !important;
+  color: #f4ecd9 !important;
+  border: 1px solid rgba(200, 159, 76, 0.42) !important;
+  border-radius: 4px;
+}
+.ui-v2 #management-panel .priority-detail:hover:not(:disabled),
+.ui-v2 #management-panel .rowbtn:hover:not(:disabled),
+.ui-v2 #province-drawer .rowbtn:hover:not(:disabled),
+.ui-v2 #province-drawer .btnblock:hover:not(:disabled),
+.ui-v2 #province-drawer .building-grid button:hover:not(:disabled) {
+  background: linear-gradient(180deg, #2a4b53, #1a3339) !important;
+  border-color: #e7c882 !important;
+  color: #fff6e0 !important;
+}
+.ui-v2 #management-panel .rowbtn.negative {
+  background: linear-gradient(180deg, #54221d, #361512) !important;
+  border-color: rgba(204, 92, 79, 0.65) !important;
+  color: #ffe3db !important;
+}
+.ui-v2 #management-panel .select,
+.ui-v2 #management-panel .policy-select,
+.ui-v2 #management-panel input[type="search"],
+.ui-v2 #management-panel input[type="text"],
+.ui-v2 #province-drawer .select {
+  background: #0b191c !important;
+  color: #f4ecd9 !important;
+  border: 1px solid rgba(200, 159, 76, 0.45) !important;
+}
+.ui-v2 #management-panel .royal-ledger th {
+  background: rgba(18, 36, 40, 0.96) !important;
+  color: #e7c882 !important;
+}
+.ui-v2 #management-panel .royal-ledger td {
+  color: #f1e8d6 !important;
+}
+.ui-v2 #management-panel .royal-cash strong {
+  color: #f0ca7d !important;
+}
+
+/* Guarantee crisp high-contrast ivory/gold ink inside dark obsidian grand-strategy panels */
+.ui-v2 #management-panel .gs-panel,
+.ui-v2 .gs-panel,
+.ui-v2 #management-panel .gs-forecast-card {
+  color: #f4ecd9 !important;
+}
+.ui-v2 .gs-panel h3,
+.ui-v2 .gs-panel h4,
+.ui-v2 .gs-panel strong,
+.ui-v2 .gs-panel b,
+.ui-v2 .gs-forecast-card b {
+  color: #f4ecd9 !important;
+}
+.ui-v2 .gs-panel .gs-subhead,
+.ui-v2 .gs-panel .gs-bloc-head em {
+  color: #e7c882 !important;
+}
+.ui-v2 .gs-panel p,
+.ui-v2 .gs-panel .smallnote,
+.ui-v2 .gs-panel small,
+.ui-v2 .gs-panel li,
+.ui-v2 .gs-panel span,
+.ui-v2 .gs-forecast-card .smallnote,
+.ui-v2 .gs-forecast-card p {
+  color: #d7cebc !important;
+}
+.ui-v2 .gs-panel .gs-up,
+.ui-v2 .gs-forecast-card .gs-up,
+.ui-v2 .gs-forecast-card .gs-up li {
+  color: #9ad6a5 !important;
+}
+.ui-v2 .gs-panel .gs-down,
+.ui-v2 .gs-forecast-card .gs-down,
+.ui-v2 .gs-forecast-card .gs-down li {
+  color: #f2a498 !important;
+}
+.ui-v2 .gs-panel .gs-warn-text,
+.ui-v2 .gs-forecast-card .gs-warn-text li {
+  color: #f0ca82 !important;
+}
+.ui-v2 .gs-panel .gs-kpi small {
+  color: #aebcb4 !important;
+}
+.ui-v2 .gs-panel .gs-kpi strong {
+  color: #f7efe0 !important;
+}
+.ui-v2 .gs-panel .gs-goods-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: rgba(8, 18, 21, 0.85) !important;
+  color: #f4ecd9 !important;
+}
+.ui-v2 .gs-panel .gs-goods-table th {
+  background: rgba(18, 36, 40, 0.96) !important;
+  color: #e7c882 !important;
+  border-bottom: 1px solid rgba(200, 159, 76, 0.35);
+  text-align: left;
+}
+.ui-v2 .gs-panel .gs-goods-table td {
+  color: #f1e8d6 !important;
+  border-bottom: 1px solid rgba(200, 159, 76, 0.14);
+  font-variant-numeric: tabular-nums;
+}
+.ui-v2 .gs-panel .rowbtn.is-selected {
+  background: linear-gradient(180deg, #35584a, #213c34) !important;
+  border-color: #e7c882 !important;
+  color: #ffe8ad !important;
+}
+
+/* Featured Great Power Asymmetric Flavor & Guided Crisis Cards */
+.gp-flavor-panel {
+  border-left: 3px solid var(--gs-brass-bright) !important;
+}
+.gp-decision-card {
+  padding: 8px 10px;
+  border: 1px solid rgba(200, 159, 76, 0.28);
+  border-radius: 4px;
+  background: rgba(9, 19, 22, 0.78);
+  margin-top: 6px;
+}
+.gp-passive-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 6px 0;
+}
+
+/* Keep Title Screen CTA comfortably above the fold at 1440x900 */
+#start-screen .reign-start-card {
+  padding: clamp(16px, 2.2vh, 26px) clamp(18px, 2.4vw, 30px) !important;
+}
+#start-screen .reign-masthead h1 {
+  font-size: clamp(42px, 5vw, 64px) !important;
+  margin: 0 0 8px !important;
+}
+#start-screen .startselectors {
+  margin-top: 8px !important;
+}
+#start-screen .start-faction-info {
+  padding: 7px 0 !important;
+  margin: 8px 0 4px !important;
+}
+#start-screen #start-new.goldbtn.primary {
+  margin-top: 10px !important;
+  padding: 11px 16px !important;
+}

@@ -156,53 +156,116 @@ const NAME_POOLS = {
   ],
   titles: ['Voivode','Boyar','Hetman','Prince','Marshal']
  },
- Asia: {
+ 'India & Deccan': {
   male: [
-   'Abbas','Akbar','Akira','Alauddin','Alptegin','Ananda','Arjun','Arslan','Ashoka','Aziz',
-   'Babur','Bahram','Baji','Balaji','Baibars','Chandra','Cheng','Daichi','Dara','Devraj',
-   'Farhad','Farid','Firoz','Gautam','Ghazi','Govind','Habib','Haider','Hakim','Hamza',
-   'Harish','Harsha','Haruki','Hasan','Hideaki','Hidetora','Hiroshi','Humayun','Husein','Ibrahim',
-   'Iltutmish','Imad','Iskandar','Ismail','Jafar','Jahan','Jai','Jalal','Jamshed','Jian',
-   'Jin','Kaito','Kamal','Karim','Kazuo','Kenji','Khalid','Khosrow','Kiran','Krishna',
-   'Kublai','Lakshman','Liang','Madhav','Mahmud','Malik','Manmohan','Mansur','Masoud','Meiji',
-   'Minoru','Mirza','Mohan','Murad','Mustafa','Nadir','Nagarjun','Naoki','Narayan','Nasir',
-   'Noboru','Nur','Omar','Osman','Parvez','Pratap','Prithvi','Qasim','Qutb','Raghav',
-   'Rajendra','Ranjit','Rashid','Rohan','Rostam','Ryu','Saad','Sadiq','Saladin','Salim',
-   'Samar','Sanjay','Selim','Shahrukh','Sher','Shingen','Shinji','Shivaji','Siddharth','Sikandar',
-   'Suleiman','Surya','Takeda','Tariq','Tatsuo','Timur','Tughril','Uday','Umar','Vikram',
-   'Wei','Xiao','Yash','Yasuo','Yoritomo','Yuan','Yusuf','Zafar','Zahir','Zayd','Zhi'
+   'Mallikarjuna','Krishnadeva','Harihara','Bukka','Devaraya','Narasimha','Vikramaditya','Rajendra','Prithviraj','Pratap',
+   'Shivaji','Harsha','Arjun','Ashoka','Surya','Madhava','Narayana','Lakshmana','Raghava','Siddhartha',
+   'Govinda','Bhima','Rajaraja','Kulothunga','Naravarman','Bhoja','Harischandra','Mahendra','Udayaditya','Devapala',
+   'Ramachandra','Vijayasena','Lakshmanasena','Ananta','Kalyan','Devraj','Gautam','Harish','Indra','Jai',
+   'Kiran','Krishna','Madhav','Manmohan','Mohan','Nagarjun','Rohan','Ranjit','Samar','Sanjay','Uday','Vikram','Yash'
   ],
   female: [
-   'Aarti','Aasha','Aiko','Aisha','Akane','Akira','Alia','Amina','Amrita','Ananya',
-   'Anika','Anjali','Anju','Anuradha','Aruna','Asiya','Asma','Ayaka','Ayako','Azadeh',
-   'Banu','Chandni','Chandra','Chie','Chiyo','Dalal','Deepa','Devi','Divya','Dunya',
-   'Emi','Etsuko','Farah','Farida','Fatima','Fawzia','Firoza','Fumiko','Gauri','Gayatri',
-   'Geeta','Gulnar','Habiba','Hafsa','Halima','Hana','Hanako','Haruka','Harumi','Hina',
-   'Huma','Indira','Jahanara','Jamila','Jaya','Kajal','Kalpana','Kamala','Kanika','Kaori',
-   'Karima','Kasumi','Kavita','Khadija','Kiran','Keiko','Kumiko','Laila','Lakshmi','Laleh',
-   'Lata','Latifa','Layla','Leila','Li','Lin','Lina','Madhavi','Mahbuba','Mahin',
-   'Mai','Mala','Malika','Manisha','Mariam','Mayumi','Meera','Meher','Mei','Mihoko',
-   'Mina','Mirabai','Misaki','Miyuki','Mohini','Mumtaz','Munira','Nadia','Nadine','Nafisa',
-   'Naila','Nalini','Namrata','Nandini','Naomi','Nargis','Nasrin','Natsumi','Neela','Neha',
-   'Nidhi','Niloufar','Nisha','Noor','Noriko','Nur','Padma','Parvati','Priya','Purnima',
-   'Qamar','Rabia','Radha','Rani','Rashida','Razia','Rekha','Ren','Ritu','Rohini',
-   'Roshni','Rukhsar','Rumi','Saba','Sabina','Sadia','Safiya','Sakura','Salma','Samira',
-   'Sana','Sandhya','Sangeeta','Sarita','Satsuki','Seema','Shabnam','Shahnaz','Shakuntala','Shalini',
-   'Shanti','Shirin','Shizuka','Sita','Sneha','Sonia','Soraya','Suhaila','Sulochana','Sumiko',
-   'Sunita','Surya','Tara','Tarana','Tomoko','Uma','Urmila','Usha','Vandana','Vasudha',
-   'Vidya','Wei','Xin','Yael','Yamini','Yasmin','Yoko','Yuki','Yumi','Zahra','Zainab','Zarina','Zoya'
+   'Aarti','Aasha','Amrita','Ananya','Anika','Anjali','Anju','Anuradha','Aruna','Chandni',
+   'Chandra','Deepa','Devi','Divya','Gauri','Gayatri','Geeta','Indira','Jaya','Kajal',
+   'Kalpana','Kamala','Kanika','Kavita','Kiran','Lakshmi','Lata','Madhavi','Mala','Manisha',
+   'Meera','Mirabai','Mohini','Namrata','Nandini','Neela','Neha','Nidhi','Nisha','Padma',
+   'Parvati','Priya','Purnima','Radha','Rani','Rekha','Ritu','Rohini','Roshni','Sandhya',
+   'Sangeeta','Sarita','Seema','Shakuntala','Shalini','Shanti','Sita','Sneha','Sulochana','Sunita',
+   'Surya','Tara','Uma','Urmila','Usha','Vandana','Vasudha','Vidya','Yamini'
   ],
   surnames: [
-   'al-Mansur','al-Rashid','al-Din','al-Mulk','al-Nasser','al-Kamil','al-Zahir','al-Aziz','Ashikaga','Babar',
-   'Barlas','Beg','Bhonsle','Chauhan','Chola','Date','Deccan','Farooqi','Fujiwara','Ghaznavi',
-   'Ghori','Gupta','Hashemi','Hojo','Hosseini','Ibn Sina','Jahan','Jat','Kachwaha','Karimi',
-   'Kato','Khalji','Khan','Khatri','Khosravi','Koyama','Lodi','Maurya','Minamoto','Mirza',
-   'Mori','Mughal','Nizam','Noor','Oda','Pahlavi','Pala','Pallava','Pandya','Peshwa',
-   'Qajar','Qureshi','Rathore','Safavid','Sakai','Sasan','Seljuk','Sen','Shah','Shimazu',
-   'Shirazi','Shogun','Sindhia','Solanki','Suri','Taira','Takeda','Tang','Timurid','Tokugawa',
-   'Tughlaq','Uesugi','Varma','Yadav','Yamamoto','Zaman','Zhao','Zhu'
+   'Sangama','Saluva','Tuluva','Chola','Pandya','Pallava','Chalukya','Hoysala','Rashtrakuta','Chauhan',
+   'Rathore','Sisodia','Parmar','Solanki','Jadeja','Tomara','Yadava','Kadamba','Kakatiya','Gajapati',
+   'Pala','Sena','Varma','Nayaka','Peshwa','Bhonsle','Sindhia','Gaekwad','Gupta','Maurya','Kachwaha','Khatri'
   ],
-  titles: ['Emir','Bey','Sardar','General','Commander']
+  titles: ['Senapati','Dandanayaka','Nayaka','Maharajkumar','Commander']
+ },
+ 'Islamic & Persian': {
+  male: [
+   'Mehmed','Bayezid','Murad','Selim','Suleiman','Osman','Orhan','Mahmud','Ahmad','Babur',
+   'Humayun','Akbar','Shahrukh','Ismail','Abbas','Tahmasp','Timur','Alauddin','Firoz','Ghiyas',
+   'Sikandar','Iskandar','Nasir','Qutb','Ibrahim','Yusuf','Tariq','Khalid','Saladin','Hasan',
+   'Husayn','Mansur','Farhad','Khosrow','Rostam','Bahram','Jafar','Jahan','Jalal','Jamshed',
+   'Kamal','Karim','Masoud','Mirza','Nadir','Qasim','Rashid','Sadiq','Saad','Zafar',
+   'Zahir','Zayd','Abbas','Alptegin','Arslan','Aziz','Baibars','Dara','Farid','Ghazi','Habib','Haider','Hakim','Hamza','Husein','Iltutmish','Imad','Malik','Omar','Parvez','Salim','Sher','Tughril','Umar'
+  ],
+  female: [
+   'Aisha','Alia','Amina','Asiya','Asma','Azadeh','Banu','Dalal','Dunya','Farah',
+   'Farida','Fatima','Fawzia','Firoza','Gulnar','Habiba','Hafsa','Halima','Huma','Jahanara',
+   'Jamila','Karima','Khadija','Laila','Laleh','Latifa','Layla','Leila','Mahbuba','Mahin',
+   'Malika','Mariam','Meher','Mumtaz','Munira','Nadia','Nafisa','Naila','Nargis','Nasrin',
+   'Niloufar','Noor','Nur','Qamar','Rabia','Rashida','Razia','Rukhsar','Rumi','Saba',
+   'Sabina','Sadia','Safiya','Salma','Samira','Sana','Shabnam','Shahnaz','Shirin','Soraya',
+   'Suhaila','Tarana','Yasmin','Zahra','Zainab','Zarina','Zoya'
+  ],
+  surnames: [
+   'Osmanoglu','Barlas','Timurid','Safavid','Qajar','Seljuk','Ghaznavi','Ghori','Khalji','Tughlaq',
+   'Lodi','Bahmani','Farooqi','Nizam','Qureshi','Hashemi','Shirazi','Khosravi','Mirza','Pahlavi',
+   'Mughal','Karimi','Beg','Khan','al-Mansur','al-Rashid','al-Din','al-Mulk','al-Nasser','al-Kamil','al-Zahir','al-Aziz','Sasan','Hosseini','Zaman','Shah'
+  ],
+  titles: ['Pasha','Emir','Bey','Sardar','Commander']
+ },
+ 'China & Korea': {
+  male: [
+   'Zhu','Jian','Liang','Wei','Cheng','Yuan','Wen','Ming','Xuan','Zheng',
+   'Han','Gao','Shen','Zhou','Wu','Yang','Zhao','Sun','Li','Chen',
+   'Song','Fang','He','Sejong','Yi','Taejo','Jung','Min','Jin','Hyun','Dong','Xiao','Zhi'
+  ],
+  female: [
+   'Li','Lin','Lina','Mei','Wei','Xin','Ren','Hana','Yumi','Jihye',
+   'Sook','Minji','Soojin','Eun','Seoyeon','Yan','Ling','Xiu','Ying','Qing',
+   'Hua','Lan','Lian','Shufen','Meilin','Zhen','Ruolan','Hui','Yue','Chun'
+  ],
+  surnames: [
+   'Zhu','Zhao','Tang','Song','Ming','Han','Chen','Li','Wang','Zhang',
+   'Liu','Yang','Huang','Zhou','Wu','Xu','Sun','Ma','Yi','Kim','Park','Choi','Jeong','Kang','Jo'
+  ],
+  titles: ['General','Marshal','Dudu','Zongbing','Commander']
+ },
+ Japan: {
+  male: [
+   'Yoshimasa','Nobunaga','Hideyoshi','Ieyasu','Kenshin','Shingen','Motonari','Masamune','Yoshihiro','Tadakatsu',
+   'Katsuyori','Takauji','Haruki','Hideaki','Akira','Kenji','Hidetora','Hiroshi','Kazuo','Minoru',
+   'Naoki','Noboru','Ryu','Shinji','Takeda','Tatsuo','Yasuo','Yoritomo','Daichi','Kaito'
+  ],
+  female: [
+   'Aiko','Akane','Ayaka','Ayako','Chie','Chiyo','Emi','Etsuko','Fumiko','Hanako',
+   'Haruka','Harumi','Hina','Kaori','Kasumi','Keiko','Kumiko','Mai','Mayumi','Mihoko',
+   'Misaki','Miyuki','Natsumi','Noriko','Sakura','Satsuki','Shizuka','Sumiko','Tomoko','Yoko','Yuki','Yumi'
+  ],
+  surnames: [
+   'Ashikaga','Minamoto','Taira','Fujiwara','Oda','Tokugawa','Takeda','Uesugi','Hojo','Shimazu',
+   'Mori','Date','Sakai','Yamamoto','Kato','Koyama','Hosokawa','Asakura','Imagawa','Chosokabe'
+  ],
+  titles: ['Taisho','Samurai-Taisho','Shugo','Hatamoto','Commander']
+ },
+ 'Southeast Asia': {
+  male: [
+   'Boromma','Tilok','Naresuan','Kertawijaya','Hayam','Radin','Anawrahta','Bayinnaung','Jayavarman','Ponhea',
+   'Surya','Indra','Chey','Setthathirath','Dewa','Ananda','Sri','Mahendra','Chakri','Thong','Baji','Balaji'
+  ],
+  female: [
+   'Suriyothai','Dara','Chandradevi','Indradevi','Tribhuwana','Gayatri','Suhita','Puteri','Siti','Kanya',
+   'Mali','Ratana','Mala','Nadia','Chandra','Lakshmi','Devi','Surya','Rani','Padmini'
+  ],
+  surnames: [
+   'Suphannaphum','Rajasa','Sukhothai','Ayutthaya','Chakri','Khmer','Angkor','Majapahit','Sunda','Mataram',
+   'Toungoo','Ava','Pegu','Lanxang','Champa','Srivijaya','Vijaya','Lanna'
+  ],
+  titles: ['Senapati','Phraya','Temenggong','War Captain','Commander']
+ },
+ Asia: {
+  male: [
+   'Arjun','Vikram','Raghav','Harsha','Surya','Ibrahim','Mehmed','Murad','Babur','Akbar',
+   'Zhu','Jian','Liang','Yoshimasa','Nobunaga','Anawrahta','Naresuan','Kertawijaya'
+  ],
+  female: [
+   'Ananya','Lakshmi','Meera','Amina','Fatima','Soraya','Yasmin','Mei','Lin','Aiko','Sakura','Suhita','Dara'
+  ],
+  surnames: [
+   'Chola','Pandya','Rathore','Varma','Timurid','Safavid','Seljuk','Khan','Ming','Tang','Ashikaga','Oda','Rajasa'
+  ],
+  titles: ['General','Marshal','Sardar','Commander','Captain']
  },
  Africa: {
   male: [
@@ -380,10 +443,15 @@ export function resolvePoolKey(continent, culture = '', faith = '', realmId = ''
  const r = String(realmId || '').toLowerCase();
  const f = String(faith || '').toLowerCase();
  if (c.includes('norse') || c.includes('nordic') || c.includes('baltic') || r === 'denmark' || r === 'sweden' || r === 'norway') return 'Nordic & Baltic';
- if (c.includes('slav') || c.includes('rus') || c.includes('steppe') || c.includes('hungar') || c.includes('polish') || r === 'muscovy' || r === 'poland' || r === 'lithuania' || r === 'hungary' || r === 'golden_horde') return 'Slavic & Steppe';
- if (c.includes('latin') || c.includes('roman') || c.includes('iberian') || c.includes('italian') || c.includes('greek') || c.includes('byzant') || r === 'venice' || r === 'papacy' || r === 'castile' || r === 'aragon' || r === 'portugal' || r === 'naples') return 'Mediterranean';
- if (continent === 'Asia' || f.includes('islam') || f.includes('sunni') || f.includes('shia') || f.includes('hindu') || f.includes('buddh') || f.includes('confuc') || r === 'ottomans' || r === 'mamluks' || r === 'timurids' || r === 'ming') return 'Asia';
- if (continent === 'Africa' || r === 'mali' || r === 'ethiopia' || r === 'songhai' || r === 'morocco' || r === 'kongo') return 'Africa';
+ if (c.includes('slav') || c.includes('rus') || c.includes('steppe') || c.includes('hungar') || c.includes('polish') || r === 'muscovy' || r === 'poland' || r === 'lithuania' || r === 'hungary' || r === 'golden_horde' || r === 'horde' || r === 'nogai' || r === 'kazakh' || r === 'oirats' || r === 'chagatai') return 'Slavic & Steppe';
+ if (c.includes('latin') || c.includes('roman') || c.includes('iberian') || c.includes('italian') || c.includes('greek') || c.includes('byzant') || r === 'venice' || r === 'papacy' || r === 'castile' || r === 'aragon' || r === 'portugal' || r === 'naples' || r === 'genoa' || r === 'cyprus' || r === 'byzantium') return 'Mediterranean';
+ if (r === 'ashikaga' || r === 'hosokawa' || r === 'oda' || r === 'uesugi' || r === 'shimazu' || r === 'date' || r === 'takeda' || r === 'otomo' || c.includes('japan')) return 'Japan';
+ if (r === 'ming' || r === 'joseon' || r === 'dai-viet' || r === 'tibet' || r === 'taiwan' || r === 'jurchen' || r === 'manchu' || c.includes('chinese') || c.includes('korean') || c.includes('vietnam') || c.includes('tibetan') || c.includes('confuc')) return 'China & Korea';
+ if (r === 'ayutthaya' || r === 'lanxang' || r === 'majapahit' || r === 'sunda' || r === 'khmer' || r === 'hanthawaddy' || r === 'shan' || r === 'brunei' || c.includes('siamese') || c.includes('javanese') || c.includes('lao') || c.includes('sundanese') || c.includes('khmer')) return 'Southeast Asia';
+ if (r === 'ottomans' || r === 'mamluks' || r === 'timurids' || r === 'qara' || r === 'aq-qoyunlu' || r === 'karaman' || r === 'persia' || r === 'safavids' || r === 'delhi' || r === 'bahmani' || r === 'bengal' || r === 'gujarat' || r === 'malwa' || r === 'jaunpur' || r === 'sindh' || r === 'multan' || r === 'morocco' || r === 'zayyanid' || r === 'hafsids' || r === 'fezzan' || r === 'oman' || r === 'bahrain' || r === 'najd' || r === 'rasulids' || r === 'malacca' || f.includes('islam') || f.includes('sunni') || f.includes('shia') || c.includes('ottoman') || c.includes('persian') || c.includes('arab') || c.includes('turk') || c.includes('maghreb') || c.includes('mamluk')) return 'Islamic & Persian';
+ if (r === 'vijayanagara' || r === 'mysore' || r === 'madurai' || r === 'keladi' || r === 'travancore' || r === 'kochi' || r === 'orissa' || r === 'gondwana' || r === 'mewar' || r === 'marwar' || r === 'ceylon' || r === 'assam' || f.includes('hindu') || c.includes('indian') || c.includes('deccan') || c.includes('karnata') || c.includes('maratha') || c.includes('rajput') || c.includes('bengali') || c.includes('gujarati')) return 'India & Deccan';
+ if (continent === 'Asia') return 'India & Deccan';
+ if (continent === 'Africa' || r === 'mali' || r === 'ethiopia' || r === 'songhai' || r === 'kongo' || r === 'kilwa') return 'Africa';
  if (continent === 'North America') return 'North America';
  if (continent === 'South America') return 'South America';
  if (continent === 'Oceania') return 'Oceania';
@@ -529,14 +597,17 @@ export function allocateHouseName(g, opts = {}) {
    return candidate;
   }
  }
- // Cross-pool fallback
- const allSurnames = Object.values(NAME_POOLS).flatMap(p => p.surnames);
- for (let i = 0; i < allSurnames.length; i++) {
-  const seat = allSurnames[(baseSeed + i * 11) % allSurnames.length];
-  const candidate = `House of ${seat}`;
-  if (!reg.usedHouses.has(candidate)) {
-   reg.usedHouses.add(candidate);
-   return candidate;
+ // Same-pool compound House fallback (keeps cultural identity 100% authentic without foreign surnames)
+ for (let i = 0; i < pool.surnames.length; i++) {
+  for (let j = 1; j < pool.surnames.length; j++) {
+   const s1 = pool.surnames[(baseSeed + i * 7) % pool.surnames.length];
+   const s2 = pool.surnames[(baseSeed + i * 7 + j * 11) % pool.surnames.length];
+   if (s1 === s2) continue;
+   const candidate = `House of ${s1}-${s2}`;
+   if (!reg.usedHouses.has(candidate)) {
+    reg.usedHouses.add(candidate);
+    return candidate;
+   }
   }
  }
  const fallback = `House of ${pool.surnames[baseSeed % pool.surnames.length]} ${reg.seq++}`;
@@ -558,7 +629,7 @@ export function allocateCommanderName(g, ownerId, seed = 0) {
   continent: f?.continent,
   culture: f?.culture,
   faith: f?.religion,
-  sex: (hashNameSeed(`${ownerId}:${seed}:sex`) % 9 === 0) ? 'female' : 'male',
+  sex: 'male',
   seed: `cmd:${ownerId}:${seed}:${reg.seq}`
  });
  const titled = `${title} ${base}`;

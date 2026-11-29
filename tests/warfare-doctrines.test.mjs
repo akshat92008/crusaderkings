@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createGame,advanceMonth,snapshot,restoreGame} from '../src/simulation.js';
 import {DOCTRINES,FORMATIONS,militaryDoctrine,startingTroops,armyFormationSlots,combatStatistics,chooseCounterFormation,availableFormations} from '../src/military-doctrines.js';
-import {findInvasionOptions,planEnemyInvasion,progressEnemyInvasions,resolveInvasion,autoResolveInvasion} from '../src/invasions.js';
+import {findInvasionOptions,planEnemyInvasion,progressEnemyInvasions,resolveInvasion} from '../src/invasions.js';
+import {controller,occupation} from '../src/campaign-war.js';
 const world=JSON.parse(readFileSync(new URL('../data/world.json',import.meta.url)));
 
 test('15 military traditions and ten functional tactical formations available',()=>{
@@ -70,13 +71,16 @@ test('a staged enemy attack becomes READY and can be defended in a real battle',
  assert.equal(g.provinces[ready.province].owner,owner);
  assert.equal(g.kingdom.threats.length,0);
 });
-test('failed defense transfers ownership, applies real casualties and moves attacker',()=>{
+test('failed defense creates a formal occupation, applies real casualties and moves attacker',()=>{
  const g=createGame(world,'england');g.kingdom.difficulty='hard';
  const o=findInvasionOptions(g,world)[0],a=g.armies[o.army];a.infantry+=600;
  const t=planEnemyInvasion(g,world);assert.ok(t);
  const eta=t.eta;for(let i=0;i<eta;i++){g.turn++;progressEnemyInvasions(g,world);}
  const outcome=resolveInvasion(g,world,t,{victory:false,attackerRemaining:.25,enemyRemaining:.62});
- assert.ok(outcome.ok);assert.equal(g.provinces[t.province].owner,t.by);
+ assert.ok(outcome.ok);assert.equal(g.provinces[t.province].owner,g.player);
+ assert.equal(controller(g,t.province),t.by);
+ assert.equal(occupation(g,t.province).war,t.war);
+ assert.ok(g.conflict.wars[t.war].battles>0);
  assert.equal(g.armies[t.army].province,t.province);
  assert.equal(g.kingdom.threats.length,0);
 });

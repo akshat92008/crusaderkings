@@ -5,6 +5,7 @@
  * Deterministic, zero Math.random().
  */
 import {hometownModifiers} from './hometown.js';
+import {recordCausalEvent} from './causal-chronicle.js';
 
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const num = n => (Number.isFinite(n) ? n : 0);
@@ -201,6 +202,36 @@ export function crossroadsAction(g, world, type, id = '') {
   rs.progress[id] = 100;
   if (!c.globalUnlocked.includes(id)) c.globalUnlocked.push(id);
   f.prestige = num(f.prestige) + 12;
+
+  // Immediate cross-system political & narrative ripple across estates
+  const rPol = g.causalPolitics?.realms?.[realm];
+  if (rPol?.blocs) {
+   if (id === 'gunpowder_foundry') {
+    rPol.blocs.military.influence = clamp(rPol.blocs.military.influence + 5, 5, 65);
+    rPol.blocs.military.approval = clamp(rPol.blocs.military.approval + 10, -100, 100);
+    rPol.blocs.nobility.approval = clamp(rPol.blocs.nobility.approval - 10, -100, 100);
+   } else if (id === 'printing_press') {
+    rPol.blocs.guilds.influence = clamp(rPol.blocs.guilds.influence + 5, 5, 65);
+    rPol.blocs.guilds.approval = clamp(rPol.blocs.guilds.approval + 12, -100, 100);
+    rPol.blocs.clergy.approval = clamp(rPol.blocs.clergy.approval - 9, -100, 100);
+   } else if (id === 'oceanic_navigation') {
+    rPol.blocs.merchants.influence = clamp(rPol.blocs.merchants.influence + 6, 5, 65);
+    rPol.blocs.merchants.approval = clamp(rPol.blocs.merchants.approval + 14, -100, 100);
+    rPol.blocs.nobility.approval = clamp(rPol.blocs.nobility.approval - 5, -100, 100);
+   } else if (id === 'chartered_finance') {
+    rPol.blocs.merchants.influence = clamp(rPol.blocs.merchants.influence + 5, 5, 65);
+    rPol.blocs.merchants.approval = clamp(rPol.blocs.merchants.approval + 10, -100, 100);
+   }
+  }
+  recordCausalEvent(g, {
+   realmId: realm,
+   category: 'crossroads',
+   title: `Crossroads Era: ${def.name}`,
+   narrative: `${f.name} adopted ${def.name}, reshaping commodity markets, military doctrine, and estate power`,
+   causeTags: ['economy', 'politics', 'war'],
+   tags: ['crossroads', id]
+  });
+
   c.history.unshift({ year, turn: g.turn || 0, realm, id, text: `${f.name} adopted ${def.name}.` });
   if (c.history.length > 60) c.history.length = 60;
   if (Array.isArray(g.log)) g.log.unshift({ date: `${year} · month ${(g.month || 0) + 1}`, text: `Crossroads Milestone: Adopted ${def.name}!` });

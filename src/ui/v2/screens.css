@@ -1,89 +1,537 @@
-/* Distinct surfaces for dispatch, royal correspondence, and field command. */
-.ui-v2 #crown-dispatch{background:#28251d;border:1px solid var(--v2-line);padding:12px;scroll-margin-top:8px}
-.ui-v2 #crown-dispatch .dispatch-head{font-family:var(--v2-display);color:#efd4a0;font-size:17px}
-.ui-v2 #crown-dispatch .dispatch-card{background:#202c28;border:0;border-left:3px solid var(--brass);box-shadow:none;padding:10px;margin:8px 0}
-.ui-v2 #crown-dispatch .dispatch-card.level-urgent{border-left-color:#e38b79}
-.ui-v2 #crown-dispatch .dispatch-title{font-size:15px}
-.ui-v2 #crown-dispatch .dispatch-detail{font-size:13px;line-height:1.5;color:var(--text-main)}
-.ui-v2 #event-modal .event-card{width:min(650px,100%);padding:16px 20px;gap:10px;background:var(--vellum) var(--v2-paper) center/420px;color:#35291a;border:2px solid #8f6939;box-shadow:0 0 0 3px #2b211a,0 20px 60px #0009;border-radius:3px}
-.ui-v2 #event-modal .event-modal-head{order:0;border-color:#917548}
-.ui-v2 #event-modal .event-badge,.ui-v2 #event-modal .event-date,.ui-v2 #event-modal .event-modal-foot{color:#513d28}
-.ui-v2 #event-modal .event-illustration{order:1;max-height:min(31vh,270px);margin:0;border-radius:2px;border-color:#8f6939}
-.ui-v2 #event-modal #event-modal-title{order:2;color:#382716;font:700 clamp(23px,3vw,32px)/1.15 var(--v2-display);letter-spacing:0}
-.ui-v2 #event-modal .event-actors{order:3;color:#35291a}
-.ui-v2 #event-modal .event-actors :is(small,strong){color:#35291a}
-.ui-v2 #event-modal .event-body{order:4;color:#34291b;font:16px/1.55 var(--v2-display);margin:0}
-.ui-v2 #event-modal .event-choices{order:5;gap:8px}
-.ui-v2 #event-modal .event-choice-btn{color:#322719;background:#f1e3c3;border:1px solid #9a7948;box-shadow:none;font:600 14px/1.35 var(--v2-body);padding:10px 14px}
-.ui-v2 #event-modal .event-choice-btn:hover:not(:disabled){background:#fff0d0;border-color:#694923}
-.ui-v2 #event-modal .event-choice-btn:focus-visible{outline-color:#694923}
-.ui-v2 #event-modal .event-effect-chip{background:#ddd0af;border-color:#a98f61;color:#3e3324}
-.ui-v2 #event-modal .event-effect-chip.pos{color:#234c33;background:#d9e4c6;border-color:#718957}
-.ui-v2 #event-modal .event-effect-chip.neg{color:#7a3026;background:#ecd0bc;border-color:#b66b59}
-.ui-v2 #event-modal .event-modal-foot{order:6;font-size:12px}
-.ui-v2 #event-modal[data-tier=crisis] .event-card{border-color:var(--wax);box-shadow:0 0 0 3px #5d2723,0 20px 60px #0009}
-.ui-v2 #event-modal[data-tier=royal] .event-card{border-color:#9d7737}
-.ui-v2 #event-modal[data-tier=political] .event-card{border-color:var(--verdigris)}
-.ui-v2 .battle-screen.field-command .battle-top,.ui-v2 .battle-screen.field-command .battle-bottom{background:linear-gradient(#1d231fef,#18221be8);border-color:var(--v2-line);box-shadow:none}
-.ui-v2 .battle-screen.field-command:not(.deploying) .battle-top{padding:6px 12px;gap:8px}
-.ui-v2 .battle-screen.field-command:not(.deploying) .battle-top h2{font-size:16px;letter-spacing:0}
-.ui-v2 .battle-screen.field-command:not(.deploying) .battle-bottom{padding:4px 10px max(6px,env(safe-area-inset-bottom))}
-.ui-v2 .battle-screen.field-command:not(.deploying) .battle-commands{padding:3px;gap:5px;background:transparent;border:0}
-.ui-v2 .battle-screen.field-command:not(.deploying) .battle-guide{font-size:11px;margin:0 0 3px}
-.ui-v2 .battle-screen.field-command .battle-units .unitcard{border-radius:3px;background:linear-gradient(#3b4437,#232a24)}
-.ui-v2 .battle-screen.field-command .battle-units .unitcard.active{background:#625337;border-color:#e5c477}
-.ui-v2 .battle-screen.field-command .battle-units .unitcard.reserve{background:#2c4851;border-color:#8daeb7}
-.ui-v2 .battle-screen.field-command .battle-units .unitcard[data-condition=wavering]{border-color:#e3af58}
-.ui-v2 .battle-screen.field-command .battle-units .unitcard[data-condition=routing]{border-color:#e38b79;background:#542c28}
-.ui-v2 .battle-screen.field-command .battle-units .unitcard[data-condition=winning]{border-color:#a4c583}
-.ui-v2 .battle-result .resultcard{border-color:var(--brass);background:linear-gradient(#2b211a,#172b2d);color:var(--text-main)}
-.ui-v2 .battle-result .resultcard h2{font:700 30px/1.2 var(--v2-display);letter-spacing:0}
-@media(max-height:750px){.ui-v2 #event-modal .event-illustration{max-height:24vh}.ui-v2 #event-modal .event-card{padding:12px 16px}.ui-v2 #event-modal .event-body{font-size:15px}}
+/* ==========================================================================
+   REIGN 1450 — UI v2 Domain Screens, Vellum Events & 5-Phase Battle HUD
+   ========================================================================== */
 
-/* Domain-specific identity, without changing simulation or generated controls. */
-.ui-v2 #tab-content .character-hero{padding:16px;background:linear-gradient(140deg,#33271e,#202a26);border:1px solid var(--v2-line)}
-.ui-v2 #tab-content .character-hero>.portrait-mark{width:112px;height:138px;border-color:#b68b45}
-.ui-v2 #tab-content .character-skills{border-block:1px solid var(--v2-line);background:transparent}
-.ui-v2 #tab-content[data-v2-page=dynasty] .family-generation{border-color:var(--v2-line);background:#2b211a55}
-.ui-v2 #tab-content[data-v2-page=court] .rule{border-left:2px solid var(--brass);padding-left:10px}
-.ui-v2 #tab-content[data-v2-page=economy] .v2-forecast-card{background:#243932;border-color:#75948b}
-.ui-v2 #tab-content[data-v2-page=diplomacy] .v2-diplo-duet{background:#29291f;border-color:var(--brass)}
-.ui-v2 #tab-content[data-v2-page=chronicle] .royal-journal{background:var(--vellum) var(--v2-paper) center/420px;color:#35291a;padding:16px;border:1px solid #9a7948}
-.ui-v2 #tab-content[data-v2-page=chronicle] .royal-journal h3{color:#62471d}
-.ui-v2 #tab-content[data-v2-page=chronicle] .royal-journal :is(p,li,.smallnote){color:#35291a}
-.ui-v2 #start-screen .reign-start-card{background:linear-gradient(145deg,#30261ef5,#172b2df5);border-color:var(--brass);border-radius:3px}
-.ui-v2 #start-screen .start-realm-heading strong{font-family:var(--v2-display)}
-.ui-v2 #hometown-screen{--chronicle-brass:#b68b45;--chronicle-border:#b68b4570}
-.ui-v2 .v2-petitions{margin:0 0 12px;border:1px solid var(--v2-line);padding:12px;background:#2b211a}
-.ui-v2 .v2-petitions h3{margin:0 0 8px;font:600 19px var(--v2-display);color:#f0d49b}
-.ui-v2 .v2-petitions button{display:block;width:100%;text-align:left;margin:5px 0}
-.ui-v2 .v2-petitions button small{display:block;margin-top:3px;color:var(--text-muted)}
-.ui-v2 .battle-screen[data-v2-phase=engage] .battle-guide{max-width:75ch}
-.ui-v2 .battle-screen[data-v2-phase=after_action] .battle-bottom,.ui-v2 .battle-screen[data-v2-phase=after_action] .battle-top{visibility:hidden}
-.ui-v2 .battle-screen .unitcard[data-condition=wavering] .regiment-status{color:#ffcf80}
-.ui-v2 .battle-screen .unitcard[data-condition=routing] .regiment-status{color:#ffb3a2}
-.ui-v2 .battle-screen .unitcard[data-condition=winning] .regiment-status{color:#d0efad}
-.ui-v2 .battle-result .battle-report{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
-.ui-v2 .battle-result .battle-report>div{padding:12px;border:1px solid var(--v2-line);background:#172b2d}
-.ui-v2 .battle-result .battle-report>small{grid-column:1/-1}
-.ui-v2 .battle-result details{padding:8px;border-block:1px solid var(--v2-line);text-align:left}
-@media(max-width:520px){.ui-v2 .battle-result .battle-report{grid-template-columns:1fr}}
+/* 1. Nation Selection Screen */
+body.ui-v2 #start-screen.overlay {
+  background: radial-gradient(circle at 50% 24%, rgba(34, 17, 20, 0.84), rgba(9, 11, 15, 0.96) 72%);
+}
+body.ui-v2 .startcard.reign-start-card {
+  position: relative;
+  width: min(610px, 100%);
+  padding: var(--sp-4) var(--sp-5) var(--sp-4);
+  border-radius: var(--r-md);
+  background: linear-gradient(170deg, rgba(32, 16, 20, 0.96) 0%, rgba(16, 19, 26, 0.98) 34%, rgba(10, 12, 17, 0.99) 100%);
+  border: 1.5px solid #B58C45;
+  box-shadow: var(--bevel-forged), var(--shadow-modal);
+}
+body.ui-v2 .startcard.reign-start-card::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 40px;
+  height: 40px;
+  background: url('../../../assets/ui-v2/forged/corner-filigree.png') left top / contain no-repeat;
+  pointer-events: none;
+  opacity: 0.9;
+}
+body.ui-v2 .reign-masthead {
+  position: relative;
+  padding-top: 38px;
+  background: url('../../../assets/ui-v2/forged/crest-eagle.png') center top / 42px 38px no-repeat;
+}
+body.ui-v2 .reign-masthead h1 {
+  font-size: clamp(28px, 3vw, 38px);
+  margin-bottom: 2px;
+  color: #FCEBCB;
+}
+body.ui-v2 .reign-masthead::after {
+  content: '';
+  display: block;
+  width: min(260px, 80%);
+  height: 10px;
+  margin: 6px auto 0;
+  background: url('../../../assets/ui-v2/forged/divider-gold.png') center / contain no-repeat;
+  opacity: 0.85;
+}
+body.ui-v2 .startselectors {
+  margin-top: 10px;
+}
+body.ui-v2 .startselectors select,
+body.ui-v2 #realm-search {
+  padding: 8px 10px;
+  margin-top: 6px;
+}
+body.ui-v2 .goldbtn.primary#start-new {
+  margin-top: 12px;
+  padding: 11px 18px;
+  font-size: 13px;
+}
+body.ui-v2 .start-realm-traits {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: var(--sp-2);
+}
+body.ui-v2 .start-realm-trait {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(182, 139, 69, 0.16);
+  border: 1px solid var(--brass-hairline);
+  color: var(--brass-bright);
+  font-size: 11px;
+  font-weight: 600;
+}
 
-.ui-v2 .battle-result .resultcard{background-color:var(--walnut);background-image:linear-gradient(165deg,#292219a8,#172b2dc8),var(--v2-panel);background-size:100% 100%;background-position:center}
-.ui-v2 .reign-masthead h1,.ui-v2 #start-screen .start-realm-heading strong{font-family:var(--v2-display)}
-.ui-v2 #start-screen .start-faction-info{font-family:var(--v2-body);font-size:14px}
-.ui-v2 #event-modal .event-choice-btn:disabled{color:#6d5d48;background:#d5c8aa}
-.ui-v2 .v2-petitions [data-v2-severity=critical]{border-left:3px solid #e69583}
-.ui-v2 .v2-petitions [data-v2-severity=important]{border-left:3px solid #e1be72}
+/* 2. Authentic Vellum + Wax Seal Event Modal (4 Visual Tiers) */
+body.ui-v2 #event-modal.event-modal {
+  background: rgba(8, 12, 12, 0.78);
+  padding: var(--sp-4);
+}
+body.ui-v2 #event-modal .event-card {
+  width: min(660px, 100%);
+  max-height: calc(100vh - 36px);
+  overflow: auto;
+  padding: var(--sp-5) var(--sp-6);
+  border-radius: var(--r-md);
+  background-color: var(--vellum);
+  background-image: linear-gradient(180deg, rgba(255, 248, 232, 0.42), rgba(206, 181, 133, 0.34)), url('../../../assets/ui-v2/parchment/parchmentBasic.webp');
+  background-size: cover;
+  color: var(--ink-dark);
+  border: 10px solid transparent;
+  border-image: url('../../../assets/ui-v2/frames/panel-border-025.png') 16 stretch;
+  box-shadow: var(--shadow-vellum);
+}
+body.ui-v2 #event-modal .event-card.tier-political {
+  border-image: url('../../../assets/ui-v2/frames/panel-border-014.png') 14 stretch;
+}
+body.ui-v2 #event-modal .event-card.tier-crisis,
+body.ui-v2 #event-modal .event-card.tier-critical {
+  background-image: linear-gradient(180deg, rgba(246, 229, 206, 0.46), rgba(190, 149, 114, 0.38)), url('../../../assets/ui-v2/parchment/parchmentAncient.webp');
+  box-shadow: 0 24px 64px rgba(32, 8, 8, 0.82), inset 0 0 42px rgba(139, 47, 43, 0.2);
+}
+body.ui-v2 #event-modal .event-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding-bottom: var(--sp-2);
+  border-bottom: 1px solid rgba(90, 71, 56, 0.28);
+}
+body.ui-v2 #event-modal .event-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--walnut);
+  color: var(--vellum-soft);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+body.ui-v2 #event-modal .event-card.tier-crisis .event-badge,
+body.ui-v2 #event-modal .event-card.tier-critical .event-badge {
+  background: var(--wax);
+  color: #FFF3EE;
+}
+body.ui-v2 #event-modal .event-date {
+  color: var(--ink-dark-muted);
+  font-size: 11px;
+  font-weight: 700;
+  margin-left: auto;
+}
+body.ui-v2 #event-modal .event-illustration {
+  border-radius: var(--r-sm);
+  border: 1px solid rgba(90, 71, 56, 0.4);
+  margin: var(--sp-3) 0;
+  max-height: 210px;
+  width: 100%;
+  object-fit: cover;
+}
+body.ui-v2 #event-modal h2#event-modal-title {
+  font-family: var(--font-display);
+  font-size: clamp(20px, 2.3vw, 26px);
+  line-height: 1.2;
+  color: #1F150E;
+  margin: var(--sp-2) 0 var(--sp-3);
+}
+body.ui-v2 #event-modal .event-actors {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  margin-bottom: var(--sp-3);
+  border-radius: var(--r-sm);
+  background: rgba(43, 33, 26, 0.09);
+  border: 1px solid rgba(90, 71, 56, 0.24);
+  color: var(--ink-dark);
+}
+body.ui-v2 #event-modal .event-actors small {
+  color: var(--ink-dark-muted);
+}
+body.ui-v2 #event-modal .event-body {
+  font-family: var(--font-editorial);
+  font-size: 15.5px;
+  line-height: 1.62;
+  color: #2A1E15;
+  max-width: 60ch;
+  margin-bottom: var(--sp-4);
+}
+body.ui-v2 #event-modal .event-choices {
+  display: grid;
+  gap: var(--sp-2);
+}
+body.ui-v2 #event-modal .event-choice-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  width: 100%;
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-sm);
+  background: linear-gradient(180deg, #FDF6E4 0%, #ECDCBA 100%) !important;
+  border: 1px solid rgba(90, 71, 56, 0.5) !important;
+  color: #1F150E !important;
+  text-align: left;
+  transition: border-color var(--dur-fast) var(--ease-ui), background var(--dur-fast) var(--ease-ui), transform var(--dur-fast) var(--ease-ui);
+}
+body.ui-v2 #event-modal .event-choice-btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, #FFFDF8 0%, #F5E8CA 100%) !important;
+  border-color: var(--wax) !important;
+  transform: translateX(2px);
+}
+body.ui-v2 #event-modal .event-choice-btn b {
+  font-family: var(--font-ui);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #1C130C !important;
+}
+body.ui-v2 #event-modal .event-choice-secondary {
+  display: none;
+  font-size: 11.5px;
+  color: var(--ink-dark-muted) !important;
+}
+body.ui-v2 #event-modal .event-choice-btn:is(:hover, :focus-visible) .event-choice-secondary {
+  display: block;
+}
+body.ui-v2 #event-modal .event-effect-chip {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: var(--r-sm);
+  font-size: 11px;
+  font-weight: 700;
+  background: #E4D4B0 !important;
+  border: 1px solid rgba(90, 71, 56, 0.3) !important;
+  color: #251B14 !important;
+}
+body.ui-v2 #event-modal .event-effect-chip.pos {
+  background: #DCEAD4 !important;
+  border-color: rgba(35, 77, 28, 0.35) !important;
+  color: #1C4A15 !important;
+}
+body.ui-v2 #event-modal .event-effect-chip.neg {
+  background: #F4D8D4 !important;
+  border-color: rgba(123, 30, 26, 0.38) !important;
+  color: #7B1E1A !important;
+}
+body.ui-v2 #event-modal .event-modal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+  padding-top: var(--sp-2);
+  border-top: 1px solid rgba(90, 71, 56, 0.24);
+  font-size: 11px;
+  color: var(--ink-dark-muted);
+}
+body.ui-v2 #event-modal .event-seal-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+body.ui-v2 #event-modal .event-seal-mark img {
+  width: 24px;
+  height: 24px;
+}
 
-/* Small-phone live combat must retain a tappable deployment zone. Keep commands in
-   a horizontal scroll strip rather than allowing an administrative grid to cover it. */
-@media(max-width:480px) and (max-height:760px){
- .ui-v2 .battle-screen.field-command:not(.deploying) .battle-bottom{max-height:26dvh;overflow:hidden;padding:4px 5px max(4px,env(safe-area-inset-bottom))}
- .ui-v2 .battle-screen.field-command:not(.deploying) .battle-commands{display:flex;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;overflow-y:hidden;gap:4px;scrollbar-width:thin;padding:2px}
- .ui-v2 .battle-screen.field-command:not(.deploying) .battle-commands :is(button,select){flex:0 0 auto;width:auto;min-width:44px;min-height:44px;white-space:nowrap}
- .ui-v2 .battle-screen.field-command:not(.deploying) .battle-units{padding:2px 0 3px}
- .ui-v2 .battle-screen.field-command:not(.deploying) .battle-units .unitcard{min-height:68px;padding:3px 4px;gap:1px;flex-basis:94px}
- .ui-v2 .battle-screen.field-command:not(.deploying) .battle-guide{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px;margin:0 0 2px}
- .ui-v2 .battle-screen.field-command:not(.deploying) .battle-top{padding:4px 6px}
+/* 3. Cohesive Forged Drawers with Painted Vignette Headers */
+body.ui-v2 #province-drawer .inspector,
+body.ui-v2 #management-panel .tab-content {
+  background: linear-gradient(180deg, rgba(114, 79, 34, 0.16) 0%, rgba(21, 24, 30, 0.96) 118px, #0D0F14 100%) !important;
+  color: var(--text-main) !important;
+}
+body.ui-v2 #province-drawer .inspector::before,
+body.ui-v2 #management-panel .tab-content::before {
+  content: '';
+  display: block;
+  height: 4px;
+  margin: -12px -12px 10px;
+  background: linear-gradient(90deg, rgba(182,139,69,0.2), #E6C783 50%, rgba(182,139,69,0.2));
+  opacity: 0.7;
+}
+body.ui-v2 #province-drawer h2,
+body.ui-v2 #province-drawer h3,
+body.ui-v2 #management-panel h2,
+body.ui-v2 #management-panel h3 {
+  color: var(--text-main) !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
+}
+body.ui-v2 #province-drawer .eyebrow,
+body.ui-v2 #province-drawer .sectiontitle,
+body.ui-v2 #management-panel .label,
+body.ui-v2 #management-panel .sectiontitle {
+  color: var(--brass-bright) !important;
+  letter-spacing: 0.08em;
+}
+body.ui-v2 #province-drawer .owner,
+body.ui-v2 #province-drawer .paragraph,
+body.ui-v2 #province-drawer .smallnote,
+body.ui-v2 #management-panel .paragraph,
+body.ui-v2 #management-panel .smallnote {
+  color: var(--text-muted) !important;
+}
+body.ui-v2 #province-drawer .rule,
+body.ui-v2 #province-drawer .province-section,
+body.ui-v2 #management-panel .rule,
+body.ui-v2 #management-panel .realm-overview,
+body.ui-v2 #management-panel .royal-table-scroll {
+  background: linear-gradient(180deg, rgba(26, 29, 36, 0.94), rgba(14, 17, 22, 0.96)) !important;
+  border: 1px solid var(--brass-hairline) !important;
+  box-shadow: var(--bevel-inset);
+  border-radius: 5px;
+  color: var(--text-main) !important;
+}
+body.ui-v2 #province-drawer .province-section > summary,
+body.ui-v2 #management-panel details.rule > summary {
+  color: var(--text-main) !important;
+}
+body.ui-v2 #province-drawer .fact {
+  background: #171A21 !important;
+  border: 1px solid rgba(182, 139, 69, 0.34) !important;
+  border-radius: 4px;
+}
+body.ui-v2 #province-drawer .fact label {
+  color: var(--text-muted) !important;
+}
+body.ui-v2 #province-drawer .fact b {
+  color: var(--text-main) !important;
+}
+body.ui-v2 .province-hero-actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: var(--sp-3) 0;
+}
+body.ui-v2 .province-hero-actions button {
+  min-height: 36px;
+  font-size: 11.5px;
+  justify-content: center;
+}
+
+/* 4. CK3 + Age of History 3 Forged Battle HUD (Crimson Pennant & Brass Cards) */
+body.ui-v2 #battle-screen .battle-top {
+  background: linear-gradient(180deg, rgba(11, 13, 18, 0.92) 0%, rgba(16, 12, 16, 0.52) 68%, transparent 100%) !important;
+  border-bottom: 0 !important;
+  padding: 10px 16px 14px;
+}
+body.ui-v2 #battle-screen #battle-title {
+  display: inline-block;
+  padding: 6px 32px 6px 14px;
+  background: linear-gradient(90deg, rgba(96, 24, 28, 0.94), rgba(44, 12, 15, 0.88) 76%, transparent);
+  border-left: 3px solid #EAD08C;
+  border-top: 1px solid rgba(234, 208, 140, 0.45);
+  border-bottom: 1px solid rgba(234, 208, 140, 0.45);
+  color: #FCEBCB;
+  font-family: var(--font-display);
+  letter-spacing: 0.06em;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
+}
+body.ui-v2 #battle-screen .banner-score {
+  background: linear-gradient(180deg, rgba(22, 24, 31, 0.95), rgba(11, 13, 18, 0.97)) !important;
+  border: 1.5px solid #B58C45 !important;
+  box-shadow: var(--bevel-forged);
+}
+body.ui-v2 #battle-screen #battle-timer {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #EAD08C;
+}
+body.ui-v2 #battle-screen #battle-timer::before {
+  content: '';
+  width: 20px;
+  height: 20px;
+  background: url('../../../assets/ui-v2/icons/painted-war.png') center / contain no-repeat;
+  flex-shrink: 0;
+}
+body.ui-v2 #battle-screen .battle-buttons button:not(.danger) {
+  background: linear-gradient(180deg, #212530 0%, #12151C 100%) !important;
+  border: 1px solid #B58C45 !important;
+  color: #F4E7CC !important;
+}
+body.ui-v2 #battle-screen .battle-bottom {
+  background: linear-gradient(transparent, rgba(9, 11, 15, 0.78) 28%, rgba(8, 10, 14, 0.96)) !important;
+  border-top: 0 !important;
+  padding: 12px 16px 10px;
+}
+body.ui-v2 #battle-screen .battle-commands {
+  max-width: 980px;
+  margin: 0 auto 8px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, rgba(26, 20, 23, 0.96), rgba(12, 14, 19, 0.98));
+  border: 1.5px solid rgba(196, 152, 78, 0.56);
+  box-shadow: var(--bevel-forged);
+}
+body.ui-v2 #battle-screen[data-battle-phase="engage"] .battle-guide,
+body.ui-v2 #battle-screen[data-battle-phase="engage"] #battle-comparison {
+  display: none !important;
+}
+body.ui-v2 #battle-screen[data-battle-phase="engage"] .battle-bottom {
+  padding: 8px 16px 8px;
+}
+body.ui-v2 #battle-screen[data-battle-phase="engage"] .battle-top {
+  padding: 10px 16px;
+}
+body.ui-v2 #battle-screen[data-battle-phase="engage"] .battle-commands {
+  padding: 4px 8px;
+  margin: 0 auto 6px;
+}
+body.ui-v2 #battle-screen #battle-units {
+  justify-content: center;
+  gap: 8px;
+}
+body.ui-v2 #battle-screen .unitcard {
+  border-radius: 5px;
+  border: 1.5px solid #9E783B;
+  background: linear-gradient(175deg, rgba(35, 29, 22, 0.97), rgba(16, 14, 12, 0.98));
+  box-shadow: inset 0 1px 0 rgba(255, 232, 180, 0.16), 0 4px 12px rgba(0, 0, 0, 0.78);
+}
+body.ui-v2 #battle-screen .unitcard.commander-card {
+  border-color: #C99F52;
+  background: linear-gradient(175deg, rgba(72, 24, 27, 0.96), rgba(28, 12, 14, 0.98));
+}
+body.ui-v2 #battle-screen .unitcard .commander-portrait-avatar {
+  width: 38px !important;
+  height: 42px !important;
+  border-radius: 4px;
+  border: 1.5px solid #EAD08C;
+  overflow: hidden;
+  display: inline-block;
+}
+body.ui-v2 #battle-screen .unitcard .commander-portrait-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+body.ui-v2 #battle-screen .unitcard.active {
+  border-color: var(--brass-bright);
+  background: linear-gradient(175deg, rgba(96, 67, 29, 0.96), rgba(40, 26, 12, 0.98));
+  box-shadow: 0 0 0 1px rgba(234, 208, 140, 0.65), 0 6px 18px rgba(0, 0, 0, 0.86);
+}
+body.ui-v2 #battle-screen .unitcard.reserve {
+  border-style: dashed;
+  opacity: 0.86;
+}
+body.ui-v2 #battle-screen #battle-result .resultcard {
+  background-color: var(--vellum);
+  background-image: linear-gradient(180deg, rgba(255, 248, 232, 0.45), rgba(206, 181, 133, 0.32)), url('../../../assets/ui-v2/parchment/parchmentFolded.webp');
+  background-size: cover;
+  color: var(--ink-dark);
+  border: 10px solid transparent;
+  border-image: url('../../../assets/ui-v2/frames/panel-border-025.png') 16 stretch;
+  box-shadow: var(--shadow-vellum);
+  max-width: 580px;
+}
+body.ui-v2 #battle-screen #battle-result .resultcard h2 {
+  color: #20160F !important;
+}
+body.ui-v2 #battle-screen #battle-result .resultcard p,
+body.ui-v2 #battle-screen #battle-result .resultcard .smallnote,
+body.ui-v2 #battle-screen #battle-result .resultcard small {
+  color: var(--ink-dark-muted);
+}
+@media (max-width: 720px) {
+  body.ui-v2 #battle-screen .battle-top {
+    flex-wrap: wrap;
+    padding: 8px 10px;
+    gap: 6px;
+  }
+  body.ui-v2 #battle-screen .battle-top > div:first-child {
+    width: 100%;
+    min-width: 0;
+  }
+  body.ui-v2 #battle-screen .battle-top h2 {
+    font-size: 16px;
+  }
+  body.ui-v2 #battle-screen .battle-buttons {
+    flex-wrap: wrap;
+    gap: 4px;
+    width: 100%;
+    justify-content: flex-start;
+  }
+  body.ui-v2 #battle-screen .battle-buttons .select,
+  body.ui-v2 #battle-screen .battle-buttons .smallbtn {
+    min-height: 30px;
+    font-size: 10.5px;
+    padding: 4px 7px;
+  }
+  body.ui-v2 #battle-screen .battle-bottom {
+    padding: 8px 8px 10px;
+  }
+  body.ui-v2 #battle-screen .battle-commands {
+    gap: 4px;
+    padding: 4px 6px;
+  }
+  body.ui-v2 #battle-screen .battle-lanes {
+    flex-wrap: wrap;
+  }
+}
+body.ui-v2 #battle-screen #battle-result .resultcard .rule {
+  background: rgba(43, 33, 26, 0.08);
+  border-color: rgba(90, 71, 56, 0.28);
+  color: var(--ink-dark);
+}
+
+/* 5. Developer Primitive Showcase (/ui-gallery / ?ui-gallery=1) */
+body.ui-v2 #ui-gallery-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-gallery);
+  overflow: auto;
+  padding: var(--sp-6);
+  background: radial-gradient(circle at 30% 10%, #261418, #0D0F14 75%);
+  color: var(--text-main);
+}
+body.ui-v2 #ui-gallery-overlay[hidden] {
+  display: none;
+}
+body.ui-v2 .ui-gallery-wrap {
+  max-width: 1180px;
+  margin: 0 auto;
+  display: grid;
+  gap: var(--sp-4);
+}
+body.ui-v2 .ui-gallery-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding-bottom: var(--sp-3);
+  border-bottom: 1px solid var(--brass-hairline);
+}
+body.ui-v2 .ui-gallery-row {
+  padding: var(--sp-4);
+  display: grid;
+  gap: var(--sp-3);
+}
+body.ui-v2 .ui-gallery-row-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--brass-bright);
+}
+body.ui-v2 .ui-gallery-states {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
 }

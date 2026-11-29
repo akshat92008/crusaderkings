@@ -215,7 +215,7 @@ export function updateFieldCharacters(scene, groups, dt) {
 }
 
 // Camera presets preserve the same projection and ground picking used by the renderer.
-export const CAMERA_PRESETS = { overview: { distance: 66, yaw: 0.28 }, tactical: { distance: 46, yaw: 0.25 }, regiment: { distance: 26, yaw: 0.22 } };
+export const CAMERA_PRESETS = { overview: { distance: 52, yaw: 0.24 }, tactical: { distance: 38, yaw: 0.22 }, regiment: { distance: 23, yaw: 0.20 } };
 
 export function cameraDestination(mode, groups, selected) {
   const preset = CAMERA_PRESETS[mode];

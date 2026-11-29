@@ -4,6 +4,7 @@
  * epithets, and a Dynasty Legacy Summary across reigns. Deterministic, zero Math.random().
  */
 import { hashStr } from './ck2-deep-systems.js';
+import { recordCausalEvent } from './causal-chronicle.js';
 
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const num = n => (Number.isFinite(n) ? n : 0);
@@ -80,13 +81,97 @@ export const REIGN_OBJECTIVE_TEMPLATES = Object.freeze([
    const years = Math.max(0, (g.year || 1450) - ch.startYear);
    return { progress: Math.max(kids * 50, years * 13), target: 100 };
   }
+ },
+ {
+  id: 'obj_restore_treasury',
+  title: 'Restore the Empty Treasury',
+  desc: 'Retire guild debt below 80g and lift crown reserves above 350g.',
+  epithet: 'the Restorer',
+  reward: { prestige: 22, legitimacy: 10, stability: 6 },
+  check: (g, realm) => {
+   const tr = Math.round(num(g.factions?.[realm]?.treasury));
+   const debt = Math.round(num(g.causalEconomy?.realms?.[realm]?.debt));
+   const score = (tr >= 350 && debt <= 80) ? 100 : Math.min(95, Math.max(0, Math.round((tr / 350) * 65 + (debt <= 80 ? 35 : Math.max(0, 35 - debt / 12)))));
+   return { progress: score, target: 100 };
+  }
+ },
+ {
+  id: 'obj_secure_crown',
+  title: 'Secure the Crown',
+  desc: 'End succession disputes, reach Legitimacy 72%, and keep Rebellion Risk under 25%.',
+  epithet: 'the Unifier',
+  reward: { prestige: 24, legitimacy: 12, stability: 6 },
+  check: (g, realm) => {
+   const leg = num(g.factions?.[realm]?.legitimacy);
+   const risk = num(g.causalPolitics?.realms?.[realm]?.rebellionRisk);
+   const crisis = !!g.politics?.realms?.[realm]?.claimantCrisis || !!g.successionPipeline?.activeBargain?.[realm];
+   const met = !crisis && leg >= 72 && risk < 25;
+   return { progress: met ? 100 : Math.min(95, Math.round((leg / 72) * 65 + (risk < 25 ? 25 : 0) + (!crisis ? 10 : 0))), target: 100 };
+  }
+ },
+ {
+  id: 'obj_break_rival',
+  title: 'Break the Frontier Rival',
+  desc: 'Win a field battle or expand realm holdings beyond accession borders.',
+  epithet: 'the Victorious',
+  reward: { prestige: 26, legitimacy: 8 },
+  check: (g, realm, ch) => {
+   const cur = Object.values(g.provinces || {}).filter(p => p.owner === realm).length;
+   const gained = cur > ch.startProvinces;
+   const wonBattle = g.lastBattleReport?.attackerRealm === realm && g.lastBattleReport?.victory && (g.lastBattleReport?.turn || 0) >= ch.startTurn;
+   return { progress: gained || wonBattle ? 100 : 25, target: 100 };
+  }
+ },
+ {
+  id: 'obj_patron_letters',
+  title: 'Patron of the Written Word',
+  desc: 'Adopt Printing Press or master 2 royal innovations while keeping Stability >= 65%.',
+  epithet: 'the Illuminator',
+  reward: { prestige: 20, legitimacy: 8, stability: 4 },
+  check: (g, realm) => {
+   const hasPrint = (g.crossroads?.realms?.[realm]?.adopted || []).includes('printing_press');
+   const innoCount = (g.identity?.realms?.[realm]?.innovations || []).length;
+   const stab = num(g.factions?.[realm]?.stability);
+   const met = (hasPrint || innoCount >= 2) && stab >= 65;
+   return { progress: met ? 100 : Math.min(90, (hasPrint ? 55 : innoCount * 28) + Math.round(stab * 0.4)), target: 100 };
+  }
  }
 ]);
 
-function assignChapterForRuler(g, realm, ruler) {
+export function assignChapterForRuler(g, realm, rulerOrId) {
+ const ruler = typeof rulerOrId === 'string' ? g.politics?.people?.[rulerOrId] : rulerOrId;
+ if (!ruler) return null;
  const owned = Object.values(g.provinces || {}).filter(p => p.owner === realm).length;
- const baseIdx = hashStr(`chapter:${realm}:${ruler.id}:${g.year || 1450}`) % REIGN_OBJECTIVE_TEMPLATES.length;
- const chosen = [0, 2, 4].map(off => REIGN_OBJECTIVE_TEMPLATES[(baseIdx + off) % REIGN_OBJECTIVE_TEMPLATES.length]);
+ const f = g.factions?.[realm];
+ const rEcon = g.causalEconomy?.realms?.[realm];
+ const rPol = g.causalPolitics?.realms?.[realm];
+ const hasPrint = (g.crossroads?.realms?.[realm]?.adopted || []).includes('printing_press');
+ const atWar = Object.values(g.conflict?.wars || {}).some(w => w.status === 'active' && [w.attacker, w.defender].includes(realm));
+
+ const byId = id => REIGN_OBJECTIVE_TEMPLATES.find(t => t.id === id);
+ const chosen = [];
+ const pushUnique = tpl => { if (tpl && !chosen.some(x => x.id === tpl.id)) chosen.push(tpl); };
+
+ // Situation-driven accession objectives based on actual realm crisis & monarch profile
+ if ((f?.treasury ?? 500) < 180 || (rEcon?.debt || 0) > 80 || (rEcon?.fiscalStress || 0) >= 30) {
+  pushUnique(byId('obj_restore_treasury'));
+ }
+ if ((f?.legitimacy ?? 70) < 60 || g.politics?.realms?.[realm]?.claimantCrisis || g.successionPipeline?.activeBargain?.[realm] || (rPol?.rebellionRisk || 0) >= 28) {
+  pushUnique(byId('obj_secure_crown'));
+ }
+ if (atWar || num(ruler?.skills?.martial) >= 4 || (ruler?.traits || []).includes('ambitious')) {
+  pushUnique(byId('obj_break_rival'));
+ }
+ if (hasPrint || num(ruler?.skills?.learning) >= 4 || num(ruler?.skills?.stewardship) >= 4) {
+  pushUnique(byId('obj_patron_letters'));
+ }
+
+ const baseIdx = hashStr(`chapter:${realm}:${ruler.id}:${g.year || 1450}`) % 6;
+ for (const off of [0, 1, 2, 3, 4, 5]) {
+  if (chosen.length >= 3) break;
+  pushUnique(REIGN_OBJECTIVE_TEMPLATES[(baseIdx + off) % 6]);
+ }
+
  return {
   rulerId: ruler.id,
   rulerName: ruler.name,
@@ -95,7 +180,7 @@ function assignChapterForRuler(g, realm, ruler) {
   startTurn: g.turn || 0,
   startProvinces: owned,
   epithet: ruler.epithet || null,
-  objectives: chosen.map(tpl => ({
+  objectives: chosen.slice(0, 3).map(tpl => ({
    id: tpl.id,
    title: tpl.title,
    desc: tpl.desc,
@@ -208,6 +293,14 @@ export function tickReignChapters(g) {
      ch.epithet = obj.epithet;
      ruler.epithet = obj.epithet;
     }
+    recordCausalEvent(g, {
+     realmId: realm,
+     category: 'dynasty',
+     title: `${ruler.name} Earned "${obj.epithet}"`,
+     narrative: `${ruler.name} fulfilled "${obj.title}" and was hailed as ${ruler.name} ${obj.epithet}`,
+     causeTags: ['succession', 'fiscal', 'war', 'crossroads', 'politics'],
+     tags: ['reign_chapter', 'epithet']
+    });
     if (realm === g.player && Array.isArray(g.log)) {
      g.log.unshift({
       date: `${g.year || 1450} · month ${(g.month || 0) + 1}`,

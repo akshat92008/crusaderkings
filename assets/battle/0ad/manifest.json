@@ -2927,6 +2927,76 @@
           "mounted": false,
           "clips": [],
           "triangles": 1368
+        },
+        "cliff_temp": {
+          "path": "assets/battle/0ad/environment/geology-temp-cliffs-a.glb",
+          "assetId": "geology-temp-cliffs-a",
+          "mounted": false,
+          "clips": [],
+          "triangles": 340
+        },
+        "cliff_desert": {
+          "path": "assets/battle/0ad/environment/geology-stone-desert-furrowed-cliff.glb",
+          "assetId": "geology-stone-desert-furrowed-cliff",
+          "mounted": false,
+          "clips": [],
+          "triangles": 320
+        },
+        "cliff_med": {
+          "path": "assets/battle/0ad/environment/geology-stone-mediterranean-greek-furrowed-cliff.glb",
+          "assetId": "geology-stone-mediterranean-greek-furrowed-cliff",
+          "mounted": false,
+          "clips": [],
+          "triangles": 320
+        },
+        "cliff_savanna": {
+          "path": "assets/battle/0ad/environment/geology-stone-savanna-furrowed-cliff.glb",
+          "assetId": "geology-stone-savanna-furrowed-cliff",
+          "mounted": false,
+          "clips": [],
+          "triangles": 320
+        },
+        "ruin_stone": {
+          "path": "assets/battle/0ad/environment/structures-persians-lamassu-ruin.glb",
+          "assetId": "structures-persians-lamassu-ruin",
+          "mounted": false,
+          "clips": [],
+          "triangles": 1600
+        },
+        "watchtower_wood": {
+          "path": "assets/battle/0ad/environment/structures-britons-wooden-tower.glb",
+          "assetId": "structures-britons-wooden-tower",
+          "mounted": false,
+          "clips": [],
+          "triangles": 800
+        },
+        "watchtower_stone": {
+          "path": "assets/battle/0ad/environment/structures-spartans-sentry-tower.glb",
+          "assetId": "structures-spartans-sentry-tower",
+          "mounted": false,
+          "clips": [],
+          "triangles": 502
+        },
+        "outpost_stone": {
+          "path": "assets/battle/0ad/environment/structures-kushites-outpost-stone.glb",
+          "assetId": "structures-kushites-outpost-stone",
+          "mounted": false,
+          "clips": [],
+          "triangles": 1046
+        },
+        "palisade_long": {
+          "path": "assets/battle/0ad/environment/structures-special-palisade-bamboo-long.glb",
+          "assetId": "structures-special-palisade-bamboo-long",
+          "mounted": false,
+          "clips": [],
+          "triangles": 1148
+        },
+        "palisade_tower": {
+          "path": "assets/battle/0ad/environment/structures-special-palisade-bamboo-tower.glb",
+          "assetId": "structures-special-palisade-bamboo-tower",
+          "mounted": false,
+          "clips": [],
+          "triangles": 1210
         }
       }
     }

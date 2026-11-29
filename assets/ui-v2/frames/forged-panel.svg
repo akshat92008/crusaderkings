@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96" fill="none">
+  <defs>
+    <linearGradient id="brassBevel" x1="0" y1="0" x2="96" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E4C37E"/>
+      <stop offset="45%" stop-color="#9E793B"/>
+      <stop offset="100%" stop-color="#5C441E"/>
+    </linearGradient>
+    <linearGradient id="panelBody" x1="0" y1="0" x2="0" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#17191E" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#0D0F12" stop-opacity="0.98"/>
+    </linearGradient>
+  </defs>
+  <rect x="1.5" y="1.5" width="93" height="93" rx="6" fill="url(#panelBody)" stroke="#080A0C" stroke-width="3"/>
+  <rect x="3" y="3" width="90" height="90" rx="5" stroke="url(#brassBevel)" stroke-width="1.6"/>
+  <rect x="6.5" y="6.5" width="83" height="83" rx="3" stroke="#7A5D2E" stroke-opacity="0.45" stroke-width="1"/>
+  <path d="M5 13 V5 H13 M83 5 H91 V13 M5 83 V91 H13 M83 91 H91 V83" stroke="#E4C37E" stroke-width="1.8" stroke-linecap="square"/>
+  <circle cx="8" cy="8" r="1.7" fill="#E4C37E"/>
+  <circle cx="88" cy="8" r="1.7" fill="#E4C37E"/>
+  <circle cx="8" cy="88" r="1.7" fill="#E4C37E"/>
+  <circle cx="88" cy="88" r="1.7" fill="#E4C37E"/>
+</svg>

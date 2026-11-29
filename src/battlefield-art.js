@@ -8,6 +8,7 @@
  */
 import * as THREE from 'three';
 import {planMedievalBattlefield,countBattlefieldPieces} from './battlefield-layout.js';
+import {terrainHeight} from './field-tactics.js';
 
 const rgb=(color)=>new THREE.Color(color);
 function texture(type,base,seed=1450){
@@ -48,12 +49,13 @@ function material(color,tex=null){
   return new THREE.MeshLambertMaterial({color:rgb(color),map:tex,side:THREE.DoubleSide});
 }
 export function buildMedievalBattlefield(scene,config={}){
-  const layout=planMedievalBattlefield(config.seed??1450,config.biome??'temperate',config.fortLevel??1);
+  const layout=planMedievalBattlefield(config.seed??1450,config.biome??'temperate',config.fortLevel??1,config.terrain||null);
   const desert=layout.biome==='desert';
   const group=new THREE.Group();group.name='Medieval battlefield scenery';scene.add(group);
   const texStone=texture('stone',desert?'#d0b38a':'#bcb39a',1450),texWood=texture('wood','#987453',45);
   const texRoof=texture('roof',desert?'#d5ad80':'#8d5c48',71);
-  const groundTex=texture('ground',desert?'#b79e79':'#778766',1490);groundTex.repeat.set(8,7);
+  const groundBase=desert?'#bfa47a':layout.terrain==='steppe'?'#a89e68':layout.terrain==='forest'?'#5c744c':layout.terrain==='marsh'?'#55684d':'#738958';
+  const groundTex=texture('ground',groundBase,1490);groundTex.repeat.set(16,14);
   const mats={
     stone:material(desert?'#d4b894':'#bcb8a9',texStone),
     stoneShade:material(desert?'#9d8063':'#8f8d84',texStone),
@@ -235,12 +237,54 @@ export function buildMedievalBattlefield(scene,config={}){
       add('cylinder','darkWood',x,.50,z,1.08,.09,1.08);
     }
   }
-  // Terrain fill is a real textured 3D plane, not the procedural box grid
-  // from the previous battle renderer. Ground occupies y≈0.
-  const ground=new THREE.Mesh(new THREE.PlaneGeometry(190,175),
-       new THREE.MeshLambertMaterial({map:groundTex,color:0xffffff,side:THREE.DoubleSide}));
+  // Real sculpted 3D terrain mesh aligned vertex-for-vertex with deterministic terrainHeight()
+  const groundGeo=new THREE.PlaneGeometry(240,220,88,80);
+  groundGeo.rotateX(-Math.PI/2);
+  const posAttr=groundGeo.attributes.position;
+  const colArr=new Float32Array(posAttr.count*3);
+  const tmpCol=new THREE.Color();
+  const baseTone=new THREE.Color(desert?0xcfb48a:layout.terrain==='steppe'?0xb2a673:layout.terrain==='forest'?0x688052:0x7e9460);
+  const ridgeTone=new THREE.Color(desert?0x9d7f5c:0x706c5b);
+  const roadTone=new THREE.Color(desert?0xb08e64:0x867456);
+  const wetTone=new THREE.Color(0x4c5840);
+  for(let i=0;i<posAttr.count;i++){
+    const vx=posAttr.getX(i),vz=posAttr.getZ(i);
+    const vy=terrainHeight(vx,vz,layout.terrain)-0.08;
+    posAttr.setY(i,vy);
+    tmpCol.copy(baseTone);
+    const slopeBlend=Math.min(1,Math.max(0,(vy-0.5)/2.8));
+    tmpCol.lerp(ridgeTone,slopeBlend*0.65);
+    // Winding dirt road track along the center battlefield axis
+    const roadCenter=Math.sin(vz*0.045)*4.5;
+    const roadDist=Math.abs(vx-roadCenter);
+    if(roadDist<3.8)tmpCol.lerp(roadTone,0.58*(1-roadDist/3.8));
+    // Riverbank mud softening when terrain is river
+    if(layout.terrain==='river'&&Math.abs(vz)<8.5){
+      tmpCol.lerp(wetTone,0.72*(1-Math.abs(vz)/8.5));
+    }
+    colArr[i*3]=tmpCol.r;colArr[i*3+1]=tmpCol.g;colArr[i*3+2]=tmpCol.b;
+  }
+  groundGeo.setAttribute('color',new THREE.BufferAttribute(colArr,3));
+  groundGeo.computeVertexNormals();
+  const ground=new THREE.Mesh(groundGeo,
+       new THREE.MeshLambertMaterial({map:groundTex,vertexColors:true,side:THREE.DoubleSide}));
   ground.name='Illustrated battlefield ground';
-  ground.rotation.x=-Math.PI/2;ground.position.y=-.065;group.add(ground);
+  ground.receiveShadow=true;
+  group.add(ground);
+  // Distant layered mountain horizon ring framing the arena instead of blank void fog
+  const ridgeMat=new THREE.MeshLambertMaterial({color:desert?0x9c8265:0x55645c});
+  const ridgeGeo=new THREE.ConeGeometry(18,22,7);
+  const ridgeMesh=new THREE.InstancedMesh(ridgeGeo,ridgeMat,28);
+  ridgeMesh.name='Horizon mountain ring';
+  for(let i=0;i<28;i++){
+    const ang=(i/28)*Math.PI*2;
+    const dist=118+(i%3)*12;
+    tmp.position.set(Math.cos(ang)*dist,4.5+(i%4)*1.8,Math.sin(ang)*dist);
+    tmp.rotation.set(0,ang+0.5,0);
+    tmp.scale.set(1.4+(i%3)*0.4,0.85+(i%5)*0.22,1.1);
+    tmp.updateMatrix();ridgeMesh.setMatrixAt(i,tmp.matrix);
+  }
+  ridgeMesh.instanceMatrix.needsUpdate=true;group.add(ridgeMesh);
   path();battlements();streets();woods();tents();
   const meshes=[];
   for(const {kind,material,list} of buckets.values()){
@@ -268,6 +312,7 @@ export function buildMedievalBattlefield(scene,config={}){
       for(const g of Object.values(geo))g.dispose();
       for(const m of Object.values(mats))m.dispose();
       ground.geometry.dispose();ground.material.dispose();
+      ridgeGeo.dispose();ridgeMat.dispose();
       for(const t of [texStone,texWood,texRoof,groundTex])t.dispose();
       for(const child of group.children)if(child.isMesh){child.geometry.dispose();child.material.dispose();}
     }

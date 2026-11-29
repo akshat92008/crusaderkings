@@ -1,6 +1,6 @@
 # Regional Battle Roster & Fallback Audit — Reign 1450
 
-Generated: `2026-11-29T05:32:10.297Z` · Status: **PASS**
+Generated: `2026-11-29T12:08:24.261Z` · Status: **PASS**
 
 - **3D Regional Families Audited:** `19` (15 distinct V2.0 families + 3 aliases + `environment`)
 - **Missing Model Paths:** `0` · **Invalid GLBs:** `0` · **Missing 2D Sprites:** `0`
@@ -25,4 +25,4 @@ Generated: `2026-11-29T05:32:10.297Z` · Status: **PASS**
 | `europe` | 16 | None | 3D GLB (europe) -> regional alias (europe) -> 2D Banner Lines cultural sprite -> KayKit CC0 Knight/Rogue |
 | `india` | 11 | None | 3D GLB (india) -> regional alias (europe) -> 2D Banner Lines cultural sprite -> KayKit CC0 Knight/Rogue |
 | `east_asia` | 13 | None | 3D GLB (east_asia) -> regional alias (europe) -> 2D Banner Lines cultural sprite -> KayKit CC0 Knight/Rogue |
-| `environment` | 22 | None | biome_specific_prop -> tree_oak / rock_gray / tent_big |
+| `environment` | 32 | None | biome_specific_prop -> tree_oak / rock_gray / tent_big |

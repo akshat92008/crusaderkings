@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="44" viewBox="0 0 48 44" fill="none">
+  <defs>
+    <linearGradient id="capFill" x1="0" y1="0" x2="0" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#191C21"/>
+      <stop offset="100%" stop-color="#0C0E12"/>
+    </linearGradient>
+    <linearGradient id="capRim" x1="0" y1="0" x2="48" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7B5E2E"/>
+      <stop offset="60%" stop-color="#D4AF63"/>
+      <stop offset="100%" stop-color="#8C6B35"/>
+    </linearGradient>
+  </defs>
+  <path d="M0 0 H48 V41 H27 C15 41 6 31 2 14 L0 0 Z" fill="url(#capFill)"/>
+  <path d="M1.5 0 L3 14 C7 30 15.5 39.5 27 39.5 H48" stroke="url(#capRim)" stroke-width="1.6"/>
+  <path d="M8 10 C11 23 18 33 28 34.5 H48" stroke="#6E5529" stroke-opacity="0.45" stroke-width="1"/>
+  <circle cx="19" cy="31" r="2.2" fill="#D4AF63" stroke="#18120B" stroke-width="1"/>
+</svg>

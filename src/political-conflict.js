@@ -11,7 +11,7 @@ import {hookStrength} from './intrigue-systems.js';
 import {independenceMembers,foundBreakaway} from './independence-systems.js';
 import {claimantCandidates,installClaimant,isImprisoned,capturePrisoner} from './feudal-systems.js';
 import {personalOpinion} from './chronicle-systems.js';
-import {strategicPlan,militaryStrength,defenseSupport,evaluateWarViability} from './strategic-ai.js';
+import {strategicPlan,militaryStrength,defenseSupport} from './strategic-ai.js';
 import {civicModifiers} from './civic-systems.js';
 import {startingTroops,militaryDoctrine} from './military-doctrines.js';
 import {hasActiveFavor,oweFavor,callInFavor} from './ck2-deep-systems.js';
@@ -666,21 +666,16 @@ export function tickConflict(g,world){
   }
  }
 
- // AI prepares claims on neighboring realms and may declare wars it can afford and sustain.
- if(g.turn%12===0){
+ // Court preparation follows the same objective the army is staging for.
+ if(g.turn%3===0){
   for(const [realm,s] of Object.entries(g.politics.realms)){
-   if(humanControlsRealm(g,realm))continue;
-   const f=g.factions[realm],r=g.politics.people[s.ruler],plan=strategicPlan(g,realm);
-   const alreadyAtWar=Object.values(c.wars).some(w=>w.status==='active'&&[w.attacker,w.defender].includes(realm));
-   if(!f||!r||(plan?.goal!=='conquer'&&!r.traits.includes('ambitious'))||f.treasury<420||f.stability<38||alreadyAtWar||plan?.goal==='recover')continue;
-   const targets=[...new Set(holdings(g,realm).flatMap(([id])=>world.provinces.find(p=>p.id===id)?.neighbors||[]))].filter(id=>{
-    const o=g.provinces[id]?.owner;
-    return o&&o!==realm&&g.politics.realms[o]&&!(humanControlsRealm(g,o)&&g.kingdom?.difficulty==='peaceful')&&f.treaties[o]!=='alliance'&&!nonAggression(g,realm,o)&&!hasTruce(g,realm,o);
-   });
-   targets.sort((a,b)=>Number(g.provinces[b].owner===plan?.target)-Number(g.provinces[a].owner===plan?.target)||a.localeCompare(b));
-   const claim=availableClaims(g,realm).find(x=>targets.includes(x.province)&&!activeWar(g,realm,g.provinces[x.province].owner)&&evaluateWarViability(g,world,realm,g.provinces[x.province].owner).viable);
-   if(claim){declare(g,realm,claim.province);continue;}
-   if(targets.length&&rng(c)<.4)startScheme(g,realm,'fabricate',targets[0]);
+   if(humanControlsRealm(g,realm)||strategicPlan(g,realm)?.objective?.kind!=='prepare_claim')continue;
+   const opening=strategicPlan(g,realm).opening;
+   if(!opening||g.provinces[opening.objective]?.owner!==opening.defender)continue;
+   if(g.factions[realm].treasury<420||g.factions[realm].stability<38||!g.politics.people[s.ruler]?.alive)continue;
+   const recent=Object.values(c.schemes).some(x=>x.realm===realm&&x.kind==='fabricate'&&x.target===opening.objective&&
+    (x.status==='active'||g.turn-(x.ended??x.start)<12));
+   if(!recent)startScheme(g,realm,'fabricate',opening.objective);
   }
  }
 

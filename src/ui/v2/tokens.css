@@ -1,13 +1,55 @@
 /* Unmodified Adobe SIL Open Font License fonts, with license files beside the WOFF2s. */
 @font-face{font-family:"Reign Source Serif";src:url('../../../assets/ui-v2/fonts/SourceSerif4Variable-Roman.woff2') format('woff2');font-style:normal;font-weight:200 900;font-display:swap}
 @font-face{font-family:"Reign Source Sans";src:url('../../../assets/ui-v2/fonts/SourceSans3VF-Upright.woff2') format('woff2');font-style:normal;font-weight:200 900;font-display:swap}
-/* Royal Cartographer: semantic tokens and bundled typefaces. */
-.ui-v2 {
- --ink-void:#111513; --map-night:#172b2d; --walnut:#2b211a; --vellum:#e7d6b4;
- --vellum-deep:#c6ad7d; --brass:#b68b45; --wax:#8b2f2b; --verdigris:#315e58;
- --steel:#64747a; --success:#708b59; --danger:#a4483c; --text-main:#f1e7d0; --text-muted:#b7aa91;
- --v2-display:"Reign Source Serif",Georgia,"Palatino Linotype",serif; --v2-body:"Reign Source Sans",system-ui,-apple-system,sans-serif;
- --v2-line:#b68b4570; --v2-shadow:0 8px 28px #0008;
+/* ==========================================================================
+   REIGN 1450 — UI v2 Design Tokens ("The Royal Cartographer's War Chamber")
+   Zero external font requests; crisp local serif & sans hierarchy.
+   ========================================================================== */
+
+:root,
+body.ui-v2 {
+  /* Core Imperial Obsidian, Burgundy Crimson Silk, Chased Brass & Vellum */
+  --ink-void: #090B0F;
+  --map-night: #12151C;
+  --map-night-deep: #0B0D12;
+  --map-night-elev: #1B2029;
+  --silk-burgundy: #52171D;
+  --silk-burgundy-deep: #2B0B0E;
+  --walnut: #261C15;
+  --walnut-deep: #15100C;
+  --vellum: #E7D6B4;
+  --vellum-soft: #EFE3C8;
+  --vellum-deep: #C6AD7D;
+  --brass: #BA9048;
+  --brass-bright: #EAD08C;
+  --brass-dim: rgba(186, 144, 72, 0.36);
+  --brass-hairline: rgba(196, 152, 78, 0.56);
+  --wax: #8F2B26;
+  --wax-bright: #BE453E;
+  --verdigris: #3A4D48;
+  --steel: #5F6E76;
+  --success: #708B59;
+  --success-bright: #8FB372;
+  --danger: #A4483C;
+  --danger-bright: #D46B5C;
+
+  /* Forged Triple-Bevel & Hardware Shadows */
+  --bevel-forged: inset 0 1px 0 rgba(255, 236, 190, 0.18), inset 0 0 0 1px rgba(196, 152, 78, 0.28), 0 0 0 1px #05070A, 0 14px 36px rgba(3, 5, 8, 0.88);
+  --bevel-inset: inset 0 2px 6px rgba(0, 0, 0, 0.74), inset 0 0 0 1px rgba(196, 152, 78, 0.22);
+
+  /* Text Hierarchy (WCAG 2.2 AA checked >= 4.5:1) */
+  --text-main: #F1E7D0;
+  --text-muted: #B7AA91;
+  --text-subtle: #948B79;
+  --ink-dark: #251B14;
+  --ink-dark-muted: #5A4738;
+
+  /* Typography (Offline-Safe Historic Serif + Crisp Modern Sans) */
+  --font-display: "Reign Source Serif", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+  --font-editorial: "Reign Source Serif", Georgia, "Times New Roman", serif;
+  --font-ui: "Reign Source Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+
  --v2-paper:url('../../../assets/ui/parchment/parchmentBasic.webp');
  --v2-secondary-normal:url('../../../assets/game-art/ui/buttons-00.webp');
  --v2-secondary-hover:url('../../../assets/game-art/ui/buttons-01.webp');
@@ -20,7 +62,83 @@
  --v2-primary-normal:url('../../../assets/game-art/ui/buttons-12.webp');
  --v2-panel:url('../../../assets/game-art/ui/panels-00.webp');
  --v2-ornament:url('../../../assets/game-art/ui/ornaments-04.webp');
- --gs-font-display:var(--v2-display); --gs-font-editorial:var(--v2-display); --gs-font-ui:var(--v2-body);
- --chronicle-display:var(--v2-display); --chronicle-body:var(--v2-body);
- font-family:var(--v2-body);
+
+  /* 4/8px Spacing Scale */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+
+  /* Radii & Shadows */
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --shadow-chrome: 0 10px 28px rgba(7, 11, 10, 0.72), inset 0 1px 0 rgba(241, 231, 208, 0.08);
+  --shadow-modal: 0 24px 64px rgba(5, 8, 8, 0.85), 0 0 0 1px rgba(182, 139, 69, 0.35);
+  --shadow-vellum: 0 22px 56px rgba(8, 7, 5, 0.78), inset 0 0 36px rgba(122, 89, 46, 0.22);
+
+  /* Motion Curves & Durations */
+  --ease-ui: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur-fast: 120ms;
+  --dur-med: 190ms;
+  --dur-slow: 300ms;
+
+  /* Z-index Hierarchy */
+  --z-map: 1;
+  --z-hud: 12;
+  --z-drawer: 24;
+  --z-popover: 36;
+  --z-modal: 50;
+  --z-tooltip: 70;
+  --z-gallery: 85;
+}
+
+/* Regional Accent Continuity */
+body.ui-v2[data-culture-theme="indian"] {
+  --brass: #C98B3E;
+  --brass-bright: #F0BC72;
+  --silk-burgundy: #5F1B1D;
+}
+body.ui-v2[data-culture-theme="islamic"] {
+  --brass: #C49B4E;
+  --brass-bright: #ECD08E;
+  --silk-burgundy: #48151C;
+}
+body.ui-v2[data-culture-theme="eastasian"] {
+  --brass: #C88C44;
+  --brass-bright: #EFBD74;
+  --silk-burgundy: #62171B;
+}
+
+body.ui-v2 {
+  font-family: var(--font-ui);
+  color: var(--text-main);
+  background: var(--ink-void);
+}
+
+body.ui-v2 :where(h1, h2, h3, .brandname, .panel-title, .ui-display) {
+  font-family: var(--font-display);
+}
+
+body.ui-v2 :where(.resource b, .date, .statlist strong, .fact b, #battle-your-count, #battle-enemy-count, #battle-timer, .regiment-count, .ui-num) {
+  font-variant-numeric: tabular-nums;
+}
+
+body.ui-v2 :where(button, select, input, summary, a):focus-visible {
+  outline: 2px solid var(--brass-bright);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.ui-v2 *,
+  body.ui-v2 *::before,
+  body.ui-v2 *::after {
+    transition-duration: 1ms !important;
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
 }

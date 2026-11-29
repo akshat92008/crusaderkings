@@ -2,6 +2,7 @@ import {empireStats} from './simulation.js';
 import {provinceArt, provinceFlag, realmEmblem} from './ui/asset-registry.js';
 import {renderLineage} from './ui/lineage.js';
 import {getRealmCoA, renderCoASvg, renderCoAStudio} from './ui/coat-of-arms.js';
+import {renderPowerBlocsPanel, renderWarForecastCard, renderLastBattleReportCard} from './ui/grand-strategy-panels.js';
 import {humanControlsCharacter} from './player-career.js';
 import {renderSubholdings} from './subholdings.js';
 import {renderPersonalUnions} from './personal-unions.js';
@@ -66,7 +67,7 @@ function section(name){return '<div class="sectiontitle">'+name+'</div>';}
 export function renderPreWarComparison(g,world,targetRealm,esc){
  const cmp=preWarComparison(g,world,targetRealm);if(!cmp)return '';
  const name=id=>g.factions?.[id]?.name||id;
- return '<div class="rule"><b>Pre-war strength comparison · '+esc(cmp.verdict)+'</b><div class="war-compare"><div><b>Your coalition · '+fmt(cmp.ourTotal)+'</b><small>Realm '+fmt(cmp.ourTroops)+' · Allies '+fmt(cmp.ourAllyTroops)+(cmp.ourAllies.length?' ('+cmp.ourAllies.map(id=>esc(name(id))).join(', ')+')':'')+'</small></div><div><b>'+esc(name(targetRealm))+' · '+fmt(cmp.theirTotal)+'</b><small>Realm '+fmt(cmp.theirTroops)+' · Allies '+fmt(cmp.theirAllyTroops)+(cmp.theirAllies.length?' ('+cmp.theirAllies.map(id=>esc(name(id))).join(', ')+')':'')+'</small></div></div><div class="smallnote">Force ratio '+(cmp.ratio===null?'Unopposed':cmp.ratio.toFixed(2)+':1')+(cmp.truceMonths?' · Truce active ('+cmp.truceMonths+' mo.)':'')+'</div></div>';
+ return '<div class="rule"><b>Pre-war strength comparison · '+esc(cmp.verdict)+'</b><div class="war-compare"><div><b>Your coalition · '+fmt(cmp.ourTotal)+'</b><small>Realm '+fmt(cmp.ourTroops)+' · Allies '+fmt(cmp.ourAllyTroops)+(cmp.ourAllies.length?' ('+cmp.ourAllies.map(id=>esc(name(id))).join(', ')+')':'')+'</small></div><div><b>'+esc(name(targetRealm))+' · '+fmt(cmp.theirTotal)+'</b><small>Realm '+fmt(cmp.theirTroops)+' · Allies '+fmt(cmp.theirAllyTroops)+(cmp.theirAllies.length?' ('+cmp.theirAllies.map(id=>esc(name(id))).join(', ')+')':'')+'</small></div></div><div class="smallnote">Force ratio '+(cmp.ratio===null?'Unopposed':cmp.ratio.toFixed(2)+':1')+(cmp.truceMonths?' · Truce active ('+cmp.truceMonths+' mo.)':'')+'</div></div>'+renderWarForecastCard(g,world,targetRealm,esc);
 }
 function decision(action,name,desc,price){return '<button class="rowbtn decision-btn" data-action="court-decision" data-type="'+action+'"><span class="decision-head"><b>'+name+'</b><span class="cost-chip">'+price+'g</span></span><small>'+desc+'</small></button>';}
  export function renderCourt(g,esc){
@@ -225,7 +226,7 @@ export function renderConflict(g,world,esc){
  const name=id=>g.factions[id]?.name||id,place=id=>world.provinces.find(x=>x.id===id)?.name||id;
  const lawVote=councilVoteBreakdown(g,realm,'law'),warVote=councilVoteBreakdown(g,realm,'war'),revVote=councilVoteBreakdown(g,realm,'revoke');
  const blockers=[...new Set([...lawVote.blockingReasons,...warVote.blockingReasons,...revVote.blockingReasons])];
- let html=section('COUNCIL AUTHORITY')+'<div class="rule"><b>'+esc(c.council[realm]||'advisory')+'</b><p class="paragraph">Binding councils can veto succession reform, title revocation and formal claim wars. Support: Law '+lawVote.yesCount+'/'+lawVote.needed+' · War '+warVote.yesCount+'/'+warVote.needed+' · Revocation '+revVote.yesCount+'/'+revVote.needed+'.</p>'+(blockers.length?'<div class="smallnote"><b>Why proposals are blocked:</b> '+blockers.map(b=>esc(b)).join(' · ')+'</div>':'')+btn('council','binding','Empower council (150g)')+btn('council','advisory','Return to advisory (150g)')+'</div>';
+ let html=renderPowerBlocsPanel(g,esc)+section('COUNCIL AUTHORITY')+'<div class="rule"><b>'+esc(c.council[realm]||'advisory')+'</b><p class="paragraph">Binding councils can veto succession reform, title revocation and formal claim wars. Support: Law '+lawVote.yesCount+'/'+lawVote.needed+' · War '+warVote.yesCount+'/'+warVote.needed+' · Revocation '+revVote.yesCount+'/'+revVote.needed+'.</p>'+(blockers.length?'<div class="smallnote"><b>Why proposals are blocked:</b> '+blockers.map(b=>esc(b)).join(' · ')+'</div>':'')+btn('council','binding','Empower council (150g)')+btn('council','advisory','Return to advisory (150g)')+'</div>';
  for(const v of lawVote.votes){const person=p.people[v.id],war=warVote.votes.find(x=>x.id===v.id),rev=revVote.votes.find(x=>x.id===v.id),why=v.reasons?.length?' · '+v.reasons.slice(0,2).map(esc).join(', '):'';html+='<div class="rule"><b>'+characterLink(person,esc)+' · '+esc(v.role)+' ('+(v.score>=0?'+':'')+v.score+')</b><div class="smallnote">Law '+(v.yes?'YES':'NO')+' · War '+(war?.yes?'YES':'NO')+' · Revocation '+(rev?.yes?'YES':'NO')+why+'</div>'+ (v.favor?'<div class="smallnote">Favor pledged</div>':btn('favor',v.id,'Secure favor (80g)'))+'</div>';}
  html+=section('FACTIONS AND CIVIL WARS')+'<p class="paragraph">Highly autonomous or aggrieved vassals can organize across eight faction types: Claimant, Independence, Liberty, Tax, Religious, Noble, Council, and Popular.</p>';
  const factionCatalog=[['claimant','Claimant'],['independence','Independence'],['liberty','Liberty'],['tax','Tax'],['religious','Religious'],['noble','Noble'],['council','Council'],['popular','Popular']];
@@ -396,7 +397,7 @@ export function renderArmyCommand(g,a,esc,prefix='army'){const r=g.military?.arm
 export function renderMilitary(g,world,esc){
  const realm=g.player,btn=(action,id,label,extra='',input='')=>'<button class="rowbtn" data-action="military" data-type="'+esc(action)+'" data-id="'+esc(id)+'" data-extra="'+esc(extra)+'" data-input="'+esc(input)+'">'+esc(label)+'</button>';
  const armies=Object.values(g.armies).filter(a=>a.owner===realm),total=armies.reduce((n,a)=>n+a.infantry+a.archers+a.cavalry,0),provId=Object.values(g.provinces).find(p=>p.owner===realm&&controller(g,p.id)===realm)?.id||'';
- let html=section('YOUR ARMIES')+'<p class="paragraph">'+fmt(total)+' troops across '+armies.length+' armies. Select an army to appoint a commander, resupply, split/merge, or raise mercenaries & orders.</p>';
+ let html=renderLastBattleReportCard(g,world,esc)+section('YOUR ARMIES')+'<p class="paragraph">'+fmt(total)+' troops across '+armies.length+' armies. Select an army to appoint a commander, resupply, split/merge, or raise mercenaries & orders.</p>';
  if(provId){
   const mercField='hire-merc-sel',orderField='hire-order-sel',mercOpts=Object.entries(MERCENARY_COMPANIES).filter(([id])=>g.military?.mercenaries?.[id]?.status!=='active'),orderOpts=Object.entries(RELIGIOUS_ORDERS).filter(([id])=>g.military?.orders?.[id]?.status!=='active');
   if(mercOpts.length)html+='<div class="rule"><b>Mercenary Companies</b><select class="select" id="'+mercField+'">'+mercOpts.map(([id,d])=>'<option value="'+esc(id)+'">'+esc(d.name)+' · '+d.cost+'g</option>').join('')+'</select>'+btn('hire-mercenary',provId,'Hire mercenary company','',mercField)+'</div>';
@@ -420,14 +421,30 @@ export function renderNaval(g,world,esc){
 
 export function renderStrategy(g,world,esc){
  const realm=g.player,s=g.strategy,name=id=>g.factions[id]?.name||id,others=world.factions.filter(f=>f.id!==realm&&Object.values(g.provinces).some(p=>p.owner===f.id));
+ const places=new Map(world.provinces.map(p=>[p.id,p.name||p.id]));
+ const describe=p=>{
+  const ambition={prepare_claim:'Prepare a territorial claim',conquer_target:'Press a war claim',religious_campaign:'Launch a religious campaign',prosecute_war:'Win an active war',defend_core:'Defend the realm',fortify_frontier:'Fortify the frontier',stabilize_realm:'Restore stability',commercial_hegemony:'Build commercial influence',build_alliances:'Cultivate diplomatic ties',coalition_response:'Contain an expanding power',prosper_realm:'Develop the realm'}[p?.objective?.kind]||p?.goal||'Unassessed';
+  const province=places.get(p?.objective?.province);
+  return [ambition,p?.target&&name(p.target),province].filter(Boolean).join(' · ');
+ };
+ const intentions=p=>{
+  const dynasty=p?.dynasty;
+  const aim=dynasty&&({secure_claim:'Secure a dynastic claim',gather_allies:'Build lasting alliances',protect_heartland:'Protect the heartland',build_prosperity:'Develop the dynasty’s estates'}[dynasty.kind]);
+  const target=dynasty&&places.get(dynasty.province);
+  const legacy=aim?[aim,target].filter(Boolean).join(' · '):'';
+  const funded=p?.spending;
+  return (legacy?'<div class="smallnote">Dynastic aim · '+esc(legacy)+'</div>':'')+
+    (p?.opening?.motive?'<div class="smallnote">'+esc(p.opening.motive)+'.</div>':'')+
+    (funded?'<div class="smallnote">Last funded order · '+esc(funded.order)+' · '+esc(String(funded.cost))+'g</div>':'');
+ };
  const btn=(action,id,label,input='',second='')=>'<button class="rowbtn" data-action="strategy" data-type="'+esc(action)+'" data-id="'+esc(id)+'" data-input="'+esc(input)+'" data-second="'+esc(second)+'">'+esc(label)+'</button>';
- let html=section('STRATEGIC INTELLIGENCE')+'<p class="paragraph">Estimates reflect current forces, ruler temperament, relations and formal wars. Plans are reviewed every six months, on succession and when active war objectives change.</p>';
+ let html=section('STRATEGIC INTELLIGENCE')+'<p class="paragraph">Estimates reflect current forces, ruler temperament, relations and formal wars. Rivals reassess war opportunities every three months and respond to changing defenses when they mobilize.</p>';
  const fronts=strategicPlan(g,realm)?.fronts||[];if(fronts.length){html+=section('ACTIVE FRONTS')+'<p class="smallnote">Highest threat first. Autonomous courts reserve distinct armies for reachable fronts.</p>'+fronts.map(x=>'<div class="rule"><b>'+esc(name(x.target))+'</b><p class="smallnote">'+esc(x.goal)+' · Priority '+x.priority+(x.occupied?' · War goal occupied':'')+'</p></div>').join('');}
  const ranked=borderRealms(g,world,realm).map(id=>({id,risk:threatAssessment(g,world,realm,id)})).sort((a,b)=>b.risk-a.risk);
- for(const {id,risk} of ranked){const t=temperament(g,id),p=strategicPlan(g,id);html+='<div class="rule"><h3>'+esc(name(id))+'</h3><div class="smallnote">'+esc(t.name)+' · Threat '+risk+'/100 · Field strength '+Math.round(militaryStrength(g,id))+'</div><p class="paragraph">Estimated objective: '+esc(p?.goal||'unassessed')+(p?.target?' · '+esc(name(p.target)):'')+'</p><div class="smallnote">Aggression '+t.aggression+' · Prudence '+t.prudence+' · Commerce '+t.commerce+' · Diplomacy '+t.diplomacy+'</div></div>';}
+ for(const {id,risk} of ranked){const t=temperament(g,id),p=strategicPlan(g,id);html+='<div class="rule"><h3>'+esc(name(id))+'</h3><div class="smallnote">'+esc(t.name)+' · Threat '+risk+'/100 · Field strength '+Math.round(militaryStrength(g,id))+'</div><p class="paragraph">Estimated objective: '+esc(describe(p))+'</p>'+intentions(p)+'<div class="smallnote">Aggression '+t.aggression+' · Prudence '+t.prudence+' · Commerce '+t.commerce+' · Diplomacy '+t.diplomacy+'</div></div>';}
  html+=section('DEFENSIVE PACTS')+'<p class="paragraph">Five-year agreements against a named threat. Partners contribute abstract defensive reserve strength, not separate controllable armies.</p><select class="select" id="pact-partner">'+others.map(f=>'<option value="'+esc(f.id)+'">'+esc(f.name)+'</option>').join('')+'</select><select class="select" id="pact-target">'+others.map(f=>'<option value="'+esc(f.id)+'">'+esc(f.name)+'</option>').join('')+'</select>'+btn('pact','','Propose defensive pact (100g)','pact-partner','pact-target');
  for(const p of Object.values(s.pacts).filter(p=>p.members.includes(realm)&&p.expires>g.turn))html+='<div class="rule"><b>'+esc(p.members.filter(id=>id!==realm).map(name).join(', '))+' · Against '+esc(name(p.target))+'</b><div class="smallnote">'+Math.max(0,p.expires-g.turn)+' months remaining · Combined reserve support '+defenseSupport(g,realm,p.target)+'</div>'+btn('leave',p.id,'Dissolve pact')+'</div>';
- html+=section('FOREIGN RULERS');for(const f of others){const p=strategicPlan(g,f.id),t=temperament(g,f.id);html+='<details class="rule"><summary>'+esc(f.name)+' · '+esc(t.name)+'</summary><p class="paragraph">Objective: '+esc(p?.goal||'unassessed')+(p?.target?' · '+esc(name(p.target)):'')+'</p><div class="smallnote">Aggression '+t.aggression+' · Prudence '+t.prudence+' · Commerce '+t.commerce+' · Diplomacy '+t.diplomacy+'</div></details>';}
+ html+=section('FOREIGN RULERS');for(const f of others){const p=strategicPlan(g,f.id),t=temperament(g,f.id);html+='<details class="rule"><summary>'+esc(f.name)+' · '+esc(t.name)+'</summary><p class="paragraph">Objective: '+esc(describe(p))+'</p>'+intentions(p)+'<div class="smallnote">Aggression '+t.aggression+' · Prudence '+t.prudence+' · Commerce '+t.commerce+' · Diplomacy '+t.diplomacy+'</div></details>';}
  return html;
 }
 

@@ -210,7 +210,7 @@ export function suppressFortScenery(environment) {
   const group = environment?.group;
   if (!group) return false;
   for (const child of group.children || []) {
-    if (child.name !== 'Illustrated battlefield ground') child.visible = false;
+    if (child.name !== 'Illustrated battlefield ground' && child.name !== 'Horizon mountain ring') child.visible = false;
   }
   return true;
 }
