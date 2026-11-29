@@ -23,3 +23,16 @@ test('required CSS button states and event tiers are declared',()=>{
  for(const state of ['hover','active','focus-visible','disabled','aria-pressed'])assert.ok(read('src/ui/v2/primitives.css').includes(state));
  assert.match(read('src/main.js'),/open-pending-event.*addEventListener/);
 });
+
+test('drawers retain an independent scroll container and non-overlapping desktop dock',()=>{
+ const css=read('src/ui/v2/shell.css');
+ assert.match(css,/#management-panel\{left:92px/);
+ assert.match(css,/#management-panel>\.tab-content\{[^}]*overflow:auto/);
+});
+test('petition and province shortcuts use the existing render and action routes',()=>{
+ const s=read('src/main.js');
+ assert.ok(s.includes('pending.find(p=>p.key===key)'));
+ assert.ok(s.includes('target.open=true;target.scrollIntoView'));
+ assert.ok(s.includes("dataset.v2Phase='after_action'"));
+ for(const p of ['scripts/package_desktop.mjs','scripts/package_playable.py','scripts/build_runtime_manifest.mjs'])assert.ok(read(p).includes('ui-v2'),p);
+});

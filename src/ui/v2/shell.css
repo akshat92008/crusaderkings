@@ -34,3 +34,39 @@
  .ui-v2.in-campaign #quick-nav.chronicle-nav>button{min-width:48px;font-size:10px}
  .ui-v2.in-campaign #hud-steward-advice{display:none}
 }
+
+/* Dock and drawers must never share pointer targets. Keep drawer navigation stationary. */
+.ui-v2.in-campaign #management-panel:not([hidden]){overflow:hidden}
+.ui-v2.in-campaign #management-panel>.drawer-close{position:relative;top:auto;flex:none;min-height:36px;padding:6px 12px}
+.ui-v2.in-campaign #management-panel>.navigation-trail{flex:none;position:relative;z-index:3}
+.ui-v2.in-campaign #management-panel>.tab-content{flex:1;min-height:0;max-height:none;overflow:auto;overscroll-behavior:contain}
+.ui-v2.in-campaign #management-panel>.faction-ident{flex:none;padding:8px 12px}
+.ui-v2.in-campaign #management-panel>.tabs{flex:none;max-height:28vh;overflow:auto}
+.ui-v2.in-campaign #management-panel>.priority-strip{flex:none;max-height:12vh;overflow:auto}
+@media(min-width:1000px) and (min-height:620px){
+ .ui-v2.in-campaign #management-panel{left:92px;width:min(440px,calc(100vw - 104px));z-index:16}
+ .ui-v2.in-campaign #province-drawer{z-index:16}
+ .ui-v2.in-campaign .maparea .maptop:has(.map-options[open]){z-index:17}
+ .ui-v2.in-campaign .maparea .map-zoom{bottom:24px}
+ .ui-v2.in-campaign .canvaswrap .campaign-minimap{left:94px}
+ .ui-v2.in-campaign #mapmode-toggle{left:94px}
+}
+@media(max-width:999px),(max-height:619px){
+ .ui-v2.in-campaign #management-panel,.ui-v2.in-campaign #province-drawer{z-index:16}
+ .ui-v2.in-campaign #management-panel>.faction-ident{padding:6px 10px}
+ .ui-v2.in-campaign #management-panel>.priority-strip{max-height:60px}
+}
+.ui-v2 .v2-context-actions{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.ui-v2 .v2-context-actions button{flex:1;min-height:38px}
+.ui-v2 #tab-content .sectiontitle{font-family:var(--v2-display);font-size:16px;letter-spacing:.02em;text-transform:none}
+.ui-v2 #tab-content .paragraph,.ui-v2 #province-panel .paragraph{font-size:14px;line-height:1.5}
+.ui-v2 #tab-content .rule,.ui-v2 #province-panel .rule{border-width:0 0 1px;background:transparent;box-shadow:none;border-radius:0;padding:10px 2px}
+.ui-v2 #province-panel .province-section{background:transparent;border-width:0 0 1px;border-radius:0;padding:0 4px}
+.ui-v2 #province-panel .province-section summary{font-size:14px}
+.ui-v2 #province-panel .province-facts{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.ui-v2 #province-panel .fact{background:transparent;border:0;border-bottom:1px solid var(--v2-line);box-shadow:none}
+.ui-v2 #province-panel .province-hero{display:block}
+.ui-v2 #province-panel .province-hero img{width:100%;max-height:160px;object-fit:cover}
+.ui-v2[data-high-contrast=true] :is(#management-panel,#province-drawer,#quick-nav,.topbar,.maptop,.battle-top,.battle-bottom){background:#111!important;color:#fff!important;border-color:#ffe3a0!important}
+.ui-v2[data-high-contrast=true] :is(button,select,summary){border-color:#ffe3a0!important}
+.ui-v2[data-high-contrast=true] :is(.smallnote,.paragraph,.resource small,.dispatch-detail){color:#fff!important}

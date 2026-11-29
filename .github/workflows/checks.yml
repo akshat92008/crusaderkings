@@ -12,6 +12,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: npm ci
+      - run: node scripts/package_desktop.mjs
       - run: npm run verify:guard
       - run: npm run check
       - run: node scripts/audit_audio_rights.mjs

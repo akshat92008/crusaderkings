@@ -39,3 +39,32 @@
 .ui-v2 .battle-result .resultcard{border-color:var(--brass);background:linear-gradient(#2b211a,#172b2d);color:var(--text-main)}
 .ui-v2 .battle-result .resultcard h2{font:700 30px/1.2 var(--v2-display);letter-spacing:0}
 @media(max-height:750px){.ui-v2 #event-modal .event-illustration{max-height:24vh}.ui-v2 #event-modal .event-card{padding:12px 16px}.ui-v2 #event-modal .event-body{font-size:15px}}
+
+/* Domain-specific identity, without changing simulation or generated controls. */
+.ui-v2 #tab-content .character-hero{padding:16px;background:linear-gradient(140deg,#33271e,#202a26);border:1px solid var(--v2-line)}
+.ui-v2 #tab-content .character-hero>.portrait-mark{width:112px;height:138px;border-color:#b68b45}
+.ui-v2 #tab-content .character-skills{border-block:1px solid var(--v2-line);background:transparent}
+.ui-v2 #tab-content[data-v2-page=dynasty] .family-generation{border-color:var(--v2-line);background:#2b211a55}
+.ui-v2 #tab-content[data-v2-page=court] .rule{border-left:2px solid var(--brass);padding-left:10px}
+.ui-v2 #tab-content[data-v2-page=economy] .v2-forecast-card{background:#243932;border-color:#75948b}
+.ui-v2 #tab-content[data-v2-page=diplomacy] .v2-diplo-duet{background:#29291f;border-color:var(--brass)}
+.ui-v2 #tab-content[data-v2-page=chronicle] .royal-journal{background:var(--vellum) var(--v2-paper) center/420px;color:#35291a;padding:16px;border:1px solid #9a7948}
+.ui-v2 #tab-content[data-v2-page=chronicle] .royal-journal h3{color:#62471d}
+.ui-v2 #tab-content[data-v2-page=chronicle] .royal-journal :is(p,li,.smallnote){color:#35291a}
+.ui-v2 #start-screen .reign-start-card{background:linear-gradient(145deg,#30261ef5,#172b2df5);border-color:var(--brass);border-radius:3px}
+.ui-v2 #start-screen .start-realm-heading strong{font-family:var(--v2-display)}
+.ui-v2 #hometown-screen{--chronicle-brass:#b68b45;--chronicle-border:#b68b4570}
+.ui-v2 .v2-petitions{margin:0 0 12px;border:1px solid var(--v2-line);padding:12px;background:#2b211a}
+.ui-v2 .v2-petitions h3{margin:0 0 8px;font:600 19px var(--v2-display);color:#f0d49b}
+.ui-v2 .v2-petitions button{display:block;width:100%;text-align:left;margin:5px 0}
+.ui-v2 .v2-petitions button small{display:block;margin-top:3px;color:var(--text-muted)}
+.ui-v2 .battle-screen[data-v2-phase=engage] .battle-guide{max-width:75ch}
+.ui-v2 .battle-screen[data-v2-phase=after_action] .battle-bottom,.ui-v2 .battle-screen[data-v2-phase=after_action] .battle-top{visibility:hidden}
+.ui-v2 .battle-screen .unitcard[data-condition=wavering] .regiment-status{color:#ffcf80}
+.ui-v2 .battle-screen .unitcard[data-condition=routing] .regiment-status{color:#ffb3a2}
+.ui-v2 .battle-screen .unitcard[data-condition=winning] .regiment-status{color:#d0efad}
+.ui-v2 .battle-result .battle-report{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+.ui-v2 .battle-result .battle-report>div{padding:12px;border:1px solid var(--v2-line);background:#172b2d}
+.ui-v2 .battle-result .battle-report>small{grid-column:1/-1}
+.ui-v2 .battle-result details{padding:8px;border-block:1px solid var(--v2-line);text-align:left}
+@media(max-width:520px){.ui-v2 .battle-result .battle-report{grid-template-columns:1fr}}

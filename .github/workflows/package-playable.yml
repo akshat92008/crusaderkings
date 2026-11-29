@@ -8,7 +8,7 @@ permissions:
 jobs:
   package:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,6 +19,8 @@ jobs:
           python-version: '3.11'
       - name: Verify gameplay sources
         run: |
+          npm ci
+          node scripts/package_desktop.mjs
           npm test
           npm run check
       - name: Install sprite optimization dependency

@@ -9,3 +9,6 @@ Run `npm test` and `npm run check`. Open `ui-gallery.html` to inspect primitive 
 ## Outstanding
 
 Complete asset curation (including generated button atlas inspection, dimensions/unused report), full dispatch persistence/severity ledger, contextual province/army/foreign-realm actions and causal map highlights, character/court/dynasty/economy/technology migrations, explicit five-state battle HUD, after-action and onboarding redesign, UI scaling, local licensed fonts, mobile layout and legacy CSS retirement. Existing CSS is intentionally retained until screen-level regression gates pass.
+
+## Second migration
+Fixed the reported dock/drawer pointer interception by reserving independent desktop space and scrolling only tab contents. Added direct individual pending-petition routing and province action shortcuts, differentiated character, dynasty, court, economy, diplomatic and Chronicle treatments, phase-marked battle HUD and expandable tactical detail. Added runtime manifest to desktop/web archive packaging and built the desktop distribution before release tests; installed dependencies in CI workflows. Browser screenshots, fresh-player evaluation, complete asset curation, actual map causal overlays, licensed font bundles, UI scaling and legacy retirement are still required. Do not mark complete until the acceptance gates pass.
