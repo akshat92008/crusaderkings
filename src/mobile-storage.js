@@ -101,49 +101,49 @@ export function readBestLocalSave(storage = globalThis.localStorage) {
  return (brand || legacy)?.raw || null;
 }
 
+// Serialize database writes in call order; older asynchronous writes must not overwrite
+// newer local snapshots after the player advances the turn or starts another campaign.
+const pendingWrites = new WeakMap();
+function queueSaveWrite(idb, operation) {
+ if (!idb) return Promise.resolve(false);
+ const prev = pendingWrites.get(idb) || Promise.resolve();
+ const next = prev.catch(() => false).then(operation);
+ pendingWrites.set(idb, next);
+ return next.finally(() => { if (pendingWrites.get(idb) === next) pendingWrites.delete(idb); });
+}
+
 export async function saveCampaignDurable(raw, { slot = 'autosave', storage = globalThis.localStorage, idb = globalThis.indexedDB } = {}) {
  const valid = inspectSave(raw);
  if (!valid) return { ok: false, idb: false, local: false, slot, reason: 'invalid' };
- let idbOk = false;
  let localOk = false;
-
- if (slot === 'autosave' && idb) {
-  const prevPrimary = await idbGet(STORE_SAVES, 'slot:autosave', idb);
-  if (prevPrimary?.raw && inspectSave(prevPrimary.raw, prevPrimary.checksum)) {
-   const prevBackup = await idbGet(STORE_SAVES, 'slot:autosave-backup', idb);
-   if (prevBackup?.raw && inspectSave(prevBackup.raw, prevBackup.checksum)) {
-    await idbPut(STORE_SAVES, 'slot:autosave-backup-2', { ...prevBackup, slot: 'autosave-backup-2' }, idb);
-   }
-   await idbPut(STORE_SAVES, 'slot:autosave-backup', { ...prevPrimary, slot: 'autosave-backup' }, idb);
-  }
- }
-
- const payload = {
-  slot,
-  raw,
-  checksum: hashSave(raw),
-  turn: valid.turn,
-  year: valid.year,
-  month: valid.month,
-  player: valid.player,
-  updatedAt: Date.now()
- };
- idbOk = await idbPut(STORE_SAVES, 'slot:' + slot, payload, idb);
-
+ // Write the local copy before the first await, never from a stale completion callback.
  if (storage && slot === 'autosave') {
   try {
    persistCampaign(storage, raw);
    if (raw.length < 1800000) storage.setItem(BRAND_SAVE_KEY, raw);
    else storage.removeItem?.(BRAND_SAVE_KEY);
    localOk = true;
-  } catch {
-   localOk = false;
-  }
+  } catch {}
  }
- return { ok: idbOk || localOk, idb: idbOk, local: localOk, slot, bytes: raw.length };
+ const payload = {slot,raw,checksum:hashSave(raw),turn:valid.turn,year:valid.year,month:valid.month,player:valid.player,updatedAt:Date.now()};
+ const idbOk = await queueSaveWrite(idb, async () => {
+  if (slot === 'autosave') {
+   const prevPrimary = await idbGet(STORE_SAVES, 'slot:autosave', idb);
+   if (prevPrimary?.raw && inspectSave(prevPrimary.raw, prevPrimary.checksum)) {
+    const prevBackup = await idbGet(STORE_SAVES, 'slot:autosave-backup', idb);
+    if (prevBackup?.raw && inspectSave(prevBackup.raw, prevBackup.checksum)) {
+     await idbPut(STORE_SAVES, 'slot:autosave-backup-2', {...prevBackup, slot:'autosave-backup-2'}, idb);
+    }
+    await idbPut(STORE_SAVES, 'slot:autosave-backup', {...prevPrimary, slot:'autosave-backup'}, idb);
+   }
+  }
+  return idbPut(STORE_SAVES, 'slot:' + slot, payload, idb);
+ });
+ return {ok:idbOk||localOk,idb:idbOk,local:localOk,slot,bytes:raw.length};
 }
 
 export async function loadCampaignDurable({ slot = 'autosave', storage = globalThis.localStorage, idb = globalThis.indexedDB } = {}) {
+ if (idb && pendingWrites.has(idb)) await pendingWrites.get(idb).catch(() => false);
  const primaryRec = await idbGet(STORE_SAVES, 'slot:' + slot, idb);
  const primaryIdb = primaryRec?.raw ? inspectSave(primaryRec.raw, primaryRec.checksum) : null;
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'reign-1450-v7';
+const CACHE_NAME = 'reign-1450-v8';
 const CORE_ASSETS = [
   './',
   './index.html',

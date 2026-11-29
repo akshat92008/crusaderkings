@@ -172,3 +172,14 @@ test('Crown Dispatch prioritizes invasions, heir warnings, and famine determinis
   assert.match(html, /THE CROWN DISPATCH/);
   assert.match(html, /data-priority-tab="/);
 });
+
+test('rapid autosaves preserve the newest local and IndexedDB snapshots in request order',async()=>{
+ const idb=fakeIndexedDb(),storage=fakeStorage();
+ const raw=turn=>JSON.stringify({version:1,turn,year:1450,month:turn,player:'england',factions:{england:{id:'england',treasury:500,food:50,stability:80,policies:{}}},provinces:{},armies:{}});
+ const writes=[0,1,2].map(turn=>saveCampaignDurable(raw(turn),{storage,idb}));
+ assert.equal(JSON.parse(storage.getItem(SAVE_KEY)).turn,2);
+ await Promise.all(writes);
+ assert.equal(JSON.parse(storage.getItem(SAVE_KEY)).turn,2);
+ assert.equal((await loadCampaignDurable({storage,idb})).turn,2);
+ assert.equal((await loadCampaignDurable({slot:'autosave-backup',storage,idb})).turn,1);
+});

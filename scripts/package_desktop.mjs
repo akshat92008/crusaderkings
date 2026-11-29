@@ -15,7 +15,7 @@ fs.mkdirSync(WWW, { recursive: true });
 const COMMERCIAL_CLEAN = !process.argv.includes('--include-unverified-music');
 
 const topFiles = [
- 'index.html', 'styles.css', 'manifest.webmanifest', 'sw.js', 'LICENSE', 'THIRD_PARTY_LICENSES.txt',
+ 'index.html', 'ui-gallery.html', 'styles.css', 'manifest.webmanifest', 'sw.js', 'LICENSE', 'THIRD_PARTY_LICENSES.txt',
  'docs/HISTORICAL_CONTEXT.md', 'docs/COMMERCIAL_LICENSING.md', 'docs/HOMETOWN.md',
  'docs/production/ASSET_LICENSE_REGISTER.md',
  'docs/production/MOD_ASSET_LEGAL_AUDIT.md',

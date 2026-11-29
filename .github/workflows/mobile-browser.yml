@@ -10,7 +10,7 @@ permissions:
 jobs:
   browser:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -23,7 +23,10 @@ jobs:
       - run: python -m pip install playwright pillow
       - run: python scripts/build_hometown_art.py
       - run: python -m playwright install --with-deps ${{ matrix.engine }}
+      - run: python scripts/ui_v2_browser_smoke.py
+        if: matrix.engine == 'chromium'
       - run: python scripts/mobile_browser_smoke.py
+        if: always() && !cancelled()
         env:
           CROWN_BROWSER: ${{ matrix.engine }}
       - uses: actions/upload-artifact@v4

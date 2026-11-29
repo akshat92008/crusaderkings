@@ -49,3 +49,10 @@ test('map context selects only grounded realm districts and stationed friendly t
  assert.deepEqual(contextProvinceIds(g,'character','n'),['q']);
  assert.deepEqual(contextProvinceIds(g,'province','unknown'),[]);
 });
+
+test('asset audit validates dimensions, semantic references, and local WOFF2 binaries',async()=>{
+ const {auditUiAssets}=await import('../scripts/audit_ui_v2_assets.mjs');
+ const result=auditUiAssets();
+ assert.deepEqual(result.errors,[]);
+ assert.ok(result.assets.length>=10);
+});

@@ -157,7 +157,8 @@ export function buildMonthlyDispatch(g, world, opts = {}) {
   });
  }
 
- return cards.slice(0, 4);
+ const rank={urgent:0,high:1,medium:2,low:3};
+ return cards.sort((a,b)=>rank[a.level]-rank[b.level]);
 }
 
 export function renderCrownDispatch(g, world, esc, opts = {}) {

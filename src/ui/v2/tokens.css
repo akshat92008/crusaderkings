@@ -1,7 +1,7 @@
 /* Unmodified Adobe SIL Open Font License fonts, with license files beside the WOFF2s. */
 @font-face{font-family:"Reign Source Serif";src:url('../../../assets/ui-v2/fonts/SourceSerif4Variable-Roman.woff2') format('woff2');font-style:normal;font-weight:200 900;font-display:swap}
 @font-face{font-family:"Reign Source Sans";src:url('../../../assets/ui-v2/fonts/SourceSans3VF-Upright.woff2') format('woff2');font-style:normal;font-weight:200 900;font-display:swap}
-/* Royal Cartographer: semantic tokens. Local system fonts until licensed WOFF2 is packaged. */
+/* Royal Cartographer: semantic tokens and bundled typefaces. */
 .ui-v2 {
  --ink-void:#111513; --map-night:#172b2d; --walnut:#2b211a; --vellum:#e7d6b4;
  --vellum-deep:#c6ad7d; --brass:#b68b45; --wax:#8b2f2b; --verdigris:#315e58;

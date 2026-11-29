@@ -13,7 +13,7 @@ OUT = ROOT / 'dist' / ('Reign-1450-Commercial-Clean.zip' if COMMERCIAL_CLEAN els
 OUT.parent.mkdir(exist_ok=True)
 runpy.run_path(str(ROOT/'scripts/build_hometown_art.py'))
 keep = [
-  'index.html','styles.css','package.json','LICENSE','THIRD_PARTY_LICENSES.txt','README.md','manifest.webmanifest','sw.js',
+  'index.html','ui-gallery.html','styles.css','package.json','LICENSE','THIRD_PARTY_LICENSES.txt','README.md','manifest.webmanifest','sw.js',
   'START_GAME_MAC.command','START_GAME_WINDOWS.bat'
 ]
 keep += [str(p.relative_to(ROOT)) for folder in ('src','data') for p in (ROOT/folder).rglob('*') if p.is_file()]

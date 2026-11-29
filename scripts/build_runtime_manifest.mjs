@@ -14,6 +14,7 @@ function walkFiles(dir) {
 
 const RUNTIME_PREFIXES = [
  'index.html',
+ 'ui-gallery.html',
  'styles.css',
  'manifest.webmanifest',
  'sw.js',
