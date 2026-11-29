@@ -82,7 +82,8 @@ export class ThreeBattleScene extends BundledBattleScene {
 
   _resolveTemplate(g,i) {
     const family=detailedRegionalFamilyForRealm(g.realmId||this.regionalRealms?.[g.side]);
-    const exact=this.regionalTemplates?.[family]||{},alias=this.regionalTemplates?.[regionalAliasFallback(family)]||{};
+    const exact=this.regionalTemplates?.[family]||{},alias=family==='africa'?{}:(this.regionalTemplates?.[regionalAliasFallback(family)]||{});
+    if(family==='japan'&&g.type==='infantry'&&!['pikes','spearmen'].includes(g.specialistId)){const japanese=(i===0&&g.isCommander?this.templates.daimyo:null)||this.templates.ashigaru;if(japanese?.scene)return japanese;}
     const spec=g.specialistId||g.kind||g.type;
     const roles=g.type==='cavalry'?[spec,'cavalry','horsebow']:g.type==='archers'?[spec,'archers','crossbow','handgun']:[spec,'infantry','spearmen','heavy_infantry','pikes'];
     const valid=t=>t?.scene&&(g.type==='cavalry'||!t._mountedModel);

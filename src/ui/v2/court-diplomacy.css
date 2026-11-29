@@ -997,3 +997,15 @@ body.ui-v2 #tab-content .council-icon-action:disabled {opacity:.42;cursor:defaul
 body.ui-v2 #tab-content .council-icon-action:hover:not(:disabled) {border-color:#f1d48b;}
 body.ui-v2 #tab-content .illustrated-councillor > :is(.adviser-task,.council-extra,.adviser-rec,details.rule) {margin:0 10px;min-width:0;}
 @media(max-width:620px){body.ui-v2 #tab-content .illustrated-councillor .portrait-mark{width:60px;height:60px;flex-basis:60px;}body.ui-v2 #tab-content .council-icon-action{width:38px;height:38px;}}
+
+/* Royal household and decisions use visual hierarchy before explanatory text. */
+body.ui-v2 #tab-content .court-royal-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:6px 0 12px;}
+body.ui-v2 #tab-content .court-royal-person{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;background:linear-gradient(160deg,#292a31,#14171c);border:1px solid #8b7652;text-align:center;min-width:0;}
+body.ui-v2 #tab-content .court-royal-person small{color:#d6b978;font-size:11px;text-transform:uppercase;letter-spacing:.07em;}
+body.ui-v2 #tab-content .court-royal-person .portrait-mark,body.ui-v2 #tab-content .court-vacant-portrait{width:90px;height:90px;border:3px double #c1a46a;border-radius:50%;overflow:hidden;object-fit:contain;}
+body.ui-v2 #tab-content .court-royal-person b{color:#f8eacb;max-width:100%;overflow-wrap:anywhere;}
+body.ui-v2 #tab-content .illustrated-decision{display:flex;align-items:center;gap:9px;text-align:left;}
+body.ui-v2 #tab-content .illustrated-decision .decision-art{width:37px;height:37px;object-fit:contain;flex:0 0 37px;}
+body.ui-v2 #tab-content .illustrated-decision .decision-copy{flex:1;min-width:0;}
+body.ui-v2 #tab-content .minor-title-heading{display:flex;align-items:center;gap:8px;}
+body.ui-v2 #tab-content .minor-title-heading>img,body.ui-v2 #tab-content .minor-title-heading .portrait-mark{width:40px;height:40px;object-fit:contain;border-radius:50%;}

@@ -69,7 +69,7 @@ export function renderPreWarComparison(g,world,targetRealm,esc){
  const name=id=>g.factions?.[id]?.name||id;
  return '<div class="rule"><b>Pre-war strength comparison · '+esc(cmp.verdict)+'</b><div class="war-compare"><div><b>Your coalition · '+fmt(cmp.ourTotal)+'</b><small>Realm '+fmt(cmp.ourTroops)+' · Allies '+fmt(cmp.ourAllyTroops)+(cmp.ourAllies.length?' ('+cmp.ourAllies.map(id=>esc(name(id))).join(', ')+')':'')+'</small></div><div><b>'+esc(name(targetRealm))+' · '+fmt(cmp.theirTotal)+'</b><small>Realm '+fmt(cmp.theirTroops)+' · Allies '+fmt(cmp.theirAllyTroops)+(cmp.theirAllies.length?' ('+cmp.theirAllies.map(id=>esc(name(id))).join(', ')+')':'')+'</small></div></div><div class="smallnote">Force ratio '+(cmp.ratio===null?'Unopposed':cmp.ratio.toFixed(2)+':1')+(cmp.truceMonths?' · Truce active ('+cmp.truceMonths+' mo.)':'')+'</div></div>'+renderWarForecastCard(g,world,targetRealm,esc);
 }
-function decision(action,name,desc,price){return '<button class="rowbtn decision-btn" data-action="court-decision" data-type="'+action+'"><span class="decision-head"><b>'+name+'</b><span class="cost-chip">'+price+'g</span></span><small>'+desc+'</small></button>';}
+function decision(action,name,desc,price){const icon={audience:'diplomacy',steward:'steward',marshal:'marshal',chronicle:'chronicle',succession:'crown'}[action]||'crown';return '<button class="rowbtn decision-btn illustrated-decision" data-action="court-decision" data-type="'+action+'"><img class="decision-art" src="assets/ui-v2/icons/painted-'+icon+'.png" alt=""><span class="decision-copy"><span class="decision-head"><b>'+name+'</b><span class="cost-chip">'+price+'g</span></span><small>'+desc+'</small></span></button>';}
  export function renderCourt(g,esc){
   const c=currentCourt(g),f=g.factions[g.player];if(!c)return '<p class="paragraph">Court records are unavailable.</p>';
   const event=currentRoyalEvent(g),deep=deepSystemsView(g,g.player);
@@ -78,11 +78,14 @@ function decision(action,name,desc,price){return '<button class="rowbtn decision
   for(const [tid,tdef] of Object.entries(MINOR_TITLES)){
    const heldId=deep?.minorTitles?.[tid]?.personId,holder=heldId&&g.politics?.people?.[heldId];
    const field='minor-title-'+tid;
-   minorHtml+='<div class="rule"><b>'+esc(tdef.name)+'</b><p class="smallnote">+'+tdef.prestigeMonthly+' prestige/mo · +'+tdef.opinionBonus+' opinion · Holder: '+(holder?characterLink(holder,esc):'Vacant')+'</p>'
+   minorHtml+='<div class="rule illustrated-minor-title"><div class="minor-title-heading">'+(holder?portrait(holder,esc):'<img alt="" src="assets/ui-v2/icons/painted-prestige.png">')+'<b>'+esc(tdef.name)+'</b></div><p class="smallnote">+'+tdef.prestigeMonthly+' prestige/mo · +'+tdef.opinionBonus+' opinion · Holder: '+(holder?characterLink(holder,esc):'Vacant')+'</p>'
     +(holder?'<button class="rowbtn" data-action="deep" data-type="revoke-minor-title" data-id="'+esc(tid)+'">Revoke title</button>'
      :(adults.length?'<select class="select" id="'+field+'">'+adults.slice(0,25).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+' ('+x.age+'y)</option>').join('')+'</select><button class="rowbtn" data-action="deep" data-type="grant-minor-title" data-id="'+esc(tid)+'" data-input="'+field+'">Bestow '+esc(tdef.name)+'</button>':''))+'</div>';
   }
- let html='<div class="label">THE ROYAL HOUSE</div>'+
+ const royal=g.politics?.people?.[g.politics?.realms?.[g.player]?.ruler];
+ const heir=adults.find(p=>p.name===c.heir.name)||Object.values(g.politics?.people||{}).find(p=>p.alive&&p.realm===g.player&&p.name===c.heir.name);
+ const royalCard=(person,label,name)=>'<div class="court-royal-person"><small>'+esc(label)+'</small>'+(person?portrait(person,esc):'<img class="court-vacant-portrait" src="assets/ui-v2/icons/painted-crown.png" alt="">')+'<b>'+(person?characterLink(person,esc):esc(name||'Unassigned'))+'</b></div>';
+ let html='<div class="label">THE ROYAL HOUSE</div><div class="court-royal-gallery">'+royalCard(royal,'Sovereign',c.ruler.name)+royalCard(heir,'Designated heir',c.heir.name)+'</div>'+
   '<div class="rule"><h3>'+assetImage(dynastyArt(g.politics?.people?.[g.politics?.realms?.[g.player]?.ruler]),'dynasty-emblem')+esc(c.dynasty)+'</h3><div class="statlist">'+
   stat('Sovereign',characterLink(g.politics?.people?.[g.politics?.realms?.[g.player]?.ruler],esc,c.ruler.name))+stat('Ruler age',fmt(c.ruler.age))+
   stat('Designated heir',esc(c.heir.name))+stat('Heir age',fmt(c.heir.age))+
