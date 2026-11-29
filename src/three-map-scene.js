@@ -361,27 +361,71 @@ export class ThreeMapScene{
  }
 
  _initTextures(world){
-  // Build crisp procedural terrain relief and elevation buffers directly (zero missing terrain asset 404s).
-  const buf=buildTerrainBuffers(world,512,256);
-  this.sampleHeight=buf.sampleHeight;
-  const earthTex=new THREE.DataTexture(buf.colorData,buf.width,buf.height,THREE.RGBAFormat);
-  earthTex.colorSpace=THREE.SRGBColorSpace;
-  earthTex.flipY=true;
-  earthTex.needsUpdate=true;
-  if(this.earthTex)this.earthTex.dispose();
-  this.earthTex=earthTex;
-  this.terrainUniforms.earthTex.value=earthTex;
+  // Load pre-baked 4K (or 1K low) Natural Earth + 2K terrain-height.png asynchronously without blocking boot
+  const earthUrl=this.tier.id==='low'?'assets/terrain/natural-earth-relief-low.webp':'assets/terrain/natural-earth-relief.webp';
+  const heightUrl='assets/terrain/terrain-height.png';
 
-  const heightTex=new THREE.DataTexture(buf.heightRgba,buf.width,buf.height,THREE.RGBAFormat);
-  heightTex.flipY=true;
-  heightTex.needsUpdate=true;
-  if(this.heightTex)this.heightTex.dispose();
-  this.heightTex=heightTex;
-  this.terrainUniforms.heightMap.value=heightTex;
+  const loader=new THREE.TextureLoader();
+  loader.load(earthUrl,tex=>{
+   if(this.disposed){tex.dispose();return;}
+   tex.colorSpace=THREE.SRGBColorSpace;
+   tex.minFilter=THREE.LinearMipmapLinearFilter;
+   tex.magFilter=THREE.LinearFilter;
+   tex.anisotropy=this.tier.id==='high'?8:2;
+   if(this.earthTex)this.earthTex.dispose();
+   this.earthTex=tex;
+   this.terrainUniforms.earthTex.value=tex;
+   this.ready=true;
+   this.invalidate?.();
+  },undefined,()=>{
+   // Procedural fallback if external terrain images are missing
+   const buf=buildTerrainBuffers(world,512,256);
+   this.sampleHeight=buf.sampleHeight;
+   const t=new THREE.DataTexture(buf.colorData,buf.width,buf.height,THREE.RGBAFormat);
+   t.flipY=true;t.needsUpdate=true;
+   this.earthTex=t;this.terrainUniforms.earthTex.value=t;
+   this.ready=true;this.invalidate?.();
+  });
 
-  this._rebuildStaticForestsAndShips();
-  this.ready=true;
-  this.invalidate?.();
+  // Load terrain-height.png into both WebGL texture AND crisp CPU Float32Array for raycasting & 3D prop snapping
+  const img=new Image();
+  img.onload=()=>{
+   if(this.disposed)return;
+   const c=document.createElement('canvas');
+   c.width=img.width;c.height=img.height;
+   const ctx=c.getContext('2d');ctx.drawImage(img,0,0);
+   const px=ctx.getImageData(0,0,c.width,c.height).data;
+   const W=c.width,H=c.height;
+   const heights=new Float32Array(W*H);
+   for(let i=0;i<W*H;i++)heights[i]=(px[i*4+2]>100?px[i*4]/255:0);
+   this.sampleHeight=(lon,lat)=>{
+    const u=clamp((lon+180)/360,0,0.9999),v=clamp((90-lat)/180,0,0.9999);
+    const fx=u*(W-1),fy=v*(H-1),x0=Math.floor(fx),y0=Math.floor(fy),x1=Math.min(W-1,x0+1),y1=Math.min(H-1,y0+1);
+    const tx=fx-x0,ty=fy-y0;
+    const h00=heights[y0*W+x0],h10=heights[y0*W+x1],h01=heights[y1*W+x0],h11=heights[y1*W+x1];
+    return (h00*(1-tx)+h10*tx)*(1-ty)+(h01*(1-tx)+h11*tx)*ty;
+   };
+   const hTex=new THREE.Texture(img);
+   hTex.flipY=true;
+   hTex.minFilter=THREE.LinearMipmapLinearFilter;
+   hTex.magFilter=THREE.LinearFilter;
+   hTex.needsUpdate=true;
+   if(this.heightTex)this.heightTex.dispose();
+   this.heightTex=hTex;
+   this.terrainUniforms.heightMap.value=hTex;
+   this._rebuildStaticForestsAndShips();
+   this.ready=true;
+   this.invalidate?.();
+  };
+  img.onerror=()=>{
+   const buf=buildTerrainBuffers(world,512,256);
+   this.sampleHeight=buf.sampleHeight;
+   const t=new THREE.DataTexture(buf.heightRgba,buf.width,buf.height,THREE.RGBAFormat);
+   t.flipY=true;t.needsUpdate=true;
+   this.heightTex=t;this.terrainUniforms.heightMap.value=t;
+   this.ready=true;this.invalidate?.();
+  };
+  img.src=heightUrl;
 
   if(world)this.bakeProvinceLookup(world);
  }
