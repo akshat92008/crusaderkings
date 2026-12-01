@@ -11,7 +11,8 @@ import { causalEconomyView, capitalCausalProfile } from '../causal-economy.js';
 import { causalPoliticsView } from '../causal-politics.js';
 import { TREATY_CLAUSES, realmCredibility, eligibleCessionProvinces, evaluateTreatyProposal } from '../treaty-negotiation.js';
 import { forecastActionConsequences } from '../ai-planner.js';
-import { successionPipelineView } from '../succession-pipeline.js';
+import { successionPreview } from '../dynastic-politics.js';
+import { successionOutlook, successionPipelineView } from '../succession-pipeline.js';
 import { causalChronicleView } from '../causal-chronicle.js';
 
 const fmt = n => new Intl.NumberFormat('en', { maximumFractionDigits: 1 }).format(Number.isFinite(n) ? n : 0);
@@ -266,21 +267,23 @@ export function renderSuccessionBargainPanel(g, esc) {
   const f = g.factions?.[g.player];
 
   if (!active) {
-    const histHtml = view.history.length
-      ? `<ul class="gs-grievance-list">${view.history.slice(0, 4).map(h =>
-          `<li><b>${h.year}</b> · ${esc(h.heirName)} — ${esc(String(h.outcome || '').replaceAll('_', ' '))}${h.topPretender ? ` (rival: ${esc(h.topPretender)})` : ''}${h.foreignBacker ? ` · backed by ${esc(h.foreignBacker)}` : ''}</li>`
-        ).join('')}</ul>`
-      : '<p class="smallnote">No contested crown transition currently pending. Heir legitimacy, estate approval, treasury solvency, and rival claims determine accession stability.</p>';
-
+    const outlook = successionOutlook(g, g.player, successionPreview(g, g.player));
+    const rival = outlook?.rival;
+    const leverage = rival ? [
+      rival.holdsClaim && 'holds a claim on the realm',
+      rival.commandsArmy && 'commands an army',
+      rival.isAmbitious && 'has the ambition to press a claim'
+    ].filter(Boolean) : [];
+    const history = view.history.slice(0, 4).map(h =>
+      `<li><b>${fmt(h.year)}</b> · ${esc(h.heirName)} — ${esc(String(h.outcome || '').replaceAll('_', ' '))}${h.topPretender ? ` · rival ${esc(h.topPretender)}` : ''}${h.foreignBacker ? ` · backed by ${esc(h.foreignBacker)}` : ''}${h.settlement ? ` · ${esc(h.settlement)}` : ''}</li>`
+    ).join('');
     return `<section class="gs-panel" data-testid="succession-pipeline-panel">
-      <div class="gs-header">
-        <div>
-          <h3>Succession Stability &amp; Coronation Pipeline</h3>
-          <p class="smallnote">Crown Legitimacy <b>${fmt(f?.legitimacy ?? 65)}%</b> · Realm Stability <b>${fmt(f?.stability ?? 75)}%</b></p>
-        </div>
-        <span class="gs-badge ${(f?.legitimacy ?? 65) >= 60 ? 'gs-good' : 'gs-warn'}">${(f?.legitimacy ?? 65) >= 60 ? 'Secure Line' : 'Contested Risk'}</span>
-      </div>
-      ${histHtml}
+      <h3>Who inherits the crown?</h3>
+      <p>${outlook ? `<b>${esc(outlook.heir.name)}</b> is next in line under ${esc(String(outlook.law || 'realm law').replaceAll('_', ' '))}.` : 'The crown has no known eligible successor.'}</p>
+      ${rival ? `<p>Leading rival: <b>${esc(rival.name)}</b>${leverage.length ? ` — ${esc(leverage.join(', '))}` : ' · ranked by claimant strength'}.</p>` : ''}
+      ${outlook?.heir.age < 18 ? '<p class="smallnote">A minor taking the throne would weaken accession legitimacy.</p>' : ''}
+      ${f?.treasury < 0 ? '<p class="smallnote">Crown debt would weaken the new ruler’s legitimacy and military support.</p>' : ''}
+      ${history ? `<h4>Recent successions</h4><ul class="gs-grievance-list">${history}</ul>` : ''}
     </section>`;
   }
 
