@@ -1,3 +1,4 @@
+import {fiscalCrisisAction} from './causal-economy.js';
 import {reconcilePersonalUnions,tickPersonalUnions} from './personal-unions.js';
 import {allocateCharacterName} from './name-pools.js';
 import {invasionReserved} from './invasion-reservations.js';
@@ -31,7 +32,7 @@ import {initStrategy,tickStrategy,strategicPlan,temperament} from './strategic-a
 import {controller,initCampaignWar,tickCampaignWar} from './campaign-war.js';
 import {embarked,initNaval,tickNaval,portBlocked} from './naval-systems.js';
 import {ENGINES,eligibleCommander,equipSiegeEngine,initMilitary,onArmyMarch,tickMilitary} from './military-systems.js';
-import {initEconomy,tickEconomy,economyModifiers,tickEconomicDilemmas} from './economy-systems.js';
+import {embargoed,initEconomy,tickEconomy,economyModifiers,tickEconomicDilemmas} from './economy-systems.js';
 import {initHeritage,tickHeritage,heritageModifiers} from './heritage-systems.js';
 import {initCivic,tickCivic,civicModifiers} from './civic-systems.js';
 import {initConflict,tickConflict} from './political-conflict.js';
@@ -93,6 +94,7 @@ export const tradePactCount=(g,id=g.player)=>Object.values(g.kingdom?.tradePacts
 export function merchantTreatyStatus(g,pact){
  const partners=pact?.partners;
  if(!Array.isArray(partners)||partners.length!==2||partners[0]===partners[1]||partners.some(id=>!g.factions[id]||id==='independent'))return 'Invalid treaty';
+ if(embargoed(g,...partners))return 'Suspended — embargo';
  return partners.every(id=>provinces(g,id).some(p=>controller(g,p.id)===id))?'Active treaty':'Suspended — no controlled settlement';
 }
 export function tradeIncome(g,id){
@@ -133,10 +135,21 @@ export function courtDecision(g,world,action){
  log(g,names[action]+' in '+f.name+'.');
  return {ok:true,msg:names[action]};
 }
+// Existing charters retain market dues unless embargoed or disrupted by a
+// blockade. War closes shipments and prevents signing a new charter.
+function canCharter(g,a,b){
+ const partners=[a,b];
+ return merchantTreatyStatus(g,{partners})==='Active treaty'&&
+  !Object.values(g.conflict?.wars||{}).some(w=>w.status==='active'&&partners.includes(w.attacker)&&partners.includes(w.defender));
+}
+export function eligibleMerchantPartner(g,realm,other){
+ return other!==realm&&other!=='independent'&&getRelation(g,realm,other)>=10&&
+  !g.kingdom.tradePacts[pair(realm,other)]&&canCharter(g,realm,other);
+}
 function charterMerchantTreaty(g,realm,other){
  const f=g.factions[realm],o=g.factions[other],rel=getRelation(g,realm,other),id=pair(realm,other);
  if(g.kingdom.tradePacts[id])return {ok:false,msg:'A trade agreement already exists'};
- if(merchantTreatyStatus(g,{partners:[realm,other]})!=='Active treaty')return {ok:false,msg:'Both courts must control a settlement to sign a merchant treaty.'};
+ if(!canCharter(g,realm,other))return {ok:false,msg:'Both courts must control a settlement and be at peace with each other.'};
  if(rel<10)return {ok:false,msg:'Relations must be at least +10 for trade'};
  if(f.treasury<140)return {ok:false,msg:'Need 140 gold to charter a trade route'};
  f.treasury-=140;
@@ -332,8 +345,8 @@ function investInProvince(g,world,realm,plan,holdings,reserve,forecast,provMap){
   const candidates=[
    ['farm',28+(f.food<160||forecast.foodDelta<0?65:0)+(p.unrest||0)*.3],
    ['market',30+economy*.55+(forecast.balance<0?24:0)],
-   ['fort',threatened&&goal==='defend'?165:0],
-   ['barracks',threatened&&goal==='conquer'?95:0]
+   ['fort',threatened&&goal==='defend'?165:upkeep>5000?35:0],
+   ['barracks',threatened&&goal==='conquer'?95:upkeep>5000?25:0]
   ];
   for(const [kind,value] of candidates){
    const level=p.buildings[kind]||0;
@@ -353,6 +366,11 @@ function investInProvince(g,world,realm,plan,holdings,reserve,forecast,provMap){
 
 function recruitForCampaign(g,realm,holdings,armies,plan,reserve,forecast,urgent){
  const f=g.factions[realm],native=armies.filter(a=>!a.contingent),armySize=native.reduce((n,a)=>n+size(a),0);
+ // A landed ruler without a field army can spend the peacetime reserve
+ // on one legal levy. All ordinary food, gold and manpower checks still apply.
+ if(armySize===0)reserve=0;
+ else if(armySize>=120&&forecast.balance<0&&!urgent)return;
+ else reserve=Math.max(reserve,plan?.readiness?.reserve||0,180+Math.max(0,-forecast.balance)*9);
  const base=aiRecruitmentBudget({treasury:f.treasury,food:f.food,population:holdings.reduce((n,p)=>n+p.population,0),
   armySize,goal:plan?.goal,personality:plan?.profile,provinces:holdings.length});
  if(!base||armySize>=70&&forecast.foodDelta<0&&f.food+forecast.foodDelta*4<35)return;
@@ -364,14 +382,14 @@ function recruitForCampaign(g,realm,holdings,armies,plan,reserve,forecast,urgent
  const stationed=native.filter(a=>locations.has(a.province)&&!invasionReserved(g,a.id)&&!embarked(g,a.id));
  const occupied=new Set(native.filter(a=>size(a)>0).map(a=>a.province));
  const busy=new Set(native.filter(a=>invasionReserved(g,a.id)).map(a=>a.province));
- const available=holdings.filter(p=>!busy.has(p.id)&&p.unrest<82);
+ const available=holdings.filter(p=>!busy.has(p.id)&&(armySize===0||p.unrest<82));
  const maxArmies=Math.min(3,1+Math.floor(holdings.length/3));
  let slots=maxArmies-native.filter(a=>size(a)>0).length;
  const canRaiseNew=slots>0;
  const candidates=(canRaiseNew?available:available.filter(p=>occupied.has(p.id))).sort((a,b)=>
   Number(b.id===staging)-Number(a.id===staging)||Number(occupied.has(b.id))-Number(occupied.has(a.id))||
   (b.buildings.barracks||0)-(a.buildings.barracks||0)||a.unrest-b.unrest||b.population-a.population||a.id.localeCompare(b.id)).slice(0,6);
- const orders=Math.min(4,1+Math.floor(Math.max(0,f.treasury-reserve)/(urgent?370:750)));
+ const orders=armySize===0?1:Math.min(4,1+Math.floor(Math.max(0,f.treasury-reserve)/(urgent?370:750)));
  let filled=armySize;
  for(let n=0;n<orders&&filled<base.target;n++){
   const rates=levyRates(g,realm);
@@ -418,7 +436,7 @@ function fundCompetitivePlan(g,world,realm,land,all,plan,forecast,atWar,provMap,
  const urgent=atWar||goal==='conquer'||goal==='defend';
  const state={
   gold:f.treasury,food:f.food,goldFlow:forecast.balance,foodFlow:forecast.foodDelta,
-  reserve:Math.max(75,Math.min(urgent?270:185,(forecast.upkeep||0)*(urgent?3:2))),
+  reserve:Math.max(plan?.readiness?.reserve||0,75,Math.min(urgent?270:185,(forecast.upkeep||0)*(urgent?3:2))),
   capability:Math.max(0,desired-troops),
   militaryValue:atWar?11:(goal==='conquer'?9:goal==='defend'?8.4:5.7)
  };
@@ -518,6 +536,27 @@ function fundCompetitivePlan(g,world,realm,land,all,plan,forecast,atWar,provMap,
  return null;
 }
 
+// A commercial court can pay the same 250g gift and 140g charter as the player.
+// Approach a nearby producer with complementary resources, never a hostile court.
+function openNeighborMarket(g,realm,land,provsByOwner,provMap,reserve){
+ const f=g.factions[realm];
+ if(f.treasury<reserve+480||tradePactCount(g,realm))return;
+ const supplied=new Set(land.flatMap(p=>g.economy.provinces[p.id]?.resources||[]));
+ const neighbors=new Set(land.flatMap(p=>provMap.get(p.id)?.neighbors||[]).map(id=>g.provinces[id]?.owner));
+ for(const other of neighbors){
+  if(!other||other===realm||other==='independent'||other===g.player||!provsByOwner.has(other)||tradePactCount(g,other)>=2)continue;
+  const rel=getRelation(g,realm,other);
+  if(rel<0||getRelation(g,other,realm)<0||!canCharter(g,realm,other))continue;
+  if(!provsByOwner.get(other).some(p=>g.economy.provinces[p.id]?.resources.some(k=>!supplied.has(k))))continue;
+  if(rel<10){
+   f.treasury-=250;g.factions[other].treasury+=250;
+   f.relations[other]=clamp(rel+20+(civicModifiers(g,realm).diplomacy||0),-100,100);
+   g.factions[other].relations[realm]=clamp(getRelation(g,other,realm)+20,-100,100);
+  }
+  charterMerchantTreaty(g,realm,other);
+  return;
+ }
+}
 function aiMonthly(g,world,fiscal){
  const provsByOwner=new Map(),armiesByOwner=new Map(),provMap=new Map(world.provinces.map(p=>[p.id,p]));
  for(const p of Object.values(g.provinces)){
@@ -549,6 +588,52 @@ function aiMonthly(g,world,fiscal){
   const atWar=wars.some(w=>w.attacker===realm||w.defender===realm);
   const urgent=atWar||goal==='conquer'||goal==='defend';
   const depleted=!(armiesByOwner.get(realm)||[]).some(a=>!a.contingent&&size(a)>=70);
+  // Rescue a disbanded court before optional spending, including on hard.
+  const native=armiesByOwner.get(realm)||[];
+  if(native.some(a=>!a.contingent&&size(a)>0))delete nation.disarmedSince;
+  else{
+   nation.disarmedSince??=g.turn;
+   const prolonged=g.turn-nation.disarmedSince>=3;
+   const rates=levyRates(g,realm);
+   const offers=land.filter(p=>!native.some(a=>a.province===p.id&&invasionReserved(g,a.id)))
+    .map(p=>({p,q:recruitmentQuote(g,p.id,'infantry',realm,rates)}))
+    .filter(({q})=>q&&(q.available||q.fundingOnly)&&q.count<=q.manpower&&q.foodCost<=nation.food)
+    .sort((a,b)=>a.q.cost-b.q.cost||a.p.unrest-b.p.unrest);
+   const offer=offers[0],last=nation.lastReliefLoan??-24;
+   // Never incur a fiscal penalty for a levy that cannot actually be raised.
+   if(offer&&offer.q.cost>nation.treasury&&g.turn-last>=24){
+    const book=g.causalEconomy?.realms?.[realm];
+    const gap=offer.q.cost-nation.treasury;
+    const options=[];
+    if(book&&book.debt<350)options.push(['merchant_loan',220]);
+    if(nation.stability>=55&&land.every(p=>p.unrest<45))options.push(['emergency_tax',160]);
+    if(book&&(nation.legitimacy>=45||prolonged)&&book.inflation<.3)options.push(['debase_coin',180]);
+    // A permanent concession is a last resort for a disarmed court at war.
+    if((atWar||prolonged)&&book&&!book.charters.includes('noble_tax_exemption'))options.push(['grant_noble_privilege',200]);
+    const packages=options.map(x=>[x]);
+    for(const [i,x] of options.entries())for(const y of options.slice(i+1))packages.push([x,y]);
+    // After a prolonged collapse a court may accept a second, more expensive
+    // credit tier. The ordinary syndicate ceiling and interest still apply.
+    if(prolonged&&book&&book.debt>=350&&book.debt<=720){
+     const credit=['merchant_loan',220];
+     packages.push([credit],...options.map(x=>[x,credit]));
+    }
+    const rescue=packages.find(actions=>actions.reduce((n,x)=>n+x[1],0)>=gap);
+    if(rescue){
+     for(const [action] of rescue)fiscalCrisisAction(g,realm,action);
+     nation.lastReliefLoan=g.turn;
+    }
+   }
+   if(offer&&nation.treasury>=offer.q.cost){
+    const raised=raiseRealmLevy(g,realm,offer.p.id,'infantry',null);
+    if(raised.ok){
+     delete nation.disarmedSince;
+     nation.lastMuster={turn:g.turn,count:raised.count,cost:raised.cost};
+     if(plan)plan.lastMuster=nation.lastMuster;
+    }
+   }
+   continue;
+  }
   if(!quarterly){
    if(depleted||atWar||land.length>=8||nearby.has(realm)||['france','ming','ottomans','vijayanagara'].includes(realm)){
     const flow=fiscal?.get(realm)??{balance:0,foodDelta:0};
@@ -557,8 +642,16 @@ function aiMonthly(g,world,fiscal){
    continue;
   }
   const forecast=fiscal?.get(realm)??{balance:0,foodDelta:0};
-  const reserve=Math.max(180,urgent?300:180)+Math.max(0,-forecast.balance*3);
+  const reserve=Math.max(plan?.readiness?.reserve||0,(urgent?320:260)+Math.max(0,-forecast.balance*9));
   const all=armiesByOwner.get(realm)||[];
+  // Protect payroll before buying an optional project. A court can still muster
+  // its first levy even when the treasury is below its usual reserve.
+  if(forecast.balance<0&&nation.treasury<reserve&&!depleted&&!atWar){
+   if(nation.policies.tax<2&&nation.treasury>=180&&land.every(p=>p.unrest<30)&&forecast.balance<=-6&&g.turn-(plan?.lastPolicyTurn??-24)>=12){
+    if(enactRealmPolicy(g,realm,'tax',2).ok&&plan)plan.lastPolicyTurn=g.turn;
+   }
+   continue;
+  }
   if(urgent){
    for(const army of all.filter(a=>!a.contingent&&size(a)>=45&&!embarked(g,a.id)).sort((a,b)=>size(b)-size(a)||a.id.localeCompare(b.id))){
     const military=g.military?.armies?.[army.id];
@@ -573,6 +666,8 @@ function aiMonthly(g,world,fiscal){
    const route=nearestOwnedRoute(world,a.province,land.map(p=>p.id),id=>controller(g,id)===realm,provMap);
    if(route?.length>1){onArmyMarch(g,a);a.province=route[1];}
   }
+  if(g.turn%12===3&&!atWar&&!depleted&&forecast.balance>=0)
+   openNeighborMarket(g,realm,land,provsByOwner,provMap,reserve);
   const competitive=g.kingdom?.difficulty==='hard';
   if(competitive){
    const first=fundCompetitivePlan(g,world,realm,land,all,plan,forecast,atWar,provMap,provsByOwner);
@@ -584,7 +679,12 @@ function aiMonthly(g,world,fiscal){
    }
   }else{
    recruitForCampaign(g,realm,land,all,plan,reserve,forecast,urgent);
-   investInProvince(g,world,realm,plan,land,reserve,forecast,provMap);
+   const projects=nation.treasury>5000 && forecast.balance>100 ? Math.min(4,Math.ceil(land.length/10)) : 1;
+   for(let i=0;i<projects;i++){
+    const before=nation.treasury;
+    investInProvince(g,world,realm,plan,land,reserve,forecast,provMap);
+    if(nation.treasury===before)break;
+   }
   }
   const target=g.provinces[plan?.objective?.province];
   if(!competitive&&goal==='conquer'&&(target?.buildings?.fort||0)>0){
@@ -607,23 +707,33 @@ function aiMonthly(g,world,fiscal){
   }
   if(!competitive&&g.turn%12===0&&nation.treasury>reserve+170&&tradePactCount(g,realm)<3){
    const peers=world.factions.filter(p=>p.continent===f.continent&&p.id!==realm&&tradePactCount(g,p.id)<3&&
-    !g.kingdom.tradePacts[pair(realm,p.id)]&&merchantTreatyStatus(g,{partners:[realm,p.id]})==='Active treaty');
+    !g.kingdom.tradePacts[pair(realm,p.id)]&&canCharter(g,realm,p.id));
    const other=peers.sort((a,b)=>getRelation(g,realm,b.id)-getRelation(g,realm,a.id)||a.id.localeCompare(b.id))[0];
    if(other)charterMerchantTreaty(g,realm,other.id);
   }
  }
 }
-export function advanceKingdomSystems(g,world,fiscal){
+export function advanceKingdomSystems(g,world,fiscal,recordChange=()=>{}){
  world=campaignWorld(g,world);
  initializeKingdomSystems(g,world);
  // Trade is already included in the campaign balance.
- tickStrategy(g,world);
+ tickStrategy(g,world,fiscal);
  aiMonthly(g,world,fiscal);
- tickPolitics(g,world);tickAuthority(g);tickVassalCourts(g);tickEstateConflicts(g,world);tickCouncilTasks(g);tickConflict(g,world);world=campaignWorld(g,world);tickCivic(g,world);tickHeritage(g,world);tickEconomy(g,world);tickTradeRoutes(g);tickEconomicDilemmas(g);tickMilitary(g,world);tickCampaignWar(g,world);tickNaval(g,world);tickChronicles(g,world);tickStoryFlags(g);tickHeirEducation(g);tickAgency(g);tickFeudal(g,world);tickIdentity(g,world);tickIntrigue(g,world,removePoliticalCharacter);tickInstitutions(g);tickDiplomacy(g,world);tickLiving(g,world,removePoliticalCharacter);tickExpanded(g,world);tickCapitalEvents(g,world);tickChaosEvents(g,world);tickLandless(g,world);tickPersonalUnions(g);reconcileCareer(g);
+ tickPolitics(g,world);tickAuthority(g);tickVassalCourts(g);tickEstateConflicts(g,world);tickCouncilTasks(g);
+ recordChange('Council and estates');
+ tickConflict(g,world);world=campaignWorld(g,world);tickCivic(g,world);tickHeritage(g,world);
+ recordChange('Conflict and civic affairs');
+ tickEconomy(g,world);tickTradeRoutes(g);tickEconomicDilemmas(g);
+ recordChange('Production, loans and trade');
+ tickMilitary(g,world);tickCampaignWar(g,world);tickNaval(g,world);
+ recordChange('Campaign and fleets');
+ tickChronicles(g,world);tickStoryFlags(g);tickHeirEducation(g);tickAgency(g);tickFeudal(g,world);tickIdentity(g,world);tickIntrigue(g,world,removePoliticalCharacter);tickInstitutions(g);tickDiplomacy(g,world);
+ recordChange('Court and diplomacy');
+ tickLiving(g,world,removePoliticalCharacter);tickExpanded(g,world);tickCapitalEvents(g,world);tickChaosEvents(g,world);tickLandless(g,world);tickPersonalUnions(g);reconcileCareer(g);
  const incoming=progressEnemyInvasions(g,world);
  if(incoming?.status==='ready'&&incoming.readyTurn===g.turn)
   log(g,'THE ENEMY HAS ARRIVED: '+g.factions[incoming.by].name+' is attacking '+incoming.province+'. Defend your settlement!');
- const threat=planEnemyInvasion(g,world);
+ const threat=planEnemyInvasion(g,world,fiscal);
  if(threat)log(g,'INVASION WARNING: '+g.factions[threat.by].name+' has mobilized against '+threat.province+' after identifying '+threat.reason+'. Approximately '+threat.eta+' months to prepare.'+(threat.motive?' '+threat.motive+'.':''));
  if(g.turn%9===0&&!g.kingdom.pendingEvent){
   const event=choose(EVENTS,hash(g.seed+g.turn+g.kingdom.eventsResolved));

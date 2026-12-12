@@ -31,6 +31,9 @@ export function buildMonthlyLedger({
  taxIncome = 0,
  tradeIncomeTotal = 0,
  tradePosts = 0,
+ earlyRelief = false,
+ debtService = 0,
+ palace = 0,
  militaryPay = 0,
  logistics = 0,
  navalUpkeep = 0,
@@ -54,6 +57,8 @@ export function buildMonthlyLedger({
     administration: 0,
     reserve_leakage: 0,
     construction: 0,
+    palace: 0,
+    relief: 0,
     court: 0,
     debt_service: 0,
     crisis_costs: 0
@@ -96,7 +101,16 @@ export function buildMonthlyLedger({
   ? Math.max(1, Math.round(excessTreasury * 0.022 + tier2Excess * 0.038))
   : 0;
 
- const upkeep = milPay + supplyCost + navalCost + administration + court + reserveLeakage;
+ const fixed = milPay + supplyCost + navalCost + administration + court + reserveLeakage + debtService + palace;
+ // A funded crown remits part of this month's surplus to the provinces.
+ // Never draw down savings to fund relief. The fraction ramps over six months of revenue.
+ const surplus = Math.max(0,income-fixed);
+ const dividend = Math.round(surplus * Math.min(1,excessTreasury / Math.max(600,6*income)));
+ // An optional standing order advances relief when there is unrest, without
+ // paying twice or drawing money from savings during a deficit.
+ const early = earlyRelief && curTreasury >= 0 ? Math.min(12*provinces,Math.floor(surplus/4)) : 0;
+ const relief = Math.max(dividend,early);
+ const upkeep = fixed + relief;
  const balance = income - upkeep;
 
  const entries = [
@@ -108,6 +122,9 @@ export function buildMonthlyLedger({
   createLedgerEntry({ source: realm, sink: 'fleets', realm, amount: -navalCost, category: 'naval_upkeep', turn }),
   createLedgerEntry({ source: realm, sink: 'bureaucracy', realm, amount: -administration, category: 'administration', turn }),
   createLedgerEntry({ source: realm, sink: 'court', realm, amount: -court, category: 'court', turn }),
+  createLedgerEntry({ source: realm, sink: 'palace', realm, amount: -palace, category: 'palace', turn }),
+  createLedgerEntry({ source: realm, sink: 'creditors', realm, amount: -debtService, category: 'debt_service', turn }),
+  createLedgerEntry({ source: realm, sink: 'provinces', realm, amount: -relief, category: 'relief', turn }),
   createLedgerEntry({ source: realm, sink: 'court_leakage', realm, amount: -reserveLeakage, category: 'reserve_leakage', turn })
  ].filter(entry => entry.amount !== 0);
 
@@ -127,8 +144,8 @@ export function buildMonthlyLedger({
    administration,
    reserve_leakage: reserveLeakage,
    construction: 0,
-   court,
-   debt_service: 0,
+   court, palace, relief,
+   debt_service: debtService,
    crisis_costs: 0
   },
   income,

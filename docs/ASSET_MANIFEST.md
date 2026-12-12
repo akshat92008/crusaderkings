@@ -1,3 +1,5 @@
+> For the newer v4 battle assets see [Field miniatures](BATTLE-ART.md). Sprite counts, hashes and dimensions below are historical.
+
 # Asset & Content Manifest — Sovereign: 1450
 
 > **Machine-generated audit** produced by `python3 scripts/audit_release_assets.py`.

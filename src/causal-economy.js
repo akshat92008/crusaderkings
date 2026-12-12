@@ -147,7 +147,13 @@ function terrainGoodBonus(terrain) {
   }
 }
 
-export function tickCausalEconomy(g, world = null) {
+export function crownCharges(g, realm, cap = capitalCausalProfile(g, realm)) {
+  const debt = g.causalEconomy?.realms?.[realm]?.debt || 0;
+  const rate = g.crossroads?.realms?.[realm]?.adopted?.includes('chartered_finance') ? 0.01 : 0.015;
+  return {debtService: debt > 0 ? Math.max(1, Math.round(debt * rate)) : 0, palace: cap.palaceUpkeep};
+}
+
+export function tickCausalEconomy(g, world = null, settled = null) {
   const ce = initCausalEconomy(g, world);
   if (!ce || ce.lastTick === g.turn) return ce;
   ce.lastTick = g.turn;
@@ -300,17 +306,10 @@ export function tickCausalEconomy(g, world = null) {
     }
 
     // Debt interest (lowered by Chartered Finance) & Living Capital palace upkeep
-    const interestRate = hasFinance ? 0.01 : 0.015;
-    if (r.debt > 0) {
-      const interest = Math.max(1, Math.round(r.debt * interestRate));
-      r.interestPaidLastMonth = interest;
-      f.treasury = Math.round(f.treasury - interest);
-    } else {
-      r.interestPaidLastMonth = 0;
-    }
-    if (cap.palaceUpkeep > 0) {
-      f.treasury = Math.round(f.treasury - cap.palaceUpkeep);
-    }
+    const paid = settled?.get(rid)?.charges;
+    const charges = paid ?? crownCharges(g, rid, cap);
+    r.interestPaidLastMonth = charges.debtService;
+    if (!paid) f.treasury = Math.round(f.treasury - charges.debtService - charges.palace);
 
     // Fiscal stress 0..100
     const negTreasury = f.treasury < 0 ? Math.min(45, Math.abs(f.treasury) * 0.12) : f.treasury < 120 ? 14 : 0;

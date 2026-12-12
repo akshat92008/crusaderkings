@@ -88,24 +88,116 @@ export function economyModifiers(g,realm){
 export function industryCost(g,realm,id,kind){const p=local(g,id),r=INDUSTRIES[kind];return r&&p?Math.round(r.cost*(1+p.industries[kind])*economyModifiers(g,realm).cost):0;}
 function capacity(p,good){return 60+p.tier*25+p.industries.warehouse*40+(['grain','provisions'].includes(good)?p.industries.granary*40:0)+(p.homeStorage?.[good]||0);}
 function add(p,good,n){p.stock[good]=cap(p.stock[good]+n,0,capacity(p,good));}
-function costOf(g,good){return g.economy.prices[good];}
+export function embargoed(g,a,b){
+ return !!(g.economy?.realms[a]?.embargoes?.[b]||g.economy?.realms[b]?.embargoes?.[a]);
+}
+function embargo(g,realm,other){
+ const e=g.economy,s=e.realms[realm],key=[realm,other].sort().join('|');
+ if(realm===other||!e.realms[other]||!humanControlsRealm(g,realm))return no('Invalid trading partner.');
+ const bans=s.embargoes??={};
+ if(bans[other]){
+  if(g.turn<bans[other].until)return no('The embargo must stand for six months.');
+  delete bans[other];
+  return ok('Embargo lifted. Eligible shipments resume next month.');
+ }
+ if(!g.kingdom.tradePacts[key])return no('A merchant pact is required.');
+ bans[other]={until:g.turn+6};
+ const f=g.factions[other];
+ f.relations[realm]=cap((f.relations[realm]||0)-12,-100,100);
+ return ok('Embargo imposed. Both courts forfeit bilateral merchant income.');
+}
+function needs(g,id,good){
+ const p=g.provinces[id],l=g.economy.provinces[id],i=l.industries;
+ const mouths=Math.max(3,Math.ceil(p.population/35));
+ const demand={grain:mouths+3*i.saltery,ore:3*i.smithy+l.tier,timber:i.smithy+1+l.tier,
+  fiber:3*i.loom+1+l.tier,salt:1+i.saltery+l.tier,provisions:l.shortage?mouths:0,tools:Math.max(1,l.tier),cloth:Math.max(1,l.tier)};
+ return Math.min(capacity(l,good),8+4*demand[good]+2*l.tier);
+}
+export function localPrice(g,id,good){
+ const l=g.economy.provinces[id],target=needs(g,id,good);
+ const scarcity=(target-l.stock[good])/target;
+ const shock=(good==='grain'||good==='provisions')?Math.min(.45,l.shortage*.09):0;
+ const pressure=1+scarcity*.65+shock+(l.devastation||0)/300+(portBlocked(g,id)?.25:0);
+ return Math.max(1,Math.round(g.economy.prices[good]*cap(pressure,.55,2.4)));
+}
+// Use the destination bid and origin ask for both previews and real settlements.
+export function shipmentQuote(g,from,to,good){
+ const a=g.economy.provinces[from],b=g.economy.provinces[to];
+ const seller=g.provinces[from].owner,buyer=g.provinces[to].owner,foreign=buyer!==seller;
+ const ask=localPrice(g,from,good),bid=localPrice(g,to,good);
+ const price=Math.round((ask+bid)/2);
+ const tax=foreign?([0,.05,.12][g.economy.realms[buyer].tariff]??.05):0;
+ const reserve=foreign?needs(g,from,good):8;
+ const available=Math.max(0,a.stock[good]-reserve);
+ const room=Math.max(0,(foreign?needs(g,to,good):capacity(b,good))-b.stock[good]);
+ const limit=5+3*(a.industries.caravan+b.industries.caravan)+a.tier+b.tier;
+ const budget=foreign?Math.max(0,g.factions[buyer].treasury-100):Infinity;
+ const reason=foreign&&embargoed(g,seller,buyer)?'embargo':
+  portBlocked(g,from)||portBlocked(g,to)?'blockade':
+  available<1?'local reserve':room<1?'demand met':foreign&&bid<=ask?'no price advantage':
+  budget<price?'buyer reserve':'';
+ const qty=reason?0:Math.floor(Math.min(available,room,limit,budget/price));
+ const value=foreign?price*qty:0,fee=Math.round(value*tax);
+ return {ask,bid,price,qty,value,fee,net:value-fee,reason};
+}
+export function exportOffers(g,world,realm,land=own(g,realm)){
+ const e=g.economy,offers=[];
+ const partners=new Set(Object.values(g.kingdom.tradePacts).filter(p=>p.partners.includes(realm)).flatMap(p=>p.partners));
+ partners.delete(realm);
+ if(!partners.size)return offers;
+ const active=new Set(Object.values(e.routes).filter(r=>r.realm===realm&&r.status==='active').map(r=>[r.from,r.to,r.good].join('|')));
+ const targets=Object.values(g.provinces).filter(p=>partners.has(p.owner));
+ for(const p of land){
+  const goods=Object.keys(GOODS).filter(k=>e.provinces[p.id].stock[k]>needs(g,p.id,k));
+  if(!goods.length)continue;
+  for(const t of targets){
+   if(!routeAllowed(g,world,realm,p.id,t.id))continue;
+   for(const good of goods){
+    if(active.has([p.id,t.id,good].join('|')))continue;
+    const q=shipmentQuote(g,p.id,t.id,good);
+    if(q.net>0)offers.push({from:p.id,to:t.id,good,...q});
+   }
+  }
+ }
+ return offers.sort((a,b)=>b.net-a.net||b.bid-a.bid);
+}
+
 function war(g,a,b){return Object.values(g.conflict?.wars||{}).some(w=>w.status==='active'&&((w.attacker===a&&w.defender===b)||(w.attacker===b&&w.defender===a)));}
 function routeAllowed(g,world,realm,from,to){const a=g.provinces[from],b=g.provinces[to];if(!a||!b||controller(g,from)!==realm||controller(g,to)!==b.owner||portBlocked(g,from)||portBlocked(g,to)||a.owner!==realm||from===to||b.owner==='independent'||!g.economy.realms[b.owner]||war(g,realm,b.owner))return false;
  if(b.owner===realm)return !!world.provinces.find(p=>p.id===from)?.neighbors.includes(to);
- const treaty=g.kingdom.tradePacts[[realm,b.owner].sort().join('|')];return !!treaty&&(g.factions[realm].relations[b.owner]||0)>=-30;}
+ const treaty=g.kingdom.tradePacts[[realm,b.owner].sort().join('|')];return !!treaty&&!embargoed(g,realm,b.owner)&&(g.factions[realm].relations[b.owner]||0)>=-30;}
 export function tradeDestinations(g,world,realm,from){return Object.values(g.provinces).filter(p=>routeAllowed(g,world,realm,from,p.id));}
-function createRoute(g,world,realm,from,to,good){const e=g.economy,f=g.factions[realm];if(!GOODS[good]||!routeAllowed(g,world,realm,from,to))return no('Select a connected domestic destination or a foreign trade-treaty partner.');
+function createRoute(g,world,realm,from,to,good){const e=g.economy,f=g.factions[realm];if(!Object.hasOwn(GOODS,good)||!routeAllowed(g,world,realm,from,to))return no('Select a connected domestic destination or a foreign trade-treaty partner.');
  if(Object.values(e.routes).some(r=>r.realm===realm&&r.from===from&&r.to===to&&r.good===good&&r.status==='active'))return no('This trade route already exists.');
  if(Object.values(e.routes).filter(r=>r.realm===realm&&r.status==='active').length>=Math.max(2,own(g,realm).length*2)+(e.realms[realm].merchantGuild?2:0))return no('Trade route limit reached.');
- if(f.treasury<90)return no('Need 90 gold to establish a route.');f.treasury-=90;const id='t'+e.next++;e.routes[id]={id,realm,from,to,good,status:'active',lastVolume:0,lastValue:0,total:0,started:g.turn};return ok('Merchant route established.');}
-function flow(g,world,r){const e=g.economy,a=local(g,r.from),b=local(g,r.to),owner=g.provinces[r.to]?.owner;
- r.lastVolume=0;r.lastValue=0;if(portBlocked(g,r.from)||portBlocked(g,r.to)){r.suspended='blockade';return;}delete r.suspended;if(!routeAllowed(g,world,r.realm,r.from,r.to)){r.status='closed';r.closed=g.turn;return;}
- const available=Math.max(0,a.stock[r.good]-8),room=Math.max(0,capacity(b,r.good)-b.stock[r.good]);let qty=Math.floor(Math.min(available,room,5+3*(a.industries.caravan+b.industries.caravan)+a.tier+b.tier));
- const price=costOf(g,r.good),seller=g.factions[r.realm],buyer=g.factions[owner],tax=owner===r.realm?0:[0,.05,.12][e.realms[owner].tariff];
- if(owner!==r.realm)qty=Math.min(qty,Math.floor(Math.max(0,buyer.treasury)/price));
- if(qty<=0)return;add(a,r.good,-qty);add(b,r.good,qty);const value=qty*price;
- if(owner!==r.realm){const fee=Math.round(value*tax);buyer.treasury-=value-fee;seller.treasury+=value-fee;e.realms[owner].tradeNet-=value-fee;e.realms[r.realm].tradeNet+=value-fee;}
- r.lastVolume=qty;r.lastValue=owner===r.realm?0:value;r.total+=qty;}
+ if(f.treasury<90)return no('Need 90 gold to establish a route.');f.treasury-=90;const id='t'+e.next++;e.routes[id]={id,realm,from,to,good,flexible:!humanControlsRealm(g,realm),status:'active',lastVolume:0,lastValue:0,total:0,started:g.turn};return ok('Merchant route established.');}
+function flow(g,world,r){const e=g.economy,owner=g.provinces[r.to]?.owner;
+ r.lastVolume=r.lastValue=r.lastNet=r.lastFee=0;
+ delete r.suspended;
+ if(!owner||g.provinces[r.from]?.owner!==r.realm||war(g,r.realm,owner)){r.status='closed';r.closed=g.turn;return;}
+ if(embargoed(g,r.realm,owner)){r.suspended='embargo';return;}
+ if(portBlocked(g,r.from)||portBlocked(g,r.to)){r.suspended='blockade';return;}
+ if(!routeAllowed(g,world,r.realm,r.from,r.to)){r.status='closed';r.closed=g.turn;return;}
+ let q=shipmentQuote(g,r.from,r.to,r.good);
+ // Keep the paid merchant charter within its original pair of realms.
+ // Player routes remain fixed unless explicitly delegated.
+ if(!q.qty&&owner!==r.realm&&r.flexible&&(r.nextReview??0)<=g.turn){
+  r.nextReview=g.turn+3;
+  const alternative=exportOffers(g,world,r.realm).find(o=>g.provinces[o.to].owner===owner);
+  if(alternative){
+   Object.assign(r,{from:alternative.from,to:alternative.to,good:alternative.good});
+   q=alternative;
+  }
+ }
+ const a=local(g,r.from),b=local(g,r.to);
+ if(!q.qty){r.suspended=q.reason;return;}
+ add(a,r.good,-q.qty);add(b,r.good,q.qty);
+ if(q.net){
+  g.factions[owner].treasury-=q.net;g.factions[r.realm].treasury+=q.net;
+  e.realms[owner].tradeNet-=q.net;e.realms[r.realm].tradeNet+=q.net;
+ }
+ Object.assign(r,{lastVolume:q.qty,lastValue:q.value,lastNet:q.net,lastFee:q.fee,total:r.total+q.qty});
+}
 function loan(g,realm,amount){const e=g.economy,s=e.realms[realm],f=g.factions[realm];if(![300,600,1200].includes(amount)||s.credit<30||Object.values(e.loans).some(l=>l.realm===realm&&['active','defaulted'].includes(l.status)))return no('One loan at a time, with credit of at least 30.');if(amount>Math.max(300,own(g,realm).length*450))return no('Loan exceeds the realm credit limit.');
  const id='l'+e.next++,rate=s.credit>=70?1:s.credit>=45?2:3;e.loans[id]={id,realm,principal:amount,remaining:amount,rate,interest:0,start:g.turn,due:g.turn+24,status:'active'};f.treasury+=amount;note(g,realm,'A '+amount+' gold loan was issued at '+rate+'% monthly interest.');return ok('Loan received. Interest accrues monthly; repay within 24 months.');}
 function repay(g,realm,id){const e=g.economy,l=e.loans[id],f=g.factions[realm],s=e.realms[realm];if(!l||l.realm!==realm||l.status!=='active'||f.treasury<l.remaining+l.interest)return no('Insufficient funds or no active loan.');f.treasury-=l.remaining+l.interest;l.status='repaid';l.closed=g.turn;s.credit=cap(s.credit+8,0,100);return ok('Loan repaid in full.');}
@@ -133,8 +225,37 @@ function produce(g,id){const p=g.provinces[id],l=local(g,id);if(!p||!l)return;co
  if(controller(g,id)!==p.owner||portBlocked(g,id)){add(l,'grain',-2);}
  for(const [kind,rule] of Object.entries(INDUSTRIES)){const level=l.industries[kind];if(!level||!rule.output)continue;let n=level;if(rule.input){n=Math.min(n,Math.floor(l.stock[rule.input]/rule.use));if(rule.second)n=Math.min(n,Math.floor(l.stock[rule.second]));add(l,rule.input,-n*rule.use);if(rule.second)add(l,rule.second,-n);}
  const qty=Math.floor(n*rule.amount*factor*(rule.output==='grain'?farmFactor:1));add(l,rule.output,qty);l.output[rule.output]=(l.output[rule.output]||0)+qty;}
+}
+export function shareGrain(g,world){
+ const stores=g.economy.provinces;
+ for(const l of Object.values(stores))l.grainTransfer=0;
+ for(const {id,neighbors} of world.provinces){
+  const p=g.provinces[id],l=stores[id];
+  if(!p||!l||p.owner==='independent')continue;
+  let gap=Math.max(3,Math.ceil(p.population/35))-l.stock.grain-l.stock.provisions;
+  if(gap<=0||controller(g,id)!==p.owner||portBlocked(g,id))continue;
+  for(const from of neighbors||[]){
+   const donor=stores[from];
+   if(!donor||g.provinces[from]?.owner!==p.owner||controller(g,from)!==p.owner||portBlocked(g,from))continue;
+   const qty=Math.min(gap,5,donor.stock.grain-needs(g,from,'grain'),capacity(l,'grain')-l.stock.grain);
+   if(qty<=0)continue;
+   donor.stock.grain-=qty;l.stock.grain+=qty;
+   donor.grainTransfer-=qty;l.grainTransfer+=qty;
+   gap-=qty;
+   if(gap<=0)break;
+  }
+ }
+}
+function consume(g,id){
+ const p=g.provinces[id],l=g.economy.provinces[id];
+ if(!p||!l)return;
  const demand=Math.max(3,Math.ceil(p.population/35));if(l.stock.grain<demand){const missing=demand-l.stock.grain;add(l,'grain',-l.stock.grain);const supplied=Math.min(missing,l.stock.provisions);add(l,'provisions',-supplied);l.shortage=supplied<missing?l.shortage+1:Math.max(0,l.shortage-1);}else{add(l,'grain',-demand);l.shortage=Math.max(0,l.shortage-1);}
- for(const good of ['cloth','tools','salt'])add(l,good,-Math.min(l.stock[good],Math.max(1,l.tier)));
+ // Households draw raw inputs every month. Supplied trades pay a local tax premium.
+ const demandUnits=Math.max(1,l.tier);
+ l.workshopBonus=(l.stock.tools>=demandUnits?.04:0)+(l.stock.cloth>=demandUnits?.03:0);
+ for(const good of ['cloth','tools'])add(l,good,-demandUnits);
+ for(const good of ['timber','fiber','salt'])add(l,good,-(1+l.tier));
+ add(l,'ore',-l.tier);
  if(l.shortage>=4){p.unrest=cap(p.unrest+2,0,100);if(l.shortage>=8&&!g.economy.crises[id]&&p.owner!=='independent')crisis(g,id,'famine',30);}
 }
 function stepDevastation(g){
@@ -151,7 +272,19 @@ function stepDevastation(g){
 function setPrices(g){const e=g.economy,all=Object.values(e.provinces);for(const [k,v] of Object.entries(GOODS)){const avg=all.reduce((n,p)=>n+p.stock[k],0)/Math.max(1,all.length);e.prices[k]=Math.max(1,Math.round(v.price*cap(1.5-avg/100,.65,1.6)));}}
 export function holdingBuildingCost(g,realm,id,kind){const l=local(g,id),def=HOLDING_BUILDINGS[kind];if(!l||!def)return 0;const lvl=l.holdings?.[def.holding]?.buildings?.[kind]||0;return Math.round(def.cost*(lvl+1)*economyModifiers(g,realm).cost);}
 export function economyAction(g,world,action,id,extra,third){const e=initEconomy(g,world),realm=g.player,s=e.realms[realm],f=g.factions[realm],p=g.provinces[id],l=local(g,id);
+ if(action==='embargo')return embargo(g,realm,id);
+ if(action==='export'){
+  if(!humanControlsRealm(g,realm))return no('Only the sovereign may open exports.');
+  const offer=exportOffers(g,world,realm).find(q=>q.from===id&&q.to===extra&&q.good===third);
+  return offer?createRoute(g,world,realm,id,extra,third):no('Prices or stocks changed. Review current offers.');
+ }
  if(action==='route')return createRoute(g,world,realm,id,extra,third);
+ if(action==='flex-route'){
+  const r=e.routes[id];
+  if(!r||r.realm!==realm||r.status!=='active'||!humanControlsRealm(g,realm)||g.provinces[r.to]?.owner===realm)return no('Select your own foreign route.');
+  r.flexible=!r.flexible;
+  return ok(r.flexible?'Merchants may find new cargo within the same pact.':'Route fixed to the current cargo and ports.');
+ }
  if(action==='close-route'){const r=e.routes[id];if(!r||r.realm!==realm||r.status!=='active')return no('No active route.');r.status='closed';r.closed=g.turn;return ok('Trade route closed.');}
  if(action==='loan')return loan(g,realm,Number(id));
  if(action==='repay'){const l=e.loans[id];if(l?.realm===realm&&l.status==='defaulted'){if(f.treasury<l.remaining)return no('Insufficient gold to settle arrears.');f.treasury-=l.remaining;l.remaining=0;l.status='settled';l.closed=g.turn;s.credit=cap(s.credit+12,0,100);return ok('Defaulted loan arrears settled.');}return repay(g,realm,id);}
@@ -182,16 +315,71 @@ export function economyAction(g,world,action,id,extra,third){const e=initEconomy
  if(action==='relief'){const x=e.crises[id];if(!x||g.turn-x.reliefTurn<3||f.treasury<120)return no('Relief requires an active crisis, 120 gold, and a three-month interval.');f.treasury-=120;x.reliefTurn=g.turn;x.severity=cap(x.severity-18,0,90);p.unrest=cap(p.unrest-6,0,100);add(l,'grain',12);return ok('Emergency relief delivered.');}
  return no('Unknown economic action.');
 }
+// Choose one affordable project per review. Keep cash for the next loan payment.
+export function investmentPlan(g,realm,land=own(g,realm)){
+ const e=g.economy,f=g.factions[realm];
+ const debt=Object.values(e.loans).filter(l=>l.realm===realm&&['active','defaulted'].includes(l.status))
+  .reduce((n,l)=>n+l.remaining+l.interest+Math.max(0,l.due-g.turn)*Math.ceil(l.remaining*l.rate/100),0);
+ const budget=f.treasury-350-debt;
+ if(budget<180)return null;
+ const factor=1+e.realms[realm].inflation/100;
+ let best=null;
+ for(const p of land){
+  if(controller(g,p.id)!==realm||portBlocked(g,p.id))continue;
+  const l=e.provinces[p.id];
+  for(const [kind,rule] of Object.entries(INDUSTRIES)){
+   const level=l.industries[kind],cost=Math.round(rule.cost*(1+level)*factor);
+   if(!rule.output||cost>budget||level>=3||rule.requires&&!l.resources.includes(rule.requires))continue;
+   if(rule.input&&(l.stock[rule.input]<8+rule.use||rule.second&&l.stock[rule.second]<9))continue;
+   const good=rule.output;
+   const gap=needs(g,p.id,good)-l.stock[good];
+   if(gap<=0||level&&l.output[good]===0)continue;
+   const input=rule.input?localPrice(g,p.id,rule.input)*rule.use+(rule.second?localPrice(g,p.id,rule.second):0):0;
+   const value=localPrice(g,p.id,good)*Math.min(rule.amount,gap)-input;
+   const emergency=good==='grain'&&l.shortage>0;
+   const score=(emergency?100:0)+value/cost;
+   if(score>0&&(!best||score>best.score))best={id:p.id,kind,cost,score};
+  }
+ }
+ return best;
+}
+function investSurplus(g,world,realm,land){
+ const e=g.economy,f=g.factions[realm];
+ const plan=investmentPlan(g,realm,land);
+ const indebted=Object.values(e.loans).some(l=>l.realm===realm&&['active','defaulted'].includes(l.status));
+ if(!indebted&&!land.some(p=>e.provinces[p.id].shortage)){
+  const offer=exportOffers(g,world,realm,land).find(q=>q.net*12>=90&&q.net/90>(plan?.score||0));
+  if(offer&&createRoute(g,world,realm,offer.from,offer.to,offer.good).ok)return;
+ }
+ if(plan){
+  f.treasury-=plan.cost;
+  e.provinces[plan.id].industries[plan.kind]++;
+  return;
+ }
+ if(f.treasury<700||indebted)return;
+ // Invest in a tax office where population and market activity support it.
+ const p=land.filter(p=>controller(g,p.id)===realm&&e.provinces[p.id].holdings.city.buildings.counting_house<3)
+  .sort((a,b)=>b.population-a.population)[0];
+ if(!p)return;
+ const cost=holdingBuildingCost(g,realm,p.id,'counting_house');
+ if(f.treasury-cost>=350){
+  f.treasury-=cost;
+  const city=e.provinces[p.id].holdings.city;
+  city.buildings.counting_house++;
+  city.level=Math.max(city.level,1+Math.floor(Object.values(city.buildings).reduce((a,b)=>a+b,0)/3));
+ }
+}
 export function tickEconomy(g,world){const e=initEconomy(g,world);if(e.lastTick===g.turn)return;e.lastTick=g.turn;
- for(const s of Object.values(e.realms))s.tradeNet=0;
+ for(const s of Object.values(e.realms)){s.tradeNet=0;s.tradeInfluence=0;}
  stepDevastation(g);
  for(const id of Object.keys(g.provinces))produce(g,id);
+ shareGrain(g,world);
+ for(const id of Object.keys(g.provinces))consume(g,id);
  setPrices(g);for(const r of Object.values(e.routes))if(r.status==='active')flow(g,world,r);serviceLoans(g);stepCrises(g,world);
  if(g.turn%12===0)for(const [realm,s] of Object.entries(e.realms)){if(g.factions[realm].treasury>=0){s.inflation=cap(s.inflation-1,0,40);s.credit=cap(s.credit+1,0,100);}}
  if(g.turn%6===0)for(const [realm,s] of Object.entries(e.realms)){if(humanControlsRealm(g,realm))continue;const f=g.factions[realm],land=own(g,realm);if(!land.length)continue;
  if(f.treasury>400){const p=land.find(p=>e.crises[p.id]&&e.crises[p.id].severity>=35);if(p){f.treasury-=120;e.crises[p.id].severity=cap(e.crises[p.id].severity-18,0,90);add(local(g,p.id),'grain',12);}}
- if(f.treasury>700){const p=land[hash(realm+g.turn)%land.length],l=local(g,p.id),kind=l.shortage>0?'irrigation':l.resources.includes('ore')?'mine':l.resources.includes('fiber')?'loom':l.resources.includes('timber')?'sawmill':'granary';const cost=industryCost(g,realm,p.id,kind);if(l.industries[kind]<2&&f.treasury>cost+300){f.treasury-=cost;l.industries[kind]++;}else{const bKey=Object.keys(HOLDING_BUILDINGS)[hash(realm+p.id+g.turn)%9],bc=holdingBuildingCost(g,realm,p.id,bKey);if((l.holdings[HOLDING_BUILDINGS[bKey].holding].buildings[bKey]||0)<2&&f.treasury>bc+350){f.treasury-=bc;l.holdings[HOLDING_BUILDINGS[bKey].holding].buildings[bKey]++;}}}
- if(f.treasury>700&&g.turn%12===0&&random(e)<.35){const from=land[0],dest=tradeDestinations(g,world,realm,from.id).find(p=>p.owner!==realm);if(dest)createRoute(g,world,realm,from.id,dest.id,local(g,from.id).resources[0]);}
+ if(f.treasury>=350)investSurplus(g,world,realm,land);
  const arrears=Object.values(e.loans).find(l=>l.realm===realm&&l.status==='defaulted');if(arrears&&f.treasury>arrears.remaining+150){f.treasury-=arrears.remaining;arrears.remaining=0;arrears.status='settled';arrears.closed=g.turn;s.credit=cap(s.credit+12,0,100);}else if(f.treasury<100&&s.credit>=55&&g.turn%12===0)loan(g,realm,300);
  }
  for(const map of [e.routes,e.loans])for(const [id,x] of Object.entries(map))if(x.closed!==undefined&&x.status!=='defaulted'&&g.turn-x.closed>120)delete map[id];

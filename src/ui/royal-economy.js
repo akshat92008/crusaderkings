@@ -1,9 +1,10 @@
 import {artIcon, eventArt} from '../game-art.js';
-import {GOODS} from '../economy-systems.js';
+import {GOODS, economicLedgerBreakdown, exportOffers, localPrice} from '../economy-systems.js';
 import {renderEconomy, renderTrade} from '../kingdom-ui.js';
 import {INNOVATIONS, researchOptions, researchPointsPerQuarter, RESEARCH_COMMISSION_COST} from '../identity-systems.js';
+import {eligibleMerchantPartner} from '../kingdom-depth.js';
 import {controller} from '../campaign-war.js';
-import {MONTHS, POLICY} from '../simulation.js';
+import {MONTHS, POLICY, taxOutlook} from '../simulation.js';
 import {renderCausalEconomyPanel} from './grand-strategy-panels.js';
 
 const pages = {treasury:'Treasury', markets:'8 Goods & Debt', ledger:'Provinces', trade:'Trade', research:'Research', management:'Production & construction'};
@@ -68,7 +69,44 @@ function historyChart(g) {
  return '<figure class="royal-chart"><figcaption>Treasury history · gold</figcaption><svg aria-hidden="true" viewBox="0 0 300 64" preserveAspectRatio="none"><polyline fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" points="'+points.join(' ')+'"/></svg><div><span>'+label(samples[0])+' · '+fmt(values[0])+'</span><span>'+label(samples.at(-1))+' · '+fmt(values.at(-1))+'</span></div></figure><details><summary>Monthly balances</summary><dl class="royal-accounts">'+samples.map(s=>'<div><dt>'+label(s)+'</dt><dd>'+fmt(s.gold)+'g</dd></div>').join('')+'</dl></details>';
 }
 
-function treasury(g, stats) {
+function receipt(g,esc){
+ const m=g.monthClose;
+ if(!m?.gold||!m.food||m.realm!==g.player||m.turn!==g.turn)return '';
+ const row=(name,gold,food)=>'<tr><th scope="row">'+esc(name)+'</th><td>'+fmt(gold)+'</td><td>'+fmt(food)+'</td></tr>';
+ const changes=Array.isArray(m.changes)?m.changes:[{label:'Other changes',gold:m.gold.other,food:m.food.other}];
+ return '<details class="fiscal-book"><summary>Last settlement · '+signed(m.gold.closing-m.gold.opening)+'g · '+signed(m.food.closing-m.food.opening)+' food</summary>'+
+ '<table><thead><tr><th>Account</th><th>Gold</th><th>Food</th></tr></thead><tbody>'+
+ row('Opening',m.gold.opening,m.food.opening)+row('Operations',m.gold.regular,m.food.regular)+
+ changes.map(c=>row(c.label,c.gold,c.food)).join('')+row('Closing',m.gold.closing,m.food.closing)+'</tbody></table></details>';
+}
+
+function outlook(g,stats){
+ const f=g.factions[g.player],book=economicLedgerBreakdown(g);
+ const loans=book.activeLoans.filter(l=>l.status==='active').sort((a,b)=>a.due-b.due);
+ const debt=g.causalEconomy?.realms?.[g.player]?.debt||0;
+ const rows=POLICY.tax.map((name,i)=>{
+  const q=taxOutlook(g,i);
+  return '<tr><th scope="row">'+name+(i===f.policies.tax?' ✓':'')+'</th>'+
+   (q?'<td>'+signed(q.balance)+'g</td><td>'+fmt(q.cash)+'g</td><td>'+signed(Math.round(q.stability*10)/10)+'</td>':'<td colspan="3">Need 80g</td>')+'</tr>';
+ });
+ let cash=f.treasury;
+ const schedule=loans.map(l=>{
+  const months=Math.max(0,l.due-g.turn);
+  const due=l.remaining+l.interest+months*Math.ceil(l.remaining*l.rate/100);
+  cash-=due;
+  const gap=Math.min(due,Math.max(0,-cash-months*stats.balance));
+  return '<li>'+fmt(due)+'g due in '+months+' mo'+(gap>0?' · short by '+fmt(gap)+'g':'')+'</li>';
+ }).join('');
+ const current=f.treasury<0?'Treasury in deficit':stats.balance<0?Math.ceil(f.treasury/-stats.balance)+' mo until funds run out':'Operating costs covered';
+ return '<p class="fiscal-status">'+current+' · '+fmt(stats.ledger.safeReserve)+'g protected from reserve charges</p>'+
+ (book.totalDebt||debt?'<h3>Creditors</h3><p>Merchant debt '+fmt(debt)+'g · Crown notes '+fmt(book.totalDebt)+'g, accruing '+fmt(book.monthlyInterest)+'g/mo</p>'+
+ (schedule?'<ul>'+schedule+'</ul><p class="smallnote">Payment gaps assume today’s operating balance and no extra spending.</p>':'')+
+ (book.activeLoans.some(l=>l.status==='defaulted')?'<strong>Arrears outstanding</strong>':''):'')+
+ '<div class="fiscal-book"><table><caption>Tax decrees · next month</caption><thead><tr><th>Policy</th><th>Net/mo</th><th>Cash</th><th>Stability Δ</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div>'+
+ '<p class="smallnote">Cash includes the 80g fee for a change. Estimates hold production and trade routes steady. High taxes add unrest and reduce goods output by 8%.</p>';
+}
+
+function treasury(g, stats, esc) {
  const sum = stats.ledger?.summary;
  const lines = sum
   ? [
@@ -79,20 +117,66 @@ function treasury(g, stats) {
      ['Supply line logistics', -sum.logistics],
      ['Naval upkeep', -sum.naval_upkeep],
      ['Realm administration', -sum.administration],
-     ['Court & reserve leakage', -sum.reserve_leakage]
-    ].filter(([, value]) => value !== 0)
+     ['Court expenses', -sum.court],
+     ['Palace upkeep', -sum.palace],
+     ['Merchant interest', -sum.debt_service],
+     ['Provincial relief', -sum.relief],
+     ['Reserve losses', -sum.reserve_leakage]
+    ].filter(([, value]) => Number.isFinite(value) && value !== 0)
   : [['Provincial taxes',stats.taxIncome],['Treaty revenue',stats.trade],['Trade posts and local commerce',stats.tradePosts],['Army and navy upkeep',-stats.upkeep]];
- return '<div class="royal-cash"><span>Royal treasury</span><strong>'+fmt(g.factions[g.player].treasury)+' <small>gold</small></strong><span>'+signed(stats.balance)+'g monthly operating balance</span></div>'+historyChart(g)+
- '<h3>Monthly accounts</h3><dl class="royal-accounts">'+lines.map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+signed(value)+'g</dd></div>').join('')+'</dl><p class="smallnote">Authoritative monthly ledger (purchases, loans and shipments apply immediately).</p>'+
- '<label class="royal-tax">Tax policy <select class="policy-select" data-policy="tax">'+POLICY.tax.map((name,i)=>'<option value="'+i+'"'+(g.factions[g.player].policies.tax===i?' selected':'')+'>'+name+'</option>').join('')+'</select></label><p class="smallnote">Changing policy costs 80g. Higher taxes raise income and unrest.</p><button type="button" class="rowbtn" data-economy-page="markets">Open 8 Strategic Goods Market &amp; Fiscal Crisis Levers →</button>';
+ return '<div class="royal-cash"><span>Royal treasury</span><strong>'+fmt(g.factions[g.player].treasury)+' <small>gold</small></strong><span>'+signed(stats.balance)+'g monthly operating balance</span></div>'+receipt(g,esc)+(sum?outlook(g,stats):'')+
+ '<label class="royal-tax">Tax policy <select class="policy-select" data-policy="tax">'+POLICY.tax.map((name,i)=>'<option value="'+i+'"'+(g.factions[g.player].policies.tax===i?' selected':'')+'>'+name+'</option>').join('')+'</select></label>'+
+ '<details class="fiscal-book"><summary>Provincial relief · '+(g.factions[g.player].earlyRelief?'Early funding':'Standard')+'</summary>'+
+ '<label><input id="early-relief" type="checkbox" '+(g.factions[g.player].earlyRelief?'checked':'')+'> Fund relief before reserves fill</label>'+
+ '<p class="smallnote">While unrest persists, commit up to a quarter of the monthly surplus, capped at 12g per province. Early funding pauses in debt and counts toward normal relief.</p></details>'+
+ '<h3>Monthly accounts</h3><dl class="royal-accounts">'+lines.map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+signed(value)+'g</dd></div>').join('')+'</dl><p class="smallnote">Above the protected reserve, part of the surplus funds relief, reducing unrest by up to 1 per province each month. Purchases and shipments settle immediately.</p>'+historyChart(g)+
+ '<button type="button" class="rowbtn" data-economy-page="markets">Open 8 Strategic Goods Market &amp; Fiscal Crisis Levers →</button>';
+}
+
+function exchange(g,world,esc,names){
+ const id=g.player,e=g.economy,home=e.realms[id],land=Object.values(g.provinces).filter(p=>p.owner===id);
+ const offers=exportOffers(g,world,id,land).slice(0,5);
+ const partners=Object.values(g.kingdom.tradePacts).filter(p=>p.partners.includes(id)).map(p=>p.partners.find(x=>x!==id));
+ const label=p=>esc(names.get(p)||p);
+ const markets=land.map(p=>{
+  const l=e.provinces[p.id];
+  const rows=Object.entries(GOODS).map(([key,good])=>{
+   const price=localPrice(g,p.id,key);
+   return '<tr><th>'+good.name+'</th><td>'+fmt(l.stock[key])+'</td><td>'+price+'g</td><td>'+signed(price-e.prices[key])+'g</td></tr>';
+  }).join('');
+  return '<details class="fiscal-book"><summary>'+label(p.id)+(l.shortage?' · food shortage':'')+'</summary>'+
+   (l.grainTransfer?'<p>Emergency grain transfers · '+signed(l.grainTransfer)+' units</p>':'')+
+   '<p class="smallnote">Last month’s workshop tax bonus +'+fmt(100*(l.workshopBonus||0))+'% · Tools +4%, cloth +3% when supplied.</p>'+
+   '<table><thead><tr><th>Goods</th><th>Stock</th><th>Local</th><th>vs world</th></tr></thead><tbody>'+rows+'</tbody></table></details>';
+ }).join('');
+ const charters=Object.keys(g.factions).filter(other=>eligibleMerchantPartner(g,id,other))
+  .sort((a,b)=>g.factions[id].relations[b]-g.factions[id].relations[a]).slice(0,5)
+  .map(other=>'<button class="rowbtn" data-action="trade" data-partner="'+esc(other)+'" '+(g.factions[id].treasury<140?'disabled':'')+'>Charter · '+esc(g.factions[other].name)+' · 140g</button>').join('');
+ const bids=offers.map(q=>'<div class="rule"><b>'+GOODS[q.good].name+' · '+label(q.from)+' → '+label(q.to)+'</b>'+
+  '<p>'+q.ask+'g local · '+q.bid+'g at destination · '+q.qty+' units at '+q.price+'g · '+q.fee+'g tariff</p>'+
+  '<button class="rowbtn" data-action="economy" data-type="export" data-id="'+esc(q.from)+'" data-extra="'+esc(q.to)+'" data-good="'+q.good+'" '+(g.factions[id].treasury<90?'disabled':'')+'>Open for 90g · est. '+q.net+'g per shipment</button></div>').join('');
+ const pactRows=[...new Set([...partners,...Object.keys(home.embargoes||{})])].filter(x=>g.factions[x]).map(other=>{
+  const ban=home.embargoes?.[other],months=Math.max(0,(ban?.until||0)-g.turn);
+  const foreign=e.realms[other]?.embargoes?.[id];
+  return '<button class="rowbtn" data-action="economy" data-type="embargo" data-id="'+esc(other)+'" '+(months?'disabled':'')+'>'+
+   (ban?months?'Embargo · '+months+' mo remaining · ':'Lift embargo · ':'Embargo · ')+esc(g.factions[other].name)+(foreign?' · imports barred by partner':'')+'</button>';
+ }).join('');
+ return '<h3>Export opportunities</h3>'+(bids||'<p>No open bids. '+(partners.length?'A partner needs lower stock and a higher price than your own.':'Sign a merchant pact in Diplomacy to reach foreign buyers.')+'</p>')+
+ '<p class="smallnote">Quotes change with stock, demand and disruption. Exports protect local supplies. Foreign buyers keep at least 100g.</p>'+
+ (charters?'<details class="fiscal-book"><summary>Available merchant pacts</summary>'+charters+'</details>':'')+
+ (pactRows?'<h3>Trade restrictions</h3><p class="smallnote">An embargo suspends bilateral shipments and pact income for both sides. Relations fall by 12. You can lift it after six months.</p>'+pactRows:'')+
+ '<h3>Provincial prices</h3>'+markets;
 }
 
 function trade(g,world,esc) {
  const names = new Map(world.provinces.map(p=>[p.id,p.name]));
- const routes = Object.values(g.economy?.routes || {}).filter(r=>r.realm===g.player && r.status==='active').sort((a,b)=>b.lastValue-a.lastValue || b.lastVolume-a.lastVolume);
- const routeList = routes.map(route=>'<li><strong>'+esc(names.get(route.from)||route.from)+' → '+esc(names.get(route.to)||route.to)+'</strong><span>'+esc(GOODS[route.good]?.name||route.good)+' · '+fmt(route.lastVolume)+' units · '+fmt(route.lastValue)+'g gross'+(route.suspended?' · '+esc(route.suspended):'')+'</span></li>').join('');
- return '<h3>Merchant routes</h3><p>Last month’s goods cash flow <b>'+signed(g.economy?.realms?.[g.player]?.tradeNet || 0)+'g</b></p>'+
- (routes.length?'<ol class="royal-routes">'+routeList+'</ol>':'<p class="smallnote">No active goods routes.</p>')+'<button class="rowbtn" data-economy-page="management">Manage routes and tariffs</button>'+renderTrade(g,world,esc);
+ const routes = Object.values(g.economy?.routes || {}).filter(r=>(r.realm===g.player||g.provinces[r.to]?.owner===g.player) && r.status==='active').sort((a,b)=>b.lastValue-a.lastValue || b.lastVolume-a.lastVolume);
+ const routeList = routes.map(route=>'<li><strong>'+esc(names.get(route.from)||route.from)+' → '+esc(names.get(route.to)||route.to)+'</strong><span>'+esc(GOODS[route.good]?.name||route.good)+' · '+fmt(route.lastVolume)+' units · '+fmt(route.lastFee||0)+'g tariff · '+signed((route.realm===g.player?1:-1)*(route.lastNet??route.lastValue))+'g net'+(route.suspended?' · '+esc(route.suspended):'')+'</span>'+
+  (route.realm===g.player&&g.provinces[route.to]?.owner!==g.player?
+   '<button class="rowbtn" data-action="economy" data-type="flex-route" data-id="'+esc(route.id)+'">'+
+   (route.flexible?'Fix current cargo and ports':'Allow merchants to switch cargo and ports')+'</button>':'')+'</li>').join('');
+ return '<h3>Merchant routes</h3><p class="smallnote">Delegated merchants can change idle routes within the same pact every three months. Neighboring provinces share spare grain before a shortage.</p><p>Last month’s goods cash flow <b>'+signed(g.economy?.realms?.[g.player]?.tradeNet || 0)+'g</b></p>'+
+ (routes.length?'<ol class="royal-routes">'+routeList+'</ol>':'<p class="smallnote">No active goods routes.</p>')+'<button class="rowbtn" data-economy-page="management">Manage routes and tariffs</button>'+exchange(g,world,esc,names)+renderTrade(g,world,esc);
 }
 
 const disciplines = {records:'administration', irrigation:'engineering', logistics:'strategy', accounting:'commerce', courts:'administration', workshops:'engineering', supply:'strategy', diplomacy:'diplomacy', scholarship:'scholarship', roads:'commerce', taxation:'stewardship', public_works:'engineering'};
@@ -137,7 +221,7 @@ function research(g,esc) {
 export function renderRoyalEconomy(g, world, esc, stats) {
  const state = preferencesFor(g);
  current = {g,world,state,esc};
- const views = {treasury:()=>treasury(g,stats), markets:()=>renderCausalEconomyPanel(g,esc), ledger:()=>ledger(g,world,state,esc), trade:()=>trade(g,world,esc), research:()=>research(g,esc), management:()=>renderEconomy(g,world,esc)};
+ const views = {treasury:()=>treasury(g,stats,esc), markets:()=>renderCausalEconomyPanel(g,esc), ledger:()=>ledger(g,world,state,esc), trade:()=>trade(g,world,esc), research:()=>research(g,esc), management:()=>renderEconomy(g,world,esc)};
  return '<section class="royal-economy"><header class="royal-economy-hero"><img src="'+eventArt('merchant',g.player)+'" alt=""><h2>Royal economy</h2></header><nav aria-label="Economy sections">'+Object.entries(pages).map(([id,name])=>'<button type="button" data-economy-page="'+id+'" aria-pressed="'+(state.page===id)+'">'+name+'</button>').join('')+'</nav>'+views[state.page]()+'</section>';
 }
 

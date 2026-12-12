@@ -18,3 +18,9 @@ In a practice battle, choose a deployment, select a regiment and place it on a f
 This is an internal browser build. The Electron wrapper is included as source. Signed Windows and macOS installers are outstanding. The build uses generated capital art and a synthesized score. No commercial clearance is claimed for the existing art collection. The historical asset register covers older versions and includes files deliberately excluded from this build. The current contents and hashes appear in www/data/runtime-asset-manifest.json.
 
 Commercial release requires a successful long-run balance and timing test, visual and input testing on the target machines, an asset review and external playtests. No public release has been made.
+
+## Deccan court playtest
+
+Start Vijayanagara, open Crown and choose a diplomatic mission or army training. Complete the assignment by advancing months. Return to Crown, review the capital and queue the market or granary. After construction, choose between ministerial patronage and a public charter. Check the court record after a succession. A practice battle leaves the campaign untouched.
+
+For an uncoached study, record the build, device, prior strategy experience, minutes until the first choice, active minutes, chosen route, first stalled action, and whether the player returned. Ask which choice changed their realm and what they would try on a second run. Collect only with permission.

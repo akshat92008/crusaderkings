@@ -1,3 +1,9 @@
+import {humanControlsRealm} from './player-career.js';
+import {controller} from './campaign-war.js';
+import {invasionReserved} from './invasion-reservations.js';
+import {embarked} from './naval-systems.js';
+import {syncRegiments} from './military-systems.js';
+import {enactRealmPolicy} from './simulation.js';
 import {groupBy} from './group-by.js';
 /**
  * Reign 1450 — Unified Strategic AI Goal Planner & Shared Consequence Forecast API.
@@ -217,7 +223,7 @@ export function aiUnifiedWarApproval(g, world, attackerId, defenderId) {
   };
 }
 
-export function tickUnifiedAiPlanner(g, world) {
+export function tickUnifiedAiPlanner(g, world, fiscal = null) {
   const ap = initAiPlanner(g);
   if (!ap || ap.lastTick === g.turn) return ap;
   ap.lastTick = g.turn;
@@ -225,46 +231,77 @@ export function tickUnifiedAiPlanner(g, world) {
   if (g.turn % 6 !== 0) return ap;
   const provincesByOwner=groupBy(Object.values(g.provinces||{}),p=>p.owner);
 
+  const armiesByOwner = groupBy(Object.values(g.armies || {}), army=>army.owner);
+  const atWar = new Set(Object.values(g.conflict?.wars || {}).filter(w=>w.status==='active')
+    .flatMap(w=>[w.attacker,w.defender,...(w.allies?.attacker||[]),...(w.allies?.defender||[])]));
+  const troopTypes = ['infantry','archers','cavalry'];
+  const strength = army=>troopTypes.reduce((total,type)=>total+num(army[type]),0);
+
   for (const [rid, f] of Object.entries(g.factions || {})) {
-    if (!f || rid === 'independent' || rid === g.player) continue;
+    if (!f || rid === 'independent' || humanControlsRealm(g,rid)) continue;
     const owned = provincesByOwner.get(rid)||[];
     if (!owned.length) continue;
 
     const plan = planRealmStrategy(g, world, rid);
     const ce = g.causalEconomy?.realms?.[rid];
 
-    // 1. Fiscal recovery: prevent AI insolvency spirals using the same fiscal tools as the player
-    if (plan.goal === 'fiscal_recovery') {
-      if (f.treasury < -60) {
-        if ((ce?.debt || 0) < 600) fiscalCrisisAction(g, rid, 'merchant_loan');
-        else fiscalCrisisAction(g, rid, 'grant_noble_privilege');
-      } else if ((ce?.debt || 0) > 150 && f.treasury >= 240) {
-        fiscalCrisisAction(g, rid, 'repay_debt');
-      }
-      // Trim excessive armies if bankrupt and at peace
-      const atWar = Object.values(g.conflict?.wars || {}).some(w => w.status === 'active' && [w.attacker, w.defender].includes(rid));
-      if (!atWar && f.treasury < -40) {
-        for (const a of Object.values(g.armies || {}).filter(x => x.owner === rid && !x.contingent)) {
-          const total = num(a.infantry) + num(a.archers) + num(a.cavalry);
-          if (total > 120) {
-            a.infantry = Math.floor(num(a.infantry) * 0.8);
-            a.archers = Math.floor(num(a.archers) * 0.8);
-            a.cavalry = Math.floor(num(a.cavalry) * 0.8);
-          }
+    // Keep a field reserve and never reduce troops committed to a campaign.
+    const flow = fiscal?.get(rid)?.balance ?? 0;
+    const strain = flow < 0 && f.treasury + flow * 9 < 120;
+    const cashFloor = Math.max(g.strategy?.plans?.[rid]?.readiness?.reserve ?? 0, 240 + Math.max(0, -flow * 9));
+    const native = (armiesByOwner.get(rid) || []).filter(a=>!a.contingent);
+    const controlled = owned.filter(p=>controller(g,p.id)===rid);
+    if (!controlled.length) continue;
+    const profile = plan.personality;
+    const fieldReserve = Math.min(360, 100 + controlled.length * 15 + (profile==='cautious'?30:0));
+    const fieldArmies = native.filter(a=>!embarked(g,a.id) && controller(g,a.province)===rid);
+    if (strain && !atWar.has(rid)) {
+      let capacity = Math.max(0,fieldArmies.reduce((total,army)=>total+strength(army),0)-fieldReserve);
+      let reductions = Math.ceil(-flow / .08);
+      fieldArmies.sort((a,b)=>strength(b)-strength(a)||a.id.localeCompare(b.id));
+      for (const army of fieldArmies) {
+        if (invasionReserved(g,army.id)) continue;
+        const total = strength(army);
+        const released = Math.min(capacity,reductions,Math.floor(total*.25),Math.max(0,total-35));
+        if (!released) continue;
+        let remaining = released;
+        for (const type of troopTypes) {
+          const cut = Math.floor(released * num(army[type]) / total);
+          army[type] -= cut;
+          remaining -= cut;
         }
+        for (const type of troopTypes) {
+          const cut = Math.min(remaining,army[type]);
+          army[type] -= cut;
+          remaining -= cut;
+        }
+        syncRegiments(g,army);
+        capacity -= released;
+        reductions -= released;
+        if (!reductions || !capacity) break;
       }
+    }
+
+    // Bridge existing obligations with the same loans and concessions
+    // available to the player. Leave the recovery of disarmed courts to mustering.
+    if ((plan.goal==='fiscal_recovery'||strain) && f.treasury<0 && native.some(army=>strength(army)>0)) {
+      if ((ce?.debt||0)<600) fiscalCrisisAction(g,rid,'merchant_loan');
+      else fiscalCrisisAction(g,rid,'grant_noble_privilege');
     }
 
     // 2. Policy tuning based on unified political/economic state
     if (f.policies) {
       const avgUnrest = owned.reduce((s, p) => s + num(p.unrest), 0) / owned.length;
-      if (avgUnrest >= 55 && f.policies.tax === 2) f.policies.tax = 1;
-      else if (f.treasury < 40 && avgUnrest < 35 && f.policies.tax < 2) f.policies.tax = 2;
-      else if (f.treasury > 900 && avgUnrest > 25 && f.policies.tax > 0) f.policies.tax = 1;
+      const strategy = g.strategy?.plans?.[rid];
+      const ease = f.policies.tax === 2 && (avgUnrest >= 55 || (f.treasury > 900 && avgUnrest > 25));
+      const raise = strain && avgUnrest < 30 && f.stability >= 50 && f.policies.tax < 2;
+      if ((ease || raise) && f.treasury >= 180 && (strategy?.lastPolicyTurn ?? -24) <= g.turn - 12) {
+        if (enactRealmPolicy(g,rid,'tax',ease ? 1 : 2).ok && strategy) strategy.lastPolicyTurn=g.turn;
+      }
     }
 
     // 3. Repay debt when healthy
-    if ((ce?.debt || 0) > 0 && f.treasury >= 380) {
+    if ((ce?.debt || 0) > 0 && f.treasury >= cashFloor + 240) {
       fiscalCrisisAction(g, rid, 'repay_debt');
     }
   }

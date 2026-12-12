@@ -203,8 +203,13 @@ const getRegion=realmArtRegion;
 const tile=(type,group,i)=>artRoot+type+'/'+group+'-'+String(i).padStart(2,'0')+'.webp';
 function hashArt(s){let h=2166136261;for(const c of String(s||''))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0;}
 export function realmArt(id){const a=realmIndex[id];if(a)return tile('realms',...a);const r=fallbackRegionForRealm[id];if(!r)return tile('realms','europe',hashArt(id||'realm')%16);const sheet=['western','eastern'].includes(r)?'europe':['ottoman','persian','steppe','eastafrica','westafrica'].includes(r)?'africa_asia':['northindia','southindia','ming','japan','southeast'].includes(r)?'eastern':'americas';return tile('realms',sheet,hashArt(id)%16);}
-const SPRITE_CULTURE_BY_REGION={western:'europe_west',eastern:'europe_east',ottoman:'ottoman',persian:'persian',southindia:'southindia',northindia:'northindia',ming:'ming',japan:'japan',southeast:'southeast',steppe:'steppe',eastafrica:'africa',westafrica:'africa',mesoamerica:'mesoamerica',andean:'andean'};
-export function spriteCultureGroup(realmId){const r=getRegion(realmId);return SPRITE_CULTURE_BY_REGION[r]||null;}
+const SPRITE_CULTURE_BY_REGION={western:'europe_west',eastern:'europe_east',ottoman:'ottoman',persian:'persian',southindia:'southindia',northindia:'northindia',ming:'ming',japan:'japan',southeast:'southeast',steppe:'steppe',eastafrica:'eastafrica',westafrica:'africa',mesoamerica:'mesoamerica',andean:'andean'};
+const REGIONAL_ARMIES={
+ bahmani:'deccan',bijapur:'deccan',golconda:'deccan',ahmednagar:'deccan',
+ joseon:'joseon',byzantium:'byzantium',trebizond:'byzantium',
+ maori:'pacific',fiji:'pacific',hawaii:'pacific',aboriginal:'australia'
+};
+export function spriteCultureGroup(realmId){if(Object.hasOwn(REGIONAL_ARMIES,realmId))return REGIONAL_ARMIES[realmId];const r=getRegion(realmId);return SPRITE_CULTURE_BY_REGION[r]||null;}
 const RULER_PORTRAITS={
  southindia:{male:[tile('portraits','india_extra',4),tile('portraits','india_extra',5),tile('portraits','india_extra',6),tile('portraits','southindia',4),tile('portraits','india_extra',2),tile('portraits','india_extra',3),tile('portraits','southindia',0),'assets/game-art/chronicle/portraits/15-04.webp','assets/game-art/chronicle/portraits/15-00.webp'],female:[tile('portraits','southindia',12),tile('portraits','india_extra',12),tile('portraits','southindia',8),tile('portraits','india_extra',8)]},
  northindia:{male:[tile('portraits','northindia',4),tile('portraits','northindia',5),tile('portraits','india_extra',4),tile('portraits','india_extra',5),'assets/game-art/chronicle/portraits/23-04.webp','assets/game-art/chronicle/portraits/23-00.webp'],female:[tile('portraits','northindia',12),tile('portraits','northindia',8),'assets/game-art/chronicle/portraits/23-12.webp']},

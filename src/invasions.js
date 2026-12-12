@@ -3,7 +3,7 @@ import {campaignArmyPower,automaticDefense} from './border-battle.js';
 import {applyFieldForceLosses} from './field-forces.js';
 import {nonAggression,fieldContingentsAt,hasHostageBar} from './diplomacy-systems.js';
 import {captureCommander} from './feudal-systems.js';
-import {campaignAssaultPower,objectiveApproaches,openStrategicWar,recordStrategicBattle,warOpportunities,minimumAssaultRatio} from './strategic-ai.js';
+import {campaignReadiness,campaignAssaultPower,objectiveApproaches,openStrategicWar,recordStrategicBattle,warOpportunities,minimumAssaultRatio} from './strategic-ai.js';
 import {controller,captureProvince,occupation} from './campaign-war.js';
 import {embarked} from './naval-systems.js';
 import {armyReadiness,onArmyMarch,syncRegiments,applyFortDamage,resolveBattleCommanders,retreatArmy} from './military-systems.js';
@@ -94,7 +94,7 @@ export function findInvasionOptions(g,world,stagedOnlyInPeace=false){
    a.province.localeCompare(b.province)||a.army.localeCompare(b.army));
 }
 
-export function planEnemyInvasion(g,world){
+export function planEnemyInvasion(g,world,fiscal=null){
  if(g.kingdom.threats.length||g.kingdom.difficulty==='peaceful'||(g.kingdom.nextInvasionTurn||0)>g.turn)return null;
  const byId=new Map(world.provinces.map(p=>[p.id,p])),openings=new Map();
  const choices=findInvasionOptions(g,world,true);
@@ -109,6 +109,7 @@ export function planEnemyInvasion(g,world){
    continue;
   }
   if(choice.path.length)continue;
+  if(fiscal&&campaignReadiness(g,choice.by,fiscal.get(choice.by),g.strategy?.plans?.[choice.by]?.profile).reason)continue;
   if(!openings.has(choice.by))openings.set(choice.by,warOpportunities(g,world,choice.by,g.player,byId));
   const opening=openings.get(choice.by).find(o=>o.ready&&o.province===choice.province&&o.staging===choice.staging);
   if(opening)eligible.push({choice,opening,score:choice.threatScore+opening.score*.12});

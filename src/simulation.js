@@ -1,3 +1,4 @@
+import {advanceDeccan} from './deccan.js';
 import {groupBy} from './group-by.js';
 import {homeRealm,queueHomeProject,tickHometown,hometownModifiers,homeFoodOutput,homeRecruitmentRequirement,applyCapitalSiegeDamage} from './hometown.js';
 import {invasionReserved} from './invasion-reservations.js';
@@ -34,7 +35,7 @@ import {
  getProvinceProsperity,prosperityModifiers,tradePostIncome,independentPolityTradeIncome,
  greatWorkModifiers,bloodlineModifiers,activeSiegeAt,contributeToCrusade,adjustProvinceProsperity
 } from './ck2-deep-systems.js';
-import {initCausalEconomy,tickCausalEconomy,causalEconomyModifiers} from './causal-economy.js';
+import {initCausalEconomy,crownCharges,tickCausalEconomy,causalEconomyModifiers} from './causal-economy.js';
 import {initCausalPolitics,tickCausalPolitics,causalPoliticsModifiers,applyPolicyBlocImpact} from './causal-politics.js';
 import {initTreatySystem,tickTreatySystem} from './treaty-negotiation.js';
 import {initAiPlanner,tickUnifiedAiPlanner} from './ai-planner.js';
@@ -86,7 +87,7 @@ export function armySize(a){return a?Math.max(0,Math.round(a.infantry+a.archers+
 // improvement without having to modify the live province or recalculate the world.
 export function provinceTaxBase(g,p){
  return (p.population*(1+p.development*.14)+p.buildings.market*28)*.35*(1-p.unrest/170)*
-  occupationTax(g,p.id)*(portBlocked(g,p.id)?.75:1)*(1+getProvinceProsperity(g,p.id)*.10);
+  (1+(g.economy?.provinces?.[p.id]?.workshopBonus||0))*occupationTax(g,p.id)*(portBlocked(g,p.id)?.75:1)*(1+getProvinceProsperity(g,p.id)*.10);
 }
 export function empireStats(g,owner,cache=null){
  const p=cache?.provs||controlled(g,owner); const f=g.factions[owner];
@@ -127,6 +128,8 @@ export function empireStats(g,owner,cache=null){
  const grossFood=p.reduce((s,pr)=>s+homeFoodOutput(g,pr),0);
  const totalPop=p.reduce((s,a)=>s+a.population,0);
  const ledger=buildMonthlyLedger({
+  ...crownCharges(g,owner),
+  earlyRelief:f?.earlyRelief===true&&p.some(pr=>pr.unrest>0),
   realm:owner,
   turn:g.turn||0,
   landed,
@@ -165,6 +168,25 @@ export function empireStats(g,owner,cache=null){
   population:totalPop,
   manpower:p.reduce((total,pr)=>total+localManpower(pr),0)
  };
+}
+// Price each decree with the same political response and reserve rules as enactment.
+export function taxOutlook(g,value){
+ const realm=g.player,f=g.factions[realm],changed=f.policies.tax!==value;
+ if(changed&&f.treasury<80)return null;
+ const next={...f,policies:{...f.policies}};
+ const draft={...g,factions:{...g.factions,[realm]:next},log:[],
+  causalPolitics:structuredClone(g.causalPolitics)};
+ if(changed&&!enactRealmPolicy(draft,realm,'tax',value).ok)return null;
+ const armies=Object.values(g.armies).filter(a=>a.owner===realm).map(a=>({...a}));
+ const s=empireStats(draft,realm,{armies});
+ return {balance:s.balance,stability:next.stability-f.stability,cash:next.treasury+s.balance};
+}
+export function setEarlyRelief(g,enabled){
+ if(!humanControlsRealm(g,g.player)||typeof enabled!=='boolean')return {ok:false,msg:'Only the sovereign may change relief orders.'};
+ g.factions[g.player].earlyRelief=enabled;
+ const msg=enabled?'Provincial relief will draw on monthly surpluses while unrest persists.':'Provincial relief returns to the normal reserve threshold.';
+ makeLog(g,msg);
+ return {ok:true,msg};
 }
 export function setPolicy(g,key,value){
  if(!humanControlsRealm(g,g.player))return {ok:false,msg:'This is a sovereign action, unavailable during a vassal career.'};
@@ -226,12 +248,20 @@ export function recruitmentQuote(g,provinceId,type='infantry',realm=g.player,rat
  const count=Math.max(1,Math.round((type==='cavalry'?25:50)*terms.manpower));
  const foodCost=Math.ceil(count*.08);
  const manpower=localManpower(p);
+ if(p.owner!==realm||controller(g,p.id)!==realm)reason='Recruit in a province you own and control.';
  if(manpower<count)reason ||= 'Local manpower depleted ('+manpower+' available, '+count+' needed).';
  if(g.factions[realm].food<foodCost)reason ||= 'Insufficient provisions for new recruits.';
- return {available:!reason,reason,cost,count,foodCost,manpower,doctrine:terms.doctrine};
+ const fundingOnly=!reason&&g.factions[realm].treasury<cost;
+ if(fundingOnly)reason ||= 'Need '+cost+' gold to recruit '+count+' '+type+'.';
+ return {available:!reason,fundingOnly,reason,cost,count,foodCost,manpower,doctrine:terms.doctrine};
 }
-export function recruit(g,provinceId,type='infantry'){
+export function recruit(g,provinceId,type='infantry',expected=null){
  if(!humanControlsRealm(g,g.player))return {ok:false,msg:'This is a sovereign action, unavailable during a vassal career.'};
+ if(expected&&typeof expected==='object'){
+  const current=recruitmentQuote(g,provinceId,type);
+  if(!current||['cost','count','foodCost','manpower'].some(key=>expected[key]!==current[key]))
+   return {ok:false,msg:'Recruitment terms changed. Review the updated order.'};
+ }
  return raiseRealmLevy(g,g.player,provinceId,type);
 }
 export function raiseRealmLevy(g,realm,provinceId,type,armyId=undefined){
@@ -384,6 +414,10 @@ export function concludeBattle(g,battle,result,world=null){
  const provMeta=world?.provinces?.find(p=>p.id===battle.to);
  const attCasualties=Math.max(0,oldsize-forces.reduce((n,a)=>n+armySize(a),0));
  const defCasualties=Math.max(0,enemyStartSize-defenders.reduce((n,a)=>n+armySize(a),0));
+ if(g.player==='vijayanagara'&&was==='bahmani'&&g.deccan&&!g.deccan.battle){
+  g.deccan.battle={victory:result.victory,losses:attCasualties,turn:g.turn};
+  g.deccan.lines.push({year:g.year,text:(result.victory?'Victory':'Defeat')+' against the Bahmani court. '+attCasualties+' of our troops lost.'});
+ }
  const contract=createBattleContract(g,{
   attackerRealm:g.player,
   defenderRealm:was,
@@ -554,6 +588,14 @@ export function advanceMonth(g,world){
  world=campaignWorld(g,world);
  const openingRealm=g.player,opening=g.factions[openingRealm];
  const start=opening&&{gold:opening.treasury,food:opening.food};
+ const changes=[];
+ let previous=start;
+ function recordChange(label){
+  if(!previous)return;
+  const gold=opening.treasury-previous.gold,food=opening.food-previous.food;
+  if(gold||food)changes.push({label,gold,food});
+  previous={gold:opening.treasury,food:opening.food};
+ }
  g.turn++;g.month++;if(g.month===12){g.month=0;g.year++;}
  const provsByOwner=new Map(),armiesByOwner=new Map(),fiscal=new Map();
  const holdings=groupBy(Object.entries(g.politics?.holdings||{}),pair=>pair[1]?.realm);
@@ -566,7 +608,7 @@ export function advanceMonth(g,world){
   const land=provsByOwner.get(f.id)||[];
   const hierarchy=feudalHierarchy(g,f.id,holdings.get(f.id)||[],baronies.get(f.id)||[]);
   const s=empireStats(g,f.id,{provs:land,armies:armiesByOwner.get(f.id)||[],hierarchy,counts});
-  fiscal.set(f.id,{balance:s.balance,foodDelta:s.foodDelta,taxRate:s.taxRate,upkeep:s.upkeep});
+  fiscal.set(f.id,{charges:{debtService:s.ledger.summary.debt_service,palace:s.ledger.summary.palace},balance:s.balance,foodDelta:s.foodDelta,taxRate:s.taxRate,upkeep:s.upkeep});
   f.treasury=Math.round(f.treasury+s.balance);
   f.food=clamp(Math.round(f.food+s.foodDelta),-1000,50000);
   let avgUnrest=0;const homeOrder=hometownModifiers(g,f.id).order,cpUnrest=causalPoliticsModifiers(g,f.id).unrestMod,ceUnrest=causalEconomyModifiers(g,f.id).unrestDelta;
@@ -590,13 +632,16 @@ export function advanceMonth(g,world){
     }
    }
    const adjust= (f.policies.tax===2?2:f.policies.tax===0?-2:0)+(f.policies.levy===2?1:0)-(f.policies.tolerance===2?2:f.policies.tolerance===0?-1:0)-(p.buildings.farm>0?1:0)-(p.unrest>0&&f.policies.tax<=1&&f.policies.levy<=1&&f.food>=0?.5:0);
-   p.unrest=clamp(p.unrest+adjust+civicProvinceUnrest(g,f.id,p.id)+cpUnrest*0.35+ceUnrest*0.25-homeOrder+(f.food<0?4:0),0,100);avgUnrest+=p.unrest;
+   p.unrest=clamp(p.unrest+adjust-Math.min(1,s.ledger.summary.relief/(12*land.length))+civicProvinceUnrest(g,f.id,p.id)+cpUnrest*0.35+ceUnrest*0.25-homeOrder+(f.food<0?4:0),0,100);avgUnrest+=p.unrest;
    if(land.length>1&&!occupation(g,p.id)&&p.unrest>=93 && rand(g)<.13){transferProvince(g,p.id,'independent');counts[f.id]--;makeLog(g,`Revolt! Province ${p.id} broke from ${f.name}.`);}
   }
   const provinces=Math.max(1,s.provinces);f.stability=clamp(f.stability+Math.sign(52-avgUnrest/provinces)*.6-(f.treasury<0?3:0)-(f.food<0?2:0),0,100);
   if(f.treasury<0&&rand(g)<.14){f.legitimacy=clamp(f.legitimacy-3,0,100);}
   // Court investment is handled once in advanceKingdomSystems.
  }
+ const regular=fiscal.get(openingRealm);
+ if(regular)previous={gold:start.gold+regular.balance,food:start.food+regular.foodDelta};
+ recordChange('Storage limits and rounding');
  if(g.turn%3===0)resolveRivalCampaigns(g,world);
  if(g.turn%8===0)resolveBorderRaids(g,world);
  // Recruitment is handled once in advanceKingdomSystems.
@@ -604,22 +649,33 @@ export function advanceMonth(g,world){
  if(g.turn%8===0){
   const me=g.factions[g.player];if(me){me.prestige+=1;makeLog(g,`The royal council convenes to review the realm's affairs.`);}
  }
- advanceKingdomSystems(g,world,fiscal);
+ recordChange('Border campaigns');
+ advanceKingdomSystems(g,world,fiscal,recordChange);
+ recordChange('Realm events');
  tickDeepSystems(g,world);
+ recordChange('Estates and succession');
  tickDlcSystems(g,world);
+ recordChange('Court events');
  tickCrossroads(g,world);
  tickReignChapters(g);
+ recordChange('Innovation and chapters');
  tickHometown(g,world);
- tickCausalEconomy(g,world);
+ recordChange('Capital projects');
+ tickCausalEconomy(g,world,fiscal);
  tickCausalPolitics(g,world);
+ recordChange('Markets and politics');
  tickTreatySystem(g,world);
+ recordChange('Treaties');
  tickOperationalWarfare(g,world);
- tickUnifiedAiPlanner(g,world);
+ tickUnifiedAiPlanner(g,world,fiscal);
+ recordChange('War and rival orders');
+ advanceDeccan(g);
  // Reconcile the forecast with all later council, construction and war transactions.
  if(start&&openingRealm===g.player){
   const flow=fiscal.get(openingRealm);
   const closing=g.factions[openingRealm];
-  if(flow)g.monthClose={realm:openingRealm,turn:g.turn,
+  recordChange('Deccan court');
+  if(flow)g.monthClose={realm:openingRealm,turn:g.turn,changes,
    gold:{opening:start.gold,regular:flow.balance,other:closing.treasury-start.gold-flow.balance,closing:closing.treasury},
    food:{opening:start.food,regular:flow.foodDelta,other:closing.food-start.food-flow.foodDelta,closing:closing.food}};
  }

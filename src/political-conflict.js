@@ -557,6 +557,18 @@ export function tickConflict(g,world){
    if(occupiedGoal(g,w)){w.score=cap(w.score+2,-100,100);if(w.score>=100){endWar(g,w,'claim enforced');continue;}}
    const attAi=!humanControlsRealm(g,w.attacker),defAi=!humanControlsRealm(g,w.defender),duration=Math.max(0,g.turn-(w.started||0));
    if(attAi&&defAi){
+    // Concede a lost war goal only after sustained occupation and no relief.
+    if(duration>=3&&occupiedGoal(g,w)){
+     const defender=w.defender;
+     const trapped=!Object.values(g.provinces).some(p=>p.owner===defender&&controller(g,p.id)===defender);
+     const relief=trapped&&Object.values(g.armies).some(a=>
+      (a.owner===defender||w.allies?.defender?.includes(a.owner))&&
+      (a.infantry||0)+(a.archers||0)+(a.cavalry||0)>0);
+     if(trapped&&!relief){
+      w.isolatedSince??=g.turn;
+      if(g.turn-w.isolatedSince>=3){endWar(g,w,'claim enforced');continue;}
+     }else delete w.isolatedSince;
+    }else delete w.isolatedSince;
     const attP=aiPeaceAcceptance(g,w,w.attacker),defP=aiPeaceAcceptance(g,w,w.defender);
     if(w.score<=-45)endWar(g,w,'attacker defeated');
     else if(w.score>=65&&occupiedGoal(g,w))endWar(g,w,'claim enforced');

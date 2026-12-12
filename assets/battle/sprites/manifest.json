@@ -1,646 +1,1720 @@
 {
-  "version": 2,
+  "version": 4,
+  "directions": [
+    "S",
+    "SE",
+    "E",
+    "NE",
+    "N",
+    "NW",
+    "W",
+    "SW"
+  ],
+  "poses": {
+    "idle": [
+      0
+    ],
+    "march": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "attack": [
+      8,
+      9
+    ],
+    "hit": [
+      10
+    ],
+    "rout": [
+      11
+    ]
+  },
   "units": {
     "infantry": {
       "url": "assets/battle/sprites/infantry.webp",
-      "frames": 4,
-      "frameW": 96,
-      "frameH": 96
+      "frames": 12,
+      "rows": 8,
+      "frameW": 84,
+      "frameH": 88,
+      "anchorY": 73
     },
     "heavy_infantry": {
       "url": "assets/battle/sprites/heavy_infantry.webp",
-      "frames": 4,
-      "frameW": 96,
-      "frameH": 96
+      "frames": 12,
+      "rows": 8,
+      "frameW": 84,
+      "frameH": 88,
+      "anchorY": 73
     },
     "pikemen": {
       "url": "assets/battle/sprites/pikemen.webp",
-      "frames": 4,
-      "frameW": 96,
-      "frameH": 96
+      "frames": 12,
+      "rows": 8,
+      "frameW": 84,
+      "frameH": 88,
+      "anchorY": 73
     },
     "archers": {
       "url": "assets/battle/sprites/archers.webp",
-      "frames": 4,
-      "frameW": 96,
-      "frameH": 96
+      "frames": 12,
+      "rows": 8,
+      "frameW": 84,
+      "frameH": 88,
+      "anchorY": 73
+    },
+    "crossbow": {
+      "url": "assets/battle/sprites/crossbow.webp",
+      "frames": 12,
+      "rows": 8,
+      "frameW": 84,
+      "frameH": 88,
+      "anchorY": 73
     },
     "gunpowder": {
       "url": "assets/battle/sprites/gunpowder.webp",
-      "frames": 4,
-      "frameW": 96,
-      "frameH": 96
-    },
-    "commander": {
-      "url": "assets/battle/sprites/commander.webp",
-      "frames": 4,
-      "frameW": 118,
-      "frameH": 102
+      "frames": 12,
+      "rows": 8,
+      "frameW": 84,
+      "frameH": 88,
+      "anchorY": 73
     },
     "cavalry": {
       "url": "assets/battle/sprites/cavalry.webp",
-      "frames": 4,
-      "frameW": 118,
-      "frameH": 102
+      "frames": 12,
+      "rows": 8,
+      "frameW": 104,
+      "frameH": 108,
+      "anchorY": 93
+    },
+    "horsebow": {
+      "url": "assets/battle/sprites/horsebow.webp",
+      "frames": 12,
+      "rows": 8,
+      "frameW": 104,
+      "frameH": 108,
+      "anchorY": 93
+    },
+    "commander": {
+      "url": "assets/battle/sprites/commander.webp",
+      "frames": 12,
+      "rows": 8,
+      "frameW": 104,
+      "frameH": 108,
+      "anchorY": 93
     },
     "elephants": {
       "url": "assets/battle/sprites/elephants.webp",
-      "frames": 4,
-      "frameW": 128,
-      "frameH": 110
+      "frames": 12,
+      "rows": 8,
+      "frameW": 104,
+      "frameH": 108,
+      "anchorY": 93
+    },
+    "levy_villager": {
+      "url": "assets/battle/sprites/levy_villager.webp",
+      "frames": 12,
+      "rows": 8,
+      "frameW": 84,
+      "frameH": 88,
+      "anchorY": 73
+    },
+    "knight_elite": {
+      "url": "assets/battle/sprites/knight_elite.webp",
+      "frames": 12,
+      "rows": 8,
+      "frameW": 84,
+      "frameH": 88,
+      "anchorY": 73
+    },
+    "bronze_spear": {
+      "url": "assets/battle/sprites/bronze_spear.webp",
+      "frames": 12,
+      "rows": 8,
+      "frameW": 84,
+      "frameH": 88,
+      "anchorY": 73
     }
   },
   "cultures": {
     "europe_west": {
       "infantry": {
         "url": "assets/battle/sprites/cultures/europe_west-infantry.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
       },
       "heavy_infantry": {
         "url": "assets/battle/sprites/cultures/europe_west-heavy_infantry.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
       },
       "pikemen": {
         "url": "assets/battle/sprites/cultures/europe_west-pikemen.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
       },
       "archers": {
         "url": "assets/battle/sprites/cultures/europe_west-archers.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
       },
       "crossbow": {
         "url": "assets/battle/sprites/cultures/europe_west-crossbow.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
       },
       "gunpowder": {
         "url": "assets/battle/sprites/cultures/europe_west-gunpowder.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
       },
       "cavalry": {
         "url": "assets/battle/sprites/cultures/europe_west-cavalry.webp",
-        "frames": 4,
-        "frameW": 118,
-        "frameH": 102
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "horsebow": {
+        "url": "assets/battle/sprites/cultures/europe_west-horsebow.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
       },
       "commander": {
         "url": "assets/battle/sprites/cultures/europe_west-commander.webp",
-        "frames": 4,
-        "frameW": 118,
-        "frameH": 102
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "elephants": {
+        "url": "assets/battle/sprites/cultures/europe_west-elephants.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
       }
     },
     "europe_east": {
       "infantry": {
         "url": "assets/battle/sprites/cultures/europe_east-infantry.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
       },
       "heavy_infantry": {
         "url": "assets/battle/sprites/cultures/europe_east-heavy_infantry.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
       },
       "pikemen": {
         "url": "assets/battle/sprites/cultures/europe_east-pikemen.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
       },
       "archers": {
         "url": "assets/battle/sprites/cultures/europe_east-archers.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "crossbow": {
+        "url": "assets/battle/sprites/cultures/europe_east-crossbow.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
       },
       "gunpowder": {
         "url": "assets/battle/sprites/cultures/europe_east-gunpowder.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
       },
       "cavalry": {
         "url": "assets/battle/sprites/cultures/europe_east-cavalry.webp",
-        "frames": 4,
-        "frameW": 118,
-        "frameH": 102
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "horsebow": {
+        "url": "assets/battle/sprites/cultures/europe_east-horsebow.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
       },
       "commander": {
         "url": "assets/battle/sprites/cultures/europe_east-commander.webp",
-        "frames": 4,
-        "frameW": 118,
-        "frameH": 102
-      }
-    },
-    "ottoman": {
-      "infantry": {
-        "url": "assets/battle/sprites/cultures/ottoman-infantry.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
-      },
-      "heavy_infantry": {
-        "url": "assets/battle/sprites/cultures/ottoman-heavy_infantry.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
-      },
-      "pikemen": {
-        "url": "assets/battle/sprites/cultures/ottoman-pikemen.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
-      },
-      "archers": {
-        "url": "assets/battle/sprites/cultures/ottoman-archers.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
-      },
-      "gunpowder": {
-        "url": "assets/battle/sprites/cultures/ottoman-gunpowder.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
-      },
-      "cavalry": {
-        "url": "assets/battle/sprites/cultures/ottoman-cavalry.webp",
-        "frames": 4,
-        "frameW": 118,
-        "frameH": 102
-      },
-      "commander": {
-        "url": "assets/battle/sprites/cultures/ottoman-commander.webp",
-        "frames": 4,
-        "frameW": 118,
-        "frameH": 102
-      }
-    },
-    "persian": {
-      "infantry": {
-        "url": "assets/battle/sprites/cultures/persian-infantry.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
-      },
-      "heavy_infantry": {
-        "url": "assets/battle/sprites/cultures/persian-heavy_infantry.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
-      },
-      "pikemen": {
-        "url": "assets/battle/sprites/cultures/persian-pikemen.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
-      },
-      "archers": {
-        "url": "assets/battle/sprites/cultures/persian-archers.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
-      },
-      "gunpowder": {
-        "url": "assets/battle/sprites/cultures/persian-gunpowder.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
-      },
-      "cavalry": {
-        "url": "assets/battle/sprites/cultures/persian-cavalry.webp",
-        "frames": 4,
-        "frameW": 118,
-        "frameH": 102
-      },
-      "commander": {
-        "url": "assets/battle/sprites/cultures/persian-commander.webp",
-        "frames": 4,
-        "frameW": 118,
-        "frameH": 102
-      }
-    },
-    "southindia": {
-      "infantry": {
-        "url": "assets/battle/sprites/cultures/southindia-infantry.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
-      },
-      "heavy_infantry": {
-        "url": "assets/battle/sprites/cultures/southindia-heavy_infantry.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
-      },
-      "pikemen": {
-        "url": "assets/battle/sprites/cultures/southindia-pikemen.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
-      },
-      "archers": {
-        "url": "assets/battle/sprites/cultures/southindia-archers.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
-      },
-      "gunpowder": {
-        "url": "assets/battle/sprites/cultures/southindia-gunpowder.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
-      },
-      "cavalry": {
-        "url": "assets/battle/sprites/cultures/southindia-cavalry.webp",
-        "frames": 4,
-        "frameW": 118,
-        "frameH": 102
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
       },
       "elephants": {
-        "url": "assets/battle/sprites/cultures/southindia-elephants.webp",
-        "frames": 4,
-        "frameW": 128,
-        "frameH": 110
-      },
-      "commander": {
-        "url": "assets/battle/sprites/cultures/southindia-commander.webp",
-        "frames": 4,
-        "frameW": 128,
-        "frameH": 110
-      }
-    },
-    "northindia": {
-      "infantry": {
-        "url": "assets/battle/sprites/cultures/northindia-infantry.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
-      },
-      "heavy_infantry": {
-        "url": "assets/battle/sprites/cultures/northindia-heavy_infantry.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
-      },
-      "pikemen": {
-        "url": "assets/battle/sprites/cultures/northindia-pikemen.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
-      },
-      "archers": {
-        "url": "assets/battle/sprites/cultures/northindia-archers.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
-      },
-      "gunpowder": {
-        "url": "assets/battle/sprites/cultures/northindia-gunpowder.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
-      },
-      "cavalry": {
-        "url": "assets/battle/sprites/cultures/northindia-cavalry.webp",
-        "frames": 4,
-        "frameW": 118,
-        "frameH": 102
-      },
-      "elephants": {
-        "url": "assets/battle/sprites/cultures/northindia-elephants.webp",
-        "frames": 4,
-        "frameW": 128,
-        "frameH": 110
-      },
-      "commander": {
-        "url": "assets/battle/sprites/cultures/northindia-commander.webp",
-        "frames": 4,
-        "frameW": 128,
-        "frameH": 110
-      }
-    },
-    "ming": {
-      "infantry": {
-        "url": "assets/battle/sprites/cultures/ming-infantry.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
-      },
-      "heavy_infantry": {
-        "url": "assets/battle/sprites/cultures/ming-heavy_infantry.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
-      },
-      "pikemen": {
-        "url": "assets/battle/sprites/cultures/ming-pikemen.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
-      },
-      "archers": {
-        "url": "assets/battle/sprites/cultures/ming-archers.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
-      },
-      "gunpowder": {
-        "url": "assets/battle/sprites/cultures/ming-gunpowder.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
-      },
-      "cavalry": {
-        "url": "assets/battle/sprites/cultures/ming-cavalry.webp",
-        "frames": 4,
-        "frameW": 118,
-        "frameH": 102
-      },
-      "commander": {
-        "url": "assets/battle/sprites/cultures/ming-commander.webp",
-        "frames": 4,
-        "frameW": 118,
-        "frameH": 102
-      }
-    },
-    "japan": {
-      "infantry": {
-        "url": "assets/battle/sprites/cultures/japan-infantry.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
-      },
-      "heavy_infantry": {
-        "url": "assets/battle/sprites/cultures/japan-heavy_infantry.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
-      },
-      "pikemen": {
-        "url": "assets/battle/sprites/cultures/japan-pikemen.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
-      },
-      "archers": {
-        "url": "assets/battle/sprites/cultures/japan-archers.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
-      },
-      "gunpowder": {
-        "url": "assets/battle/sprites/cultures/japan-gunpowder.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
-      },
-      "cavalry": {
-        "url": "assets/battle/sprites/cultures/japan-cavalry.webp",
-        "frames": 4,
-        "frameW": 118,
-        "frameH": 102
-      },
-      "commander": {
-        "url": "assets/battle/sprites/cultures/japan-commander.webp",
-        "frames": 4,
-        "frameW": 118,
-        "frameH": 102
-      }
-    },
-    "southeast": {
-      "infantry": {
-        "url": "assets/battle/sprites/cultures/southeast-infantry.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
-      },
-      "heavy_infantry": {
-        "url": "assets/battle/sprites/cultures/southeast-heavy_infantry.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
-      },
-      "pikemen": {
-        "url": "assets/battle/sprites/cultures/southeast-pikemen.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
-      },
-      "archers": {
-        "url": "assets/battle/sprites/cultures/southeast-archers.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
-      },
-      "cavalry": {
-        "url": "assets/battle/sprites/cultures/southeast-cavalry.webp",
-        "frames": 4,
-        "frameW": 118,
-        "frameH": 102
-      },
-      "elephants": {
-        "url": "assets/battle/sprites/cultures/southeast-elephants.webp",
-        "frames": 4,
-        "frameW": 128,
-        "frameH": 110
-      },
-      "commander": {
-        "url": "assets/battle/sprites/cultures/southeast-commander.webp",
-        "frames": 4,
-        "frameW": 128,
-        "frameH": 110
+        "url": "assets/battle/sprites/cultures/europe_east-elephants.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
       }
     },
     "steppe": {
       "infantry": {
         "url": "assets/battle/sprites/cultures/steppe-infantry.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
       },
       "heavy_infantry": {
         "url": "assets/battle/sprites/cultures/steppe-heavy_infantry.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
       },
       "pikemen": {
         "url": "assets/battle/sprites/cultures/steppe-pikemen.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
       },
       "archers": {
         "url": "assets/battle/sprites/cultures/steppe-archers.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
       },
-      "horsebow": {
-        "url": "assets/battle/sprites/cultures/steppe-horsebow.webp",
-        "frames": 4,
-        "frameW": 118,
-        "frameH": 102
+      "crossbow": {
+        "url": "assets/battle/sprites/cultures/steppe-crossbow.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "gunpowder": {
+        "url": "assets/battle/sprites/cultures/steppe-gunpowder.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
       },
       "cavalry": {
         "url": "assets/battle/sprites/cultures/steppe-cavalry.webp",
-        "frames": 4,
-        "frameW": 118,
-        "frameH": 102
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "horsebow": {
+        "url": "assets/battle/sprites/cultures/steppe-horsebow.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
       },
       "commander": {
         "url": "assets/battle/sprites/cultures/steppe-commander.webp",
-        "frames": 4,
-        "frameW": 118,
-        "frameH": 102
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "elephants": {
+        "url": "assets/battle/sprites/cultures/steppe-elephants.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      }
+    },
+    "japan": {
+      "infantry": {
+        "url": "assets/battle/sprites/cultures/japan-infantry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "heavy_infantry": {
+        "url": "assets/battle/sprites/cultures/japan-heavy_infantry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "pikemen": {
+        "url": "assets/battle/sprites/cultures/japan-pikemen.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "archers": {
+        "url": "assets/battle/sprites/cultures/japan-archers.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "crossbow": {
+        "url": "assets/battle/sprites/cultures/japan-crossbow.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "gunpowder": {
+        "url": "assets/battle/sprites/cultures/japan-gunpowder.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "cavalry": {
+        "url": "assets/battle/sprites/cultures/japan-cavalry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "horsebow": {
+        "url": "assets/battle/sprites/cultures/japan-horsebow.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "commander": {
+        "url": "assets/battle/sprites/cultures/japan-commander.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "elephants": {
+        "url": "assets/battle/sprites/cultures/japan-elephants.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      }
+    },
+    "ming": {
+      "infantry": {
+        "url": "assets/battle/sprites/cultures/ming-infantry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "heavy_infantry": {
+        "url": "assets/battle/sprites/cultures/ming-heavy_infantry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "pikemen": {
+        "url": "assets/battle/sprites/cultures/ming-pikemen.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "archers": {
+        "url": "assets/battle/sprites/cultures/ming-archers.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "crossbow": {
+        "url": "assets/battle/sprites/cultures/ming-crossbow.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "gunpowder": {
+        "url": "assets/battle/sprites/cultures/ming-gunpowder.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "cavalry": {
+        "url": "assets/battle/sprites/cultures/ming-cavalry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "horsebow": {
+        "url": "assets/battle/sprites/cultures/ming-horsebow.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "commander": {
+        "url": "assets/battle/sprites/cultures/ming-commander.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "elephants": {
+        "url": "assets/battle/sprites/cultures/ming-elephants.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      }
+    },
+    "northindia": {
+      "infantry": {
+        "url": "assets/battle/sprites/cultures/northindia-infantry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "heavy_infantry": {
+        "url": "assets/battle/sprites/cultures/northindia-heavy_infantry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "pikemen": {
+        "url": "assets/battle/sprites/cultures/northindia-pikemen.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "archers": {
+        "url": "assets/battle/sprites/cultures/northindia-archers.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "crossbow": {
+        "url": "assets/battle/sprites/cultures/northindia-crossbow.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "gunpowder": {
+        "url": "assets/battle/sprites/cultures/northindia-gunpowder.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "cavalry": {
+        "url": "assets/battle/sprites/cultures/northindia-cavalry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "horsebow": {
+        "url": "assets/battle/sprites/cultures/northindia-horsebow.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "commander": {
+        "url": "assets/battle/sprites/cultures/northindia-commander.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "elephants": {
+        "url": "assets/battle/sprites/cultures/northindia-elephants.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      }
+    },
+    "southindia": {
+      "infantry": {
+        "url": "assets/battle/sprites/cultures/southindia-infantry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "heavy_infantry": {
+        "url": "assets/battle/sprites/cultures/southindia-heavy_infantry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "pikemen": {
+        "url": "assets/battle/sprites/cultures/southindia-pikemen.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "archers": {
+        "url": "assets/battle/sprites/cultures/southindia-archers.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "crossbow": {
+        "url": "assets/battle/sprites/cultures/southindia-crossbow.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "gunpowder": {
+        "url": "assets/battle/sprites/cultures/southindia-gunpowder.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "cavalry": {
+        "url": "assets/battle/sprites/cultures/southindia-cavalry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "horsebow": {
+        "url": "assets/battle/sprites/cultures/southindia-horsebow.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "commander": {
+        "url": "assets/battle/sprites/cultures/southindia-commander.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "elephants": {
+        "url": "assets/battle/sprites/cultures/southindia-elephants.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      }
+    },
+    "ottoman": {
+      "infantry": {
+        "url": "assets/battle/sprites/cultures/ottoman-infantry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "heavy_infantry": {
+        "url": "assets/battle/sprites/cultures/ottoman-heavy_infantry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "pikemen": {
+        "url": "assets/battle/sprites/cultures/ottoman-pikemen.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "archers": {
+        "url": "assets/battle/sprites/cultures/ottoman-archers.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "crossbow": {
+        "url": "assets/battle/sprites/cultures/ottoman-crossbow.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "gunpowder": {
+        "url": "assets/battle/sprites/cultures/ottoman-gunpowder.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "cavalry": {
+        "url": "assets/battle/sprites/cultures/ottoman-cavalry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "horsebow": {
+        "url": "assets/battle/sprites/cultures/ottoman-horsebow.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "commander": {
+        "url": "assets/battle/sprites/cultures/ottoman-commander.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "elephants": {
+        "url": "assets/battle/sprites/cultures/ottoman-elephants.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      }
+    },
+    "persian": {
+      "infantry": {
+        "url": "assets/battle/sprites/cultures/persian-infantry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "heavy_infantry": {
+        "url": "assets/battle/sprites/cultures/persian-heavy_infantry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "pikemen": {
+        "url": "assets/battle/sprites/cultures/persian-pikemen.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "archers": {
+        "url": "assets/battle/sprites/cultures/persian-archers.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "crossbow": {
+        "url": "assets/battle/sprites/cultures/persian-crossbow.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "gunpowder": {
+        "url": "assets/battle/sprites/cultures/persian-gunpowder.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "cavalry": {
+        "url": "assets/battle/sprites/cultures/persian-cavalry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "horsebow": {
+        "url": "assets/battle/sprites/cultures/persian-horsebow.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "commander": {
+        "url": "assets/battle/sprites/cultures/persian-commander.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "elephants": {
+        "url": "assets/battle/sprites/cultures/persian-elephants.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      }
+    },
+    "southeast": {
+      "infantry": {
+        "url": "assets/battle/sprites/cultures/southeast-infantry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "heavy_infantry": {
+        "url": "assets/battle/sprites/cultures/southeast-heavy_infantry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "pikemen": {
+        "url": "assets/battle/sprites/cultures/southeast-pikemen.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "archers": {
+        "url": "assets/battle/sprites/cultures/southeast-archers.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "crossbow": {
+        "url": "assets/battle/sprites/cultures/southeast-crossbow.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "gunpowder": {
+        "url": "assets/battle/sprites/cultures/southeast-gunpowder.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "cavalry": {
+        "url": "assets/battle/sprites/cultures/southeast-cavalry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "horsebow": {
+        "url": "assets/battle/sprites/cultures/southeast-horsebow.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "commander": {
+        "url": "assets/battle/sprites/cultures/southeast-commander.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "elephants": {
+        "url": "assets/battle/sprites/cultures/southeast-elephants.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
       }
     },
     "africa": {
       "infantry": {
         "url": "assets/battle/sprites/cultures/africa-infantry.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
       },
       "heavy_infantry": {
         "url": "assets/battle/sprites/cultures/africa-heavy_infantry.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
       },
       "pikemen": {
         "url": "assets/battle/sprites/cultures/africa-pikemen.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
       },
       "archers": {
         "url": "assets/battle/sprites/cultures/africa-archers.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "crossbow": {
+        "url": "assets/battle/sprites/cultures/africa-crossbow.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "gunpowder": {
+        "url": "assets/battle/sprites/cultures/africa-gunpowder.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
       },
       "cavalry": {
         "url": "assets/battle/sprites/cultures/africa-cavalry.webp",
-        "frames": 4,
-        "frameW": 118,
-        "frameH": 102
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "horsebow": {
+        "url": "assets/battle/sprites/cultures/africa-horsebow.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
       },
       "commander": {
         "url": "assets/battle/sprites/cultures/africa-commander.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
-      }
-    },
-    "mesoamerica": {
-      "infantry": {
-        "url": "assets/battle/sprites/cultures/mesoamerica-infantry.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
       },
-      "heavy_infantry": {
-        "url": "assets/battle/sprites/cultures/mesoamerica-heavy_infantry.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
-      },
-      "pikemen": {
-        "url": "assets/battle/sprites/cultures/mesoamerica-pikemen.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
-      },
-      "archers": {
-        "url": "assets/battle/sprites/cultures/mesoamerica-archers.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
-      },
-      "cavalry": {
-        "url": "assets/battle/sprites/cultures/mesoamerica-cavalry.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
-      },
-      "commander": {
-        "url": "assets/battle/sprites/cultures/mesoamerica-commander.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
+      "elephants": {
+        "url": "assets/battle/sprites/cultures/africa-elephants.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
       }
     },
     "andean": {
       "infantry": {
         "url": "assets/battle/sprites/cultures/andean-infantry.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
       },
       "heavy_infantry": {
         "url": "assets/battle/sprites/cultures/andean-heavy_infantry.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
       },
       "pikemen": {
         "url": "assets/battle/sprites/cultures/andean-pikemen.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
       },
       "archers": {
         "url": "assets/battle/sprites/cultures/andean-archers.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "crossbow": {
+        "url": "assets/battle/sprites/cultures/andean-crossbow.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "gunpowder": {
+        "url": "assets/battle/sprites/cultures/andean-gunpowder.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
       },
       "cavalry": {
         "url": "assets/battle/sprites/cultures/andean-cavalry.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "horsebow": {
+        "url": "assets/battle/sprites/cultures/andean-horsebow.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
       },
       "commander": {
         "url": "assets/battle/sprites/cultures/andean-commander.webp",
-        "frames": 4,
-        "frameW": 96,
-        "frameH": 96
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "elephants": {
+        "url": "assets/battle/sprites/cultures/andean-elephants.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      }
+    },
+    "mesoamerica": {
+      "infantry": {
+        "url": "assets/battle/sprites/cultures/mesoamerica-infantry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "heavy_infantry": {
+        "url": "assets/battle/sprites/cultures/mesoamerica-heavy_infantry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "pikemen": {
+        "url": "assets/battle/sprites/cultures/mesoamerica-pikemen.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "archers": {
+        "url": "assets/battle/sprites/cultures/mesoamerica-archers.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "crossbow": {
+        "url": "assets/battle/sprites/cultures/mesoamerica-crossbow.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "gunpowder": {
+        "url": "assets/battle/sprites/cultures/mesoamerica-gunpowder.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "cavalry": {
+        "url": "assets/battle/sprites/cultures/mesoamerica-cavalry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "horsebow": {
+        "url": "assets/battle/sprites/cultures/mesoamerica-horsebow.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "commander": {
+        "url": "assets/battle/sprites/cultures/mesoamerica-commander.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "elephants": {
+        "url": "assets/battle/sprites/cultures/mesoamerica-elephants.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      }
+    },
+    "deccan": {
+      "infantry": {
+        "url": "assets/battle/sprites/cultures/deccan-infantry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "heavy_infantry": {
+        "url": "assets/battle/sprites/cultures/deccan-heavy_infantry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "pikemen": {
+        "url": "assets/battle/sprites/cultures/deccan-pikemen.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "archers": {
+        "url": "assets/battle/sprites/cultures/deccan-archers.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "crossbow": {
+        "url": "assets/battle/sprites/cultures/deccan-crossbow.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "gunpowder": {
+        "url": "assets/battle/sprites/cultures/deccan-gunpowder.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "cavalry": {
+        "url": "assets/battle/sprites/cultures/deccan-cavalry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "horsebow": {
+        "url": "assets/battle/sprites/cultures/deccan-horsebow.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "commander": {
+        "url": "assets/battle/sprites/cultures/deccan-commander.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "elephants": {
+        "url": "assets/battle/sprites/cultures/deccan-elephants.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      }
+    },
+    "joseon": {
+      "infantry": {
+        "url": "assets/battle/sprites/cultures/joseon-infantry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "heavy_infantry": {
+        "url": "assets/battle/sprites/cultures/joseon-heavy_infantry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "pikemen": {
+        "url": "assets/battle/sprites/cultures/joseon-pikemen.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "archers": {
+        "url": "assets/battle/sprites/cultures/joseon-archers.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "crossbow": {
+        "url": "assets/battle/sprites/cultures/joseon-crossbow.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "gunpowder": {
+        "url": "assets/battle/sprites/cultures/joseon-gunpowder.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "cavalry": {
+        "url": "assets/battle/sprites/cultures/joseon-cavalry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "horsebow": {
+        "url": "assets/battle/sprites/cultures/joseon-horsebow.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "commander": {
+        "url": "assets/battle/sprites/cultures/joseon-commander.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "elephants": {
+        "url": "assets/battle/sprites/cultures/joseon-elephants.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      }
+    },
+    "eastafrica": {
+      "infantry": {
+        "url": "assets/battle/sprites/cultures/eastafrica-infantry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "heavy_infantry": {
+        "url": "assets/battle/sprites/cultures/eastafrica-heavy_infantry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "pikemen": {
+        "url": "assets/battle/sprites/cultures/eastafrica-pikemen.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "archers": {
+        "url": "assets/battle/sprites/cultures/eastafrica-archers.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "crossbow": {
+        "url": "assets/battle/sprites/cultures/eastafrica-crossbow.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "gunpowder": {
+        "url": "assets/battle/sprites/cultures/eastafrica-gunpowder.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "cavalry": {
+        "url": "assets/battle/sprites/cultures/eastafrica-cavalry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "horsebow": {
+        "url": "assets/battle/sprites/cultures/eastafrica-horsebow.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "commander": {
+        "url": "assets/battle/sprites/cultures/eastafrica-commander.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "elephants": {
+        "url": "assets/battle/sprites/cultures/eastafrica-elephants.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      }
+    },
+    "pacific": {
+      "infantry": {
+        "url": "assets/battle/sprites/cultures/pacific-infantry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "heavy_infantry": {
+        "url": "assets/battle/sprites/cultures/pacific-heavy_infantry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "pikemen": {
+        "url": "assets/battle/sprites/cultures/pacific-pikemen.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "archers": {
+        "url": "assets/battle/sprites/cultures/pacific-archers.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "crossbow": {
+        "url": "assets/battle/sprites/cultures/pacific-crossbow.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "gunpowder": {
+        "url": "assets/battle/sprites/cultures/pacific-gunpowder.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "cavalry": {
+        "url": "assets/battle/sprites/cultures/pacific-cavalry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "horsebow": {
+        "url": "assets/battle/sprites/cultures/pacific-horsebow.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "commander": {
+        "url": "assets/battle/sprites/cultures/pacific-commander.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "elephants": {
+        "url": "assets/battle/sprites/cultures/pacific-elephants.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      }
+    },
+    "australia": {
+      "infantry": {
+        "url": "assets/battle/sprites/cultures/australia-infantry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "heavy_infantry": {
+        "url": "assets/battle/sprites/cultures/australia-heavy_infantry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "pikemen": {
+        "url": "assets/battle/sprites/cultures/australia-pikemen.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "archers": {
+        "url": "assets/battle/sprites/cultures/australia-archers.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "crossbow": {
+        "url": "assets/battle/sprites/cultures/australia-crossbow.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "gunpowder": {
+        "url": "assets/battle/sprites/cultures/australia-gunpowder.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "cavalry": {
+        "url": "assets/battle/sprites/cultures/australia-cavalry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "horsebow": {
+        "url": "assets/battle/sprites/cultures/australia-horsebow.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "commander": {
+        "url": "assets/battle/sprites/cultures/australia-commander.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "elephants": {
+        "url": "assets/battle/sprites/cultures/australia-elephants.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      }
+    },
+    "byzantium": {
+      "infantry": {
+        "url": "assets/battle/sprites/cultures/byzantium-infantry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "heavy_infantry": {
+        "url": "assets/battle/sprites/cultures/byzantium-heavy_infantry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "pikemen": {
+        "url": "assets/battle/sprites/cultures/byzantium-pikemen.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "archers": {
+        "url": "assets/battle/sprites/cultures/byzantium-archers.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "crossbow": {
+        "url": "assets/battle/sprites/cultures/byzantium-crossbow.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "gunpowder": {
+        "url": "assets/battle/sprites/cultures/byzantium-gunpowder.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 84,
+        "frameH": 88,
+        "anchorY": 73
+      },
+      "cavalry": {
+        "url": "assets/battle/sprites/cultures/byzantium-cavalry.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "horsebow": {
+        "url": "assets/battle/sprites/cultures/byzantium-horsebow.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "commander": {
+        "url": "assets/battle/sprites/cultures/byzantium-commander.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
+      },
+      "elephants": {
+        "url": "assets/battle/sprites/cultures/byzantium-elephants.webp",
+        "frames": 12,
+        "rows": 8,
+        "frameW": 104,
+        "frameH": 108,
+        "anchorY": 93
       }
     }
   },
   "extras": {
     "fx_smoke": "assets/battle/sprites/fx_smoke.webp",
-    "fx_spark": "assets/battle/sprites/fx_spark.webp",
-    "fx_dirt": "assets/battle/sprites/fx_dirt.webp",
-    "fx_flash": "assets/battle/sprites/fx_flash.webp",
-    "fx_slash": "assets/battle/sprites/fx_slash.webp",
-    "fx_impact": "assets/battle/sprites/fx_impact.webp",
     "fx_dust": "assets/battle/sprites/fx_dust.webp",
-    "levy_villager": "assets/battle/sprites/levy_villager.webp",
-    "bronze_spear": "assets/battle/sprites/bronze_spear.webp",
-    "knight_elite": "assets/battle/sprites/knight_elite.webp",
-    "siege_ram": "assets/battle/sprites/siege_ram.webp",
-    "siege_catapult": "assets/battle/sprites/siege_catapult.webp",
+    "fx_flash": "assets/battle/sprites/fx_flash.webp",
+    "fx_dirt": "assets/battle/sprites/fx_dirt.webp",
+    "fx_spark": "assets/battle/sprites/fx_spark.webp",
+    "fx_impact": "assets/battle/sprites/fx_impact.webp",
+    "fx_slash": "assets/battle/sprites/fx_slash.webp",
     "siege_wall": "assets/battle/sprites/siege_wall.webp",
-    "siege_bombard": "assets/battle/sprites/siege_bombard.webp",
     "siege_gate": "assets/battle/sprites/siege_gate.webp",
+    "siege_gate_breached": "assets/battle/sprites/siege_gate_breached.webp",
     "siege_tower": "assets/battle/sprites/siege_tower.webp",
-    "siege_gate_breached": "assets/battle/sprites/siege_gate_breached.webp"
+    "siege_bombard": "assets/battle/sprites/siege_bombard.webp",
+    "siege_catapult": "assets/battle/sprites/siege_catapult.webp",
+    "siege_ram": "assets/battle/sprites/siege_ram.webp"
   }
 }

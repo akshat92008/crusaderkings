@@ -1,10 +1,8 @@
 # Reign 1450 (Grand Strategy & Tactical Battle Command)
 
-**An original, offline-capable PWA, Desktop & Capacitor-ready grand-strategy game** set across a global 1450–1600 crossroads map (**`929` playable districts** across **`122` historical kingdoms & realms** across six continents), featuring **Crossroads Eras**, **Monarch Reign Chapters & Epithets**, **The Crown Dispatch**, **Living Capital (64-plot development & 2D↔3D siege synchronization)**, **County Map Granular Sub-Holdings**, **`3,051` bespoke narrative events**, **`437` sovereign mandates & decisions**, **5-generation Family Tree & Heraldic Coat of Arms Studio**, **JSON Mod Studio**, asymmetric government & religious depth, autonomous strategic/character AI, and real-time Three.js 3D tactical battles.
+Offline historical strategy alpha with a 929-district world, 122 realms, a compact Living Capital and optional 2D regiment battles. Start Vijayanagara and open Crown to commission an embassy or a military training mission. Complete the capital project and decide who receives credit.
 
-![World map preview](docs/world-preview.png)
-
-> **Release status & docs:** See [Release Acceptance](docs/RELEASE_ACCEPTANCE.md), [Known Limitations](docs/KNOWN_LIMITATIONS.md), [Commercial Licensing](docs/COMMERCIAL_LICENSING.md), and [Asset License Register](docs/production/ASSET_LICENSE_REGISTER.md). Note: **`135` automated test suites (`tests/*.test.mjs`)** plus Playwright browser smokes verify core mechanics, 3D battles, subholdings, saves, and multi-century endurance; physical iOS/Android/Windows store hardware signing remains a pre-launch release step.
+See [playtest instructions](docs/PLAYTEST.md) for the browser preview. The Electron project needs platform packaging and hardware validation. Generated capital art is temporary. Historical milestone notes below may describe retired features.
 
 ## Play locally or install as Mobile PWA — zero server required
 

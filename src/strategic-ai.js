@@ -1,3 +1,4 @@
+import {enactRealmPolicy} from './simulation.js';
 import {invasionReserved} from './invasion-reservations.js';
 import {humanControlsRealm} from './player-career.js';
 import {campaignArmyPower,campaignGarrison,terrainCombatModifiers} from './border-battle.js';
@@ -634,7 +635,14 @@ function positionMultipleFronts(g,world,realm,armies,fronts){
   if(route.length>1){const origin=a.province;for(const unit of [a,...fieldContingentsAt(g,realm,origin,front.target).filter(u=>!escorted.has(u.id))]){escorted.add(unit.id);onArmyMarch(g,unit);unit.province=route[1];}}
   return true;
  };
- for(const front of fronts){for(const a of armies){if(!assigned.has(a.id)&&move(a,front))break;}}
+ // Keep a local guard on its own front instead of swapping two distant armies.
+ for(const front of fronts){
+  const border=world.provinces.filter(p=>controller(g,p.id)===realm&&p.neighbors.some(id=>controller(g,id)===front.target)).map(p=>p.id);
+  const candidates=armies.filter(a=>!assigned.has(a.id)).map(a=>({
+   a,distance:nearestOwnedRoute(world,a.province,border,id=>controller(g,id)===realm)?.length??Infinity
+  })).sort((x,y)=>x.distance-y.distance||size(y.a)-size(x.a)||x.a.id.localeCompare(y.a.id));
+  for(const {a,distance} of candidates)if(Number.isFinite(distance)&&move(a,front))break;
+ }
  for(const a of armies.filter(x=>!assigned.has(x.id)).slice(0,3))for(const front of fronts)if(move(a,front))break;
 }
 
@@ -650,12 +658,12 @@ function positionArmy(g,world,realm,plan,forecast){
  if(occupiedOwned.length){
   const reliefBorders=world.provinces.filter(p=>controller(g,p.id)===realm&&p.neighbors.some(nid=>occupiedOwned.includes(nid))).map(p=>p.id);
   if(reliefBorders.length){
-   const reliefArmy=deployable[0];
-   if(!reliefBorders.includes(reliefArmy.province)){
-    const route=nearestOwnedRoute(world,reliefArmy.province,reliefBorders,id=>controller(g,id)===realm);
-    if(route&&route.length>1){onArmyMarch(g,reliefArmy);reliefArmy.province=route[1];}
+   const relief=deployable.map(a=>({a,route:nearestOwnedRoute(world,a.province,reliefBorders,id=>controller(g,id)===realm)}))
+    .filter(x=>x.route).sort((x,y)=>x.route.length-y.route.length||size(y.a)-size(x.a))[0];
+   if(relief){
+    if(relief.route.length>1){onArmyMarch(g,relief.a);relief.a.province=relief.route[1];}
+    deployable=deployable.filter(a=>a!==relief.a);
    }
-   deployable=deployable.slice(1);
    if(!deployable.length)return;
   }
  }
@@ -701,21 +709,17 @@ function positionArmy(g,world,realm,plan,forecast){
 function applyAiPersonalityDecisions(g,world,realm,plan,forecast){
  const f=g.factions[realm],prof=PERSONALITY_PROFILES[plan.profile]||PERSONALITY_PROFILES.cautious;
  const obj=plan.objective;
- if(f.food<15||f.treasury<60){plan.goal='recover';}
- const canSpend=cost=>f.treasury>=cost+120&&(!obj||obj.spent+cost<=obj.budget+150);
+ if(!plan.fronts?.length&&(f.food<15||f.treasury<60))plan.goal='recover';
+ const canSpend=cost=>f.treasury>=cost+(plan.readiness?.reserve??120)&&(!obj||obj.spent+cost<=obj.budget+150);
  const spend=cost=>{f.treasury-=cost;if(obj)obj.spent+=cost;};
 
  // 1. Taxation and levy decrees aligned with personality (respecting same 80g cost as player).
- if(g.kingdom?.difficulty!=='hard'&&g.turn%12===0&&(plan.lastPolicyTurn??-100)<=g.turn-24&&f.treasury>=180){
+ if(g.kingdom?.difficulty!=='hard'&&g.turn%12===0&&(plan.lastPolicyTurn??-100)<=g.turn-24&&canSpend(80)&&!plan.readiness?.reason){
   const desiredTax=plan.goal==='recover'?0:(plan.goal==='conquer'&&prof.id==='ambitious')?2:prof.taxPreference;
   if(f.policies.tax!==desiredTax&&!(desiredTax===2&&f.stability<45)){
-   f.treasury-=80;f.policies.tax=desiredTax;
-   f.stability=cap(f.stability+(desiredTax===2?-8:3),0,100);
-   plan.lastPolicyTurn=g.turn;
+   if(enactRealmPolicy(g,realm,'tax',desiredTax).ok)plan.lastPolicyTurn=g.turn;
   }else if(f.policies.levy!==prof.levyPreference&&!(prof.levyPreference===2&&f.stability<45)){
-   f.treasury-=80;f.policies.levy=prof.levyPreference;
-   f.stability=cap(f.stability+(prof.levyPreference===2?-6:2),0,100);
-   plan.lastPolicyTurn=g.turn;
+   if(enactRealmPolicy(g,realm,'levy',prof.levyPreference).ok)plan.lastPolicyTurn=g.turn;
   }
  }
 
@@ -788,7 +792,18 @@ function tPreferredCb(profId,cb){
  return false;
 }
 
-export function tickStrategy(g,world){
+// Project unavoidable cash and grain demands through the next two reviews.
+export function campaignReadiness(g,realm,flow={},profile='cautious'){
+ const f=g.factions[realm],months=profile==='cautious'?9:profile==='martial'||profile==='ambitious'?4:6;
+ const due=Object.values(g.economy?.loans||{}).filter(l=>l.realm===realm&&l.status==='active'&&l.due<=g.turn+months)
+  .reduce((n,l)=>n+l.remaining+l.interest+Math.max(0,l.due-g.turn)*Math.ceil(l.remaining*l.rate/100),0);
+ const reserve=120+due+Math.max(0,-(flow.balance||0))*months;
+ const food=20+Math.max(0,-(flow.foodDelta||0))*months;
+ const reason=f.food<food?'Rebuilding grain reserves':f.treasury<reserve?(due?'Reserving gold for creditors':'Protecting payroll'):
+  f.stability<38?'Restoring domestic order':'';
+ return {reserve,food,months,reason};
+}
+export function tickStrategy(g,world,fiscal=null){
  const s=initStrategy(g,world);
  if(s.lastTick===g.turn)return;
  s.lastTick=g.turn;
@@ -816,9 +831,19 @@ export function tickStrategy(g,world){
   }
   const p=s.plans[realm];
   if(humanControlsRealm(g,realm))continue;
+  const readiness=campaignReadiness(g,realm,fiscal?.get(realm),p.profile);
+  p.readiness=readiness;
+  if(g.factions[realm].lastMuster)p.lastMuster=g.factions[realm].lastMuster;
+  if(readiness.reason&&!p.fronts?.length){
+   p.goal='recover';p.target=null;p.opening=null;
+   if(p.objective&&p.objective.goal!=='recover'){
+    p.objective.status='paused';p.objective.reason=readiness.reason;
+    p.review=g.turn+3;
+   }
+  }
   positionArmy(g,world,realm,p,forecast);
   applyAiPersonalityDecisions(g,world,realm,p,forecast);
-  if(p.goal==='conquer'&&p.opening?.ready&&p.target!==g.player)declarations.push({realm,opening:p.opening});
+  if(!campaignReadiness(g,realm,fiscal?.get(realm),p.profile).reason&&p.goal==='conquer'&&p.opening?.ready&&p.target!==g.player)declarations.push({realm,opening:p.opening});
  }
  declarations.sort((a,b)=>b.opening.score-a.opening.score||a.realm.localeCompare(b.realm));
  for(const {realm,opening} of declarations)openStrategicWar(g,world,realm,opening);

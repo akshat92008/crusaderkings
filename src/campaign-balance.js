@@ -3,11 +3,11 @@ export function aiRecruitmentBudget({treasury,food,population,armySize,goal,levy
  const goalBonus=['conquer','defend'].includes(goal)?180:0;
  const persTargetMod=personality==='martial'?90:personality==='ambitious'?60:personality==='cautious'?30:personality==='greedy'?-40:0;
  const empireBonus=provinces>=4?Math.min(260,(provinces-3)*35):0;
- const surplus=provinces>=4?Math.min(1400,Math.floor(Math.max(0,treasury-800)/5)):0;
+ const surplus=provinces>=4?Math.min(Math.max(1400,provinces*100),Math.floor(Math.max(0,treasury-800)/5)):0;
  const maxCap=surplus+(provinces>=4?1350:950);
  const popRate=0.32;
  const target=Math.min(maxCap,Math.max(170,Math.round(100+population*popRate+goalBonus+persTargetMod+empireBonus+surplus)));
- const reserve=goal==='recover'?300:personality==='greedy'?260:personality==='cautious'?240:personality==='martial'?140:180;
+ const reserve=armySize===0&&provinces>0?0:goal==='recover'?300:personality==='greedy'?260:personality==='cautious'?240:personality==='martial'?140:180;
  if(!Number.isFinite(treasury)||food<0||treasury<=reserve+35||armySize>=target)return null;
  const baseBatch=provinces>=8&&treasury>=2000?45:35;
  const desired=Math.max(1,Math.round(baseBatch*Math.max(.2,levy)));

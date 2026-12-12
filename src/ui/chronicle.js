@@ -82,7 +82,7 @@ function apply() {
   try { localStorage.setItem('crown-of-nations.gfx-quality', preferences.graphics || 'medium'); } catch {}
   try { localStorage.setItem('crown-of-nations.locale', preferences.locale || 'en'); } catch {}
 }
-const labels = {density:'Information density', scale:'Interface size', contrast:'Interface contrast', motion:'Motion', delay:'Tooltip delay', graphics:'3D battle graphics'};
+const labels = {density:'Information density', scale:'Interface size', contrast:'Interface contrast', motion:'Motion', delay:'Tooltip delay', graphics:'Battle graphics'};
 function options(values, value) {
   return Object.entries(values).map(([k,v]) => '<option value="'+k+'"'+(String(value)===k?' selected':'')+'>'+v+'</option>').join('');
 }

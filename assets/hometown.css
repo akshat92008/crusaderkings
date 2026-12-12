@@ -248,3 +248,38 @@
 .ht-scene-scroll.ht-3d-active .ht-3d-viewport{position:relative;top:auto;margin-bottom:0;height:clamp(360px,58vh,620px);}
 .ht-scene-scroll.ht-3d-active .ht-stage{display:none;}
 @media(max-width:650px){.ht-scene-scroll.ht-3d-active .ht-3d-viewport{height:clamp(280px,48vh,420px);}}
+
+/* Living Capital. Roads and buildings share the same projected plane. */
+#hometown-screen .ht-scene {background:#817436 url("hometown/clearing.webp") center/cover no-repeat}
+#hometown-screen .ht-scene-scroll {background:#282a1a}
+#hometown-screen .ht-scene[data-mode="inspect"] .ht-tile {background:none;border:none;box-shadow:none;opacity:0}
+#hometown-screen .ht-scene:not([data-mode="inspect"]) .ht-plot-open:not(:disabled) {background:#91b57559;box-shadow:inset 0 0 0 2px #dabb64}
+#hometown-screen .ht-scene .ht-building .ht-sprite {filter:drop-shadow(4px 4px 2px #30200d88)}
+#hometown-screen .ht-person:not(.has-art){display:none}
+.ht-walker {position:absolute;z-index:88;pointer-events:none;animation:capital-lane 19s linear infinite;animation-delay:var(--delay)}
+.ht-walker i {display:block;background:url("hometown/sprites/villager.webp") 0 0/800% 100%;width:23px;height:26px;margin:-22px 0 0 -11px;animation:capital-step .8s steps(8) infinite}
+@keyframes capital-step {to{background-position:-184px 0}}
+@keyframes capital-lane {
+ 0%,100% {transform:translate(0,0) scaleX(var(--run))}
+ 49.9% {transform:translate(calc(266px * var(--run)),calc(136px * var(--run))) scaleX(var(--run))}
+ 50% {transform:translate(calc(266px * var(--run)),calc(136px * var(--run))) scaleX(calc(-1 * var(--run)))}
+ 99.9% {transform:translate(0,0) scaleX(calc(-1 * var(--run)))}
+}
+@media(prefers-reduced-motion:reduce){.ht-walker,.ht-walker i{animation:none}}
+@media(min-width:950px){
+ body.ui-v2 #app #hometown-screen {padding:8px 14px}
+ #hometown-screen .ht-header {padding:6px 12px}
+ #hometown-screen .ht-header h2 {font-size:19px;margin:0 0 2px}
+ #hometown-screen .ht-header p {display:inline-block;margin:0 9px 0 0;font-size:13px}
+ #hometown-screen .ht-stage-badge {margin:0;padding:2px 5px}
+ #hometown-screen .ht-resources {padding:0;margin:5px 0;z-index:600}
+ #hometown-screen .ht-resources>div {display:flex;align-items:center;justify-content:center;gap:8px;padding:5px 3px}
+ #hometown-screen .ht-resources b {font-size:15px}
+ #hometown-screen .ht-resources small {font-size:10px;letter-spacing:0}
+ #hometown-screen .ht-tabs {padding:0}
+ #hometown-screen .ht-tabs button,#hometown-screen .ht-mode-row button,#hometown-screen .ht-mode-row select {min-height:29px;padding:5px 8px;font-size:12px}
+ #hometown-screen .ht-mode-bar {padding:4px 9px;margin:5px 0}
+ #hometown-screen .ht-scene-toolbar {padding:5px 9px}
+ #hometown-screen .ht-scene-scroll {max-height:calc(100dvh - 270px);min-height:340px}
+ #hometown-screen .ht-town-layout {grid-template-columns:minmax(0,1fr) clamp(270px,25vw,380px)}
+}

@@ -907,7 +907,7 @@ export function reactiveEmergentCandidates(g,r){
  const faithLower=String(g.civic?.realms?.[r]?.faith||f.religion||'').toLowerCase();
  if((faithLower.includes('catholic')||faithLower.includes('latin'))&&Object.values(g.deepSystems?.antipopes||{}).some(a=>a?.active))out.push(EXTENDED_REACTIVE_EVENTS[3]);
  if(g.deepSystems?.crusade?.status==='active')out.push(EXTENDED_REACTIVE_EVENTS[4]);
- if(Object.values(g.deepSystems?.tradePosts||{}).some(tp=>tp.owner===r)||['Asia','Africa'].includes(f.continent)&&(g.economy?.realms?.[r]?.tradeNet||0)>=5)out.push(EXTENDED_REACTIVE_EVENTS[5]);
+ if(Object.values(g.deepSystems?.tradePosts||{}).some(tp=>tp.owner===r)||['Asia','Africa'].includes(f.continent)&&((g.economy?.realms?.[r]?.tradeNet||0)+(g.economy?.realms?.[r]?.tradeInfluence||0))>=5)out.push(EXTENDED_REACTIVE_EVENTS[5]);
  if((head?.civic?.stress||0)>=55)out.push(EXTENDED_REACTIVE_EVENTS[6]);
  const council=Object.values(g.politics?.realms?.[r]?.council||{});
  if(council.some(cid=>people.some(p=>p.id===cid&&(p.grievances?.length||0)>0)))out.push(EXTENDED_REACTIVE_EVENTS[7]);
@@ -974,7 +974,7 @@ function applyEmergentEffects(g,r,effects){
    g.identity.realms[r].research.progress+=v;
   }
   else if(k==='trade'&&g.economy?.realms?.[r]){
-   g.economy.realms[r].tradeNet=(g.economy.realms[r].tradeNet||0)+v;
+   g.economy.realms[r].tradeInfluence=(g.economy.realms[r].tradeInfluence||0)+v;
   }
   else if(k==='tax'&&f){
    f.treasury+=Math.max(10,Math.round(v*8));

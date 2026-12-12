@@ -427,6 +427,7 @@ export function renderStrategy(g,world,esc){
  const realm=g.player,s=g.strategy,name=id=>g.factions[id]?.name||id,others=world.factions.filter(f=>f.id!==realm&&Object.values(g.provinces).some(p=>p.owner===f.id));
  const places=new Map(world.provinces.map(p=>[p.id,p.name||p.id]));
  const describe=p=>{
+  if(p?.objective?.status==='paused')return 'Recover at home · prior objective paused';
   const ambition={prepare_claim:'Prepare a territorial claim',conquer_target:'Press a war claim',religious_campaign:'Launch a religious campaign',prosecute_war:'Win an active war',defend_core:'Defend the realm',fortify_frontier:'Fortify the frontier',stabilize_realm:'Restore stability',commercial_hegemony:'Build commercial influence',build_alliances:'Cultivate diplomatic ties',coalition_response:'Contain an expanding power',prosper_realm:'Develop the realm'}[p?.objective?.kind]||p?.goal||'Unassessed';
   const province=places.get(p?.objective?.province);
   return [ambition,p?.target&&name(p.target),province].filter(Boolean).join(' · ');
@@ -437,7 +438,9 @@ export function renderStrategy(g,world,esc){
   const target=dynasty&&places.get(dynasty.province);
   const legacy=aim?[aim,target].filter(Boolean).join(' · '):'';
   const funded=p?.spending;
-  return (legacy?'<div class="smallnote">Dynastic aim · '+esc(legacy)+'</div>':'')+
+  return (p?.readiness?.reason?'<div class="smallnote">Council priority · '+esc(p.readiness.reason)+' · '+p.readiness.months+'-month outlook</div>':'')+
+    (p?.lastMuster&&g.turn-p.lastMuster.turn<12?'<div class="smallnote">Emergency levy · '+esc(String(p.lastMuster.count))+' troops</div>':'')+
+    (legacy?'<div class="smallnote">Dynastic aim · '+esc(legacy)+'</div>':'')+
     (p?.opening?.motive?'<div class="smallnote">'+esc(p.opening.motive)+'.</div>':'')+
     (funded?'<div class="smallnote">Last funded order · '+esc(funded.order)+' · '+esc(String(funded.cost))+'g</div>':'');
  };

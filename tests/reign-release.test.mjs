@@ -60,3 +60,32 @@ test('Full atlas retains standing orders, paid recruitment and steward projects 
  advanceMonth(loaded,w);
  assert.equal(loaded.turn,2);
 });
+
+import {deccanOrder,advanceDeccan,deccanPanel} from '../src/deccan.js';
+for(const route of ['treaty','defence']){
+ test('Deccan '+route+' carries a paid council order through construction, save and succession',()=>{
+  let g=createGame(w,'vijayanagara');
+  assert.ok(openHometown(g,w).ok);
+  assert.ok(deccanOrder(g,w,route).ok);
+  assert.equal(deccanOrder(g,w,route).ok,false);
+  for(let i=0;i<24&&g.deccan?.stage==='working';i++)advanceMonth(g,w);
+  assert.equal(g.deccan?.stage,'build');
+  assert.match(deccanPanel(g,w,String),/Upgrade/);
+  assert.ok(deccanOrder(g,w,'build').ok);
+  const raw=snapshot(g);
+  validatePortableSave(raw);
+  g=restoreGame(raw,w);
+  for(let i=0;i<12&&g.deccan.stage==='building';i++)advanceMonth(g,w);
+  assert.equal(g.deccan.stage,'petition');
+  const choice=route==='treaty'?'charter':'honour';
+  assert.ok(deccanOrder(g,w,choice).ok);
+  assert.equal(deccanOrder(g,w,choice).ok,false);
+  const court=g.politics.realms[g.player];
+  court.ruler=court.council.steward;
+  advanceDeccan(g);
+  assert.equal(g.deccan.inherited,true);
+  const n=g.deccan.lines.length;
+  advanceDeccan(g);
+  assert.equal(g.deccan.lines.length,n);
+ });
+}

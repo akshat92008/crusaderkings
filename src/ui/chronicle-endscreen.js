@@ -7,7 +7,7 @@ export const ONBOARDING_STEPS = [
  {id:'crown', label:'Inspect Crown', hint:'Review your realm, laws & succession', action:'tab:realm'},
  {id:'capital', label:'Visit Living Capital', hint:'Build structures & manage citizens', action:'open-capital'},
  {id:'diplomacy', label:'Open Diplomacy / Trade', hint:'Inspect trade routes or forge pacts', action:'tab:trade'},
- {id:'battle', label:'Command 3D Battle', hint:'Test formations in Battle Showcase', action:'open-battle'},
+ {id:'battle', label:'Practice battle', hint:'Test formations in Battle Showcase', action:'open-battle'},
  {id:'month', label:'Advance a Month', hint:'Step the global 1450 simulation forward', action:'next-month'}
 ];
 
@@ -29,8 +29,10 @@ export function createOnboardingController(stripEl, callbacks={}){
   const completedCount=ONBOARDING_STEPS.filter(s=>state.done[s.id]).length;
   if(state.dismissed||completedCount>=ONBOARDING_STEPS.length){stripEl.hidden=true;return;}
   stripEl.hidden=false;
-  stripEl.innerHTML='<div class="onboarding-head"><strong>Reign 1450 First-Hour Guide ('+completedCount+'/'+ONBOARDING_STEPS.length+')</strong><button type="button" class="smallbtn" data-onboard-dismiss aria-label="Skip guided onboarding">Skip guide ×</button></div>'+
-   '<div class="onboarding-steps">'+ONBOARDING_STEPS.map(s=>'<button type="button" class="onboarding-step'+(state.done[s.id]?' done':'')+'" data-onboard-action="'+s.action+'" data-onboard-id="'+s.id+'" title="'+s.hint+'"><span>'+(state.done[s.id]?'✓ ':'○ ')+s.label+'</span></button>').join('')+'</div>';
+  const step=ONBOARDING_STEPS.find(s=>!state.done[s.id]);
+  stripEl.innerHTML='<div class="onboarding-head"><strong>Royal duties · '+(completedCount+1)+' of '+ONBOARDING_STEPS.length+'</strong>'+
+   '<button type="button" class="onboarding-step" data-onboard-action="'+step.action+'" data-onboard-id="'+step.id+'" title="'+step.hint+'">'+step.label+' ›</button>'+
+   '<button type="button" class="smallbtn" data-onboard-dismiss aria-label="Skip guided onboarding" title="Dismiss guide">×</button></div>';
  };
  stripEl?.addEventListener('click',e=>{
   if(e.target.closest('[data-onboard-dismiss]')){state.dismissed=true;saveOnboardingState(state);render();return;}

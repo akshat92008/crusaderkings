@@ -1,12 +1,28 @@
-const polygon=(x,y,w=45,h=23)=>[[x,y-h],[x+w,y],[x,y+h],[x-w,y]].map(p=>p.join(',')).join(' ');
 const xy=i=>({x:400+(i%8-Math.floor(i/8))*45,y:110+(i%8+Math.floor(i/8))*23});
-function tree(x,y,size=1,kind='tree_oak'){return '<g transform="translate('+x+' '+y+') scale('+size+')"><ellipse cy="2" rx="15" ry="6" fill="#20321c" opacity=".4"/><path d="M-2 0V-23H2V0" fill="#705332"/><path d="M0 -48L-15 -23H-8L-20 -9Q0 0 20 -9L8 -23H15Z" fill="#344e2b"/><path d="M0 -48L-15 -23H-8L-20 -9L0 -15Z" fill="#597040"/><image data-town-svg-extra="'+kind+'" x="-24" y="-56" width="48" height="58" preserveAspectRatio="xMidYMax meet" visibility="hidden"/></g>';}
 function farmField(x,y,rank,index){const cropKey=rank>=7?'crop_stage3':rank>=4?'crop_stage2':'crop_stage1';let q='<g transform="translate('+x+' '+y+')"><path d="M-42 0L0 -21L42 0L0 21Z" fill="'+(rank>=7?'#806537':'#8e7342')+'" stroke="#594d2b"/>';for(let i=0;i<6;i++){const offset=-30+i*10;q+='<path d="M'+offset+' '+(-15+Math.abs(offset)*.4)+'l'+(42-Math.abs(offset))+' '+((42-Math.abs(offset))*.5)+'" stroke="#cbb268" stroke-width="3" opacity=".9"/>';}q+='<image data-town-svg-extra="'+cropKey+'" x="-28" y="-18" width="56" height="32" preserveAspectRatio="xMidYMid meet" visibility="hidden"/>';if(rank>=4)q+='<path d="M-42 1L0 22L42 1" stroke="#9bb8b4" stroke-width="2" fill="none"/>';if(rank>=7)q+='<path d="M-42 0L0 -21L42 0" stroke="#b2a26a" stroke-width="2" fill="none"/>';return q+'</g>';}
 function wall(x,y,dx,dy,height){return '<g><path d="M'+x+' '+y+'l'+dx+' '+dy+'v-'+height+'l'+(-dx)+' '+(-dy)+'Z" fill="#8f886d" stroke="#594e3a"/><path d="M'+x+' '+(y-height)+'l'+dx+' '+dy+'" stroke="#d2c49b" stroke-width="4"/><path d="M'+x+' '+(y-height*.5)+'l'+dx+' '+dy+'" stroke="#665a46" stroke-width="1" opacity=".65"/></g>';}
-export function landscape(level,positions,farmLevel=1){let s='<svg class="ht-landscape ht-tier-'+(level>=9?5:level>=7?4:level>=5?3:level>=3?2:1)+'" viewBox="0 0 800 520" aria-hidden="true"><defs><linearGradient id="htgrass" x2="0" y2="1"><stop stop-color="'+(level>=7?'#617c4c':'#6b8250')+'"/><stop offset="1" stop-color="#405c38"/></linearGradient><pattern id="htgrassgrain" width="31" height="19" patternUnits="userSpaceOnUse"><path d="M4 11l2 -4m7 5l2 3m10 -10l2 -3" stroke="#b3bb76" opacity=".25"/></pattern></defs><rect width="800" height="520" fill="url(#htgrass)"/><rect width="800" height="520" fill="url(#htgrassgrain)"/>';
- // Two crossing roads on the isometric axes (Tier II+ paves central crossing in dressed stone).
- for(let i=0;i<64;i++){const p=xy(i),road=i%8===3||Math.floor(i/8)===3,plaza=level>=3&&Math.abs(i%8-3)<=1&&Math.abs(Math.floor(i/8)-3)<=1;const fill=plaza?(level>=9?'#d1bc86':'#b8ab8e'):road?(level>=5?'#b2aa93':'#b5a37a'):i%2?'#82925b':'#788d54';s+='<polygon points="'+polygon(p.x,p.y)+'" fill="'+fill+'" stroke="'+(road||plaza?'#968663':'#70834c')+'" stroke-width="1" opacity=".88"/><image data-town-svg-extra="'+(road?'road':'ground')+'" x="'+(p.x-45)+'" y="'+(p.y-23)+'" width="90" height="46" preserveAspectRatio="none" opacity=".72" visibility="hidden"/>';}
- for(let i=0;i<17;i++){const x=17+(i*127)%755,y=55+(i*67)%423;if(Math.abs(x-400)>310||y>450||y<90)s+=tree(x,y,.8+(i%3)*.2,i%2?'tree_oak':'tree_pine');}
+export function landscape(level,positions,farmLevel=1,culture='europe'){
+ const region=['india','ottoman','east','europe'].includes(culture)?culture:'europe';
+ const tier=level>=9?5:level>=7?4:level>=5?3:level>=3?2:1;
+ let s='<svg class="ht-landscape ht-tier-'+tier+'" viewBox="0 0 800 520" aria-hidden="true">';
+ // Natural ground remains continuous. Only reveal the buildable grid in placement mode.
+ const roads=['M61 75Q215 144 400 248T754 425','M720 85Q550 169 400 248T110 398','M194 144Q280 172 400 248','M618 137Q488 186 400 248'];
+ for(const d of roads){
+  s+='<g fill="none" stroke-linecap="round"><path d="'+d+'" stroke="#845026" opacity=".15" stroke-width="21"/><path d="'+d+'" stroke="'+(level>=5?'#bcae8c':'#e3bd80')+'" opacity=".33" stroke-width="13"/><path d="'+d+'" stroke="#835932" opacity=".24" stroke-width="1.8" stroke-dasharray="4 7"/></g>';
+ }
+ // The town crossing is paved as the settlement grows.
+ if(level>=3){
+  s+='<polygon points="332,248 400,214 468,248 400,282" fill="#bfa67a" stroke="#94734d" stroke-width="3" opacity=".77"/>';
+  for(let n=-3;n<=3;n++){
+   const w=4-Math.abs(n);
+   s+='<path d="M'+(400+n*15-w*8)+' '+(248+n*7+w*4)+'l'+(16*w)+' '+(-8*w)+'" stroke="#70553b" opacity=".45"/>';
+  }
+ }
+ // Small peripheral dwellings are scenery, distinct from upgradable plots.
+ const homes=[[194,144],[239,165],[575,158],[618,137],[550,370],[260,362],[125,183],[650,206],[314,427],[497,436],[220,306],[583,322]];
+ for(const [x,y] of homes.slice(0,4+tier)){
+  s+='<ellipse cx="'+x+'" cy="'+y+'" rx="24" ry="9" fill="#24180c" opacity=".32"/><image href="assets/capital/'+region+'-house.webp" x="'+(x-26)+'" y="'+(y-49)+'" width="52" height="54"/>';
+ }
  // Tier II (lv 3-4): timber palisade stakes; Tier III+ (lv 5+): full ashlar stone curtain walls; Tier V (lv 9+): gilded parapet trim.
  if(level>=3&&level<5){for(let i=0;i<7;i++){const p=xy(i),q=xy(56+i);s+=wall(p.x-45,p.y,45,23,6)+wall(q.x-45,q.y+23,45,23,6);}}
  if(level>=5){for(let i=0;i<7;i++){const p=xy(i);s+=wall(p.x-45,p.y,45,23,level>=9?19:level>=7?16:11);const q=xy(56+i);s+=wall(q.x-45,q.y+23,45,23,level>=9?19:level>=7?16:11);}}
@@ -26,6 +42,11 @@ export function townAdornment(level){let s='<svg class="ht-town-ornament" viewBo
  if(level>=9)s+='<path d="M34 113L60 100L86 113L60 119Z" fill="#e6c982" opacity=".9"/>';
  if(level>=10)s+='<circle cx="60" cy="9" r="4" fill="#ffe3a2"/><path d="M4 98V68M116 98V68" stroke="#edcd7d" stroke-width="3"/><path d="M4 68l18 6-18 7M116 68l-18 6 18 7" fill="#a34436"/>';
  return s+'</svg>';}
+export function townsfolk(people,besieged){
+ if(besieged||people<=0)return '';
+ const routes=[[132,111,1],[397,248,-1],[400,248,1],[666,384,-1]];
+ return routes.map(([x,y,d],index)=>'<span aria-hidden="true" class="ht-walker" style="left:'+x+'px;top:'+y+'px;--run:'+d+';--delay:-'+(index*3)+'s"><i></i></span>').slice(0,Math.min(4,Math.ceil(people/4))).join('');
+}
 export function ambientTown(level,hasConstruction=false,state={}){
  const besieged=Boolean(state?.besieged||(state?.damagedCount||0)>0);
  const famine=Boolean(state?.famine);

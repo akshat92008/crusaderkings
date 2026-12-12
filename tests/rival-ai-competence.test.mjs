@@ -137,3 +137,118 @@ test('siege artillery fires from standoff range while mounted reserves hold for 
  assert.ok(infantry.z<15,'the screening infantry advances while cavalry waits');
  assert.ok(state.projectiles.some(p=>p.kind==='shot'&&p.sz===0),'bombard fires beyond ordinary archer range');
 });
+
+import {campaignReadiness,tickStrategy} from '../src/strategic-ai.js';
+test('rival reserve horizons account for deficits, maturing loans and personality',()=>{
+ const {g,world}=neighbors(),f=g.factions.france;
+ f.treasury=400;f.food=65;
+ const flow={balance:-10,foodDelta:-6};
+ g.economy.loans.test={realm:'france',status:'active',due:6,remaining:300,rate:1,interest:0};
+ const cautious=campaignReadiness(g,'france',flow,'cautious');
+ assert.equal(cautious.reserve,528);
+ assert.match(cautious.reason,/grain/);
+ assert.equal(campaignReadiness(g,'france',flow,'martial').reason,'');
+ f.food=500;
+ assert.match(campaignReadiness(g,'france',flow,'cautious').reason,/creditors/);
+ g.turn=3;tickStrategy(g,world,new Map([['france',{balance:-120,foodDelta:0}]]));
+ assert.equal(g.strategy.plans.france.goal,'recover');
+ assert.equal(g.strategy.plans.france.opening,null);
+});
+test('a disarmed rival uses real credit and manpower once, including on Hard',()=>{
+ for(const difficulty of ['normal','hard']){
+  const {g,world,france}=neighbors();
+  g.kingdom.difficulty=difficulty;
+  const f=g.factions.france;f.treasury=0;
+  for(const a of Object.values(g.armies))if(a.owner==='france')delete g.armies[a.id];
+  advanceMonth(g,world);
+  assert.ok(f.lastMuster?.count>0);
+  assert.equal(g.provinces[france.id].conscripted,f.lastMuster.count);
+  assert.equal(g.causalEconomy.realms.france.debt,240);
+  const loaded=restoreGame(snapshot(g),world);
+  assert.equal(loaded.factions.france.lastReliefLoan,1);
+  assert.deepEqual(loaded.factions.france.lastMuster,f.lastMuster);
+ }
+});
+test('no emergency debt without a viable muster',()=>{
+ const {g,world,france}=neighbors();
+ for(const a of Object.values(g.armies))if(a.owner==='france')delete g.armies[a.id];
+ g.factions.france.treasury=0;g.provinces[france.id].conscripted=9999;
+ advanceMonth(g,world);
+ assert.equal(g.causalEconomy.realms.france.debt,0);
+ assert.equal(g.factions.france.lastMuster,undefined);
+});
+test('deep deficits require real political costs and cannot trigger repeated rescue financing',()=>{
+ const {g,world,france}=neighbors(),f=g.factions.france;
+ const disarm=()=>{for(const a of Object.values(g.armies))if(a.owner==='france')delete g.armies[a.id];};
+ disarm();f.treasury=-210;
+ advanceMonth(g,world);
+ assert.ok(f.lastMuster);
+ assert.ok(g.provinces[france.id].unrest>=9);
+ assert.equal(g.causalEconomy.realms.france.debt,240);
+ disarm();f.treasury=-40;
+ advanceMonth(g,world);
+ assert.equal(f.lastMuster.turn,1);
+ assert.equal(g.causalEconomy.realms.france.debt,240);
+});
+
+import {tickConflict} from '../src/political-conflict.js';
+test('a fully occupied court waits for relief and only concedes an isolated AI war',()=>{
+ for(const variant of ['alone','reinforced','player']){
+  const {g,world,france}=neighbors();
+  const w=g.conflict.wars.isolated={id:'isolated',attacker:'burgundy',defender:'france',status:'active',score:0,started:0,goal:france.id};
+  if(variant==='player')g.player='france';
+  g.campaignWar.occupations[france.id]={war:w.id,owner:'france',by:'burgundy'};
+  for(const a of Object.values(g.armies))if(a.owner==='france')delete g.armies[a.id];
+  for(g.turn=3;g.turn<=6;g.turn++){
+   if(variant==='reinforced'&&g.turn===5)w.allies={defender:['england']};
+   tickConflict(g,world);
+   if(g.turn<6)assert.equal(w.status,'active');
+  }
+  assert.equal(w.status,variant==='alone'?'claim enforced':'active');
+ }
+});
+test('a court unable to pay for a levy does not sell privileges for nothing',()=>{
+ const {g,world}=neighbors();
+ for(const a of Object.values(g.armies))if(a.owner==='france')delete g.armies[a.id];
+ g.factions.france.treasury=-1000;
+ advanceMonth(g,world);
+ assert.equal(g.factions.france.lastMuster,undefined);
+ assert.equal(g.factions.france.lastReliefLoan,undefined);
+ assert.equal(g.causalEconomy.realms.france.debt,0);
+});
+test('a long disarmament permits a costly currency rescue without free soldiers',()=>{
+ const {g,world}=neighbors(),f=g.factions.france;
+ for(const a of Object.values(g.armies))if(a.owner==='france')delete g.armies[a.id];
+ Object.assign(f,{treasury:0,stability:10,legitimacy:20,disarmedSince:0});
+ const book=g.causalEconomy.realms.france;
+ book.debt=720;
+ g.turn=3;
+ advanceMonth(g,world);
+ assert.ok(f.lastMuster?.count>0);
+ assert.ok(book.inflation>.1);
+ assert.equal(book.debt,720);
+ assert.equal(f.disarmedSince,undefined);
+ assert.equal(f.lastReliefLoan,4);
+});
+
+import {tickUnifiedAiPlanner} from '../src/ai-planner.js';
+
+test('a rival in fiscal distress demobilizes surplus troops and preserves its committed army',()=>{
+ const {g,world,france}=neighbors(),f=g.factions.france;
+ const army=Object.values(g.armies).find(a=>a.owner==='france');
+ Object.assign(army,{infantry:160,archers:60,cavalry:40});
+ const relief={...army,id:'reserved-force',infantry:200,archers:0,cavalry:0};
+ g.armies[relief.id]=relief;
+ g.kingdom.threats=[{by:'france',army:relief.id,armies:[relief.id],status:'ready'}];
+ const total=()=>army.infantry+army.archers+army.cavalry;
+ f.treasury=-30;
+ g.turn=6;
+ g.strategy.plans.france={lastPolicyTurn:0};
+ tickUnifiedAiPlanner(g,world,new Map([['france',{balance:-20}]]));
+ assert.ok(total()<260);
+ assert.equal(relief.infantry,200);
+ assert.deepEqual(g.military.armies[army.id].counts,{infantry:army.infantry,archers:army.archers,cavalry:army.cavalry});
+ assert.equal(g.causalEconomy.realms.france.debt,240);
+ assert.equal(f.treasury,190);
+ assert.equal(army.province,france.id);
+});

@@ -11,7 +11,8 @@ export function formatTreasuryTooltip(f,stats){
  const leak=sum?Math.round(num(sum.reserve_leakage)):0;
  const balance=stats?.balance!=null?Math.round(num(stats.balance)):(tax+trade-upkeep);
  const sign=balance>=0?'+':'';
- const costNote=(admin||leak)?` (Mil −${fmtInt(Math.max(0,upkeep-admin-leak))}, Admin −${fmtInt(admin)}${leak?`, Reserve −${fmtInt(leak)}`:''})`:'';
+ const civil=num(sum?.court)+num(sum?.palace)+num(sum?.debt_service)+num(sum?.relief);
+ const costNote=(admin||leak||civil)?` (Mil −${fmtInt(Math.max(0,upkeep-admin-leak-civil))}, Admin −${fmtInt(admin)}${civil?`, Court, debt & relief −${fmtInt(civil)}`:''}${leak?`, Reserve −${fmtInt(leak)}`:''})`:'';
  return `Treasury ${fmtInt(treasury)}g · +${fmtInt(tax)} Tax +${fmtInt(trade)} Trade -${fmtInt(upkeep)} Upkeep${costNote} = ${sign}${fmtInt(balance)} Net/mo`;
 }
 export function formatStabilityTooltip(f,stats){

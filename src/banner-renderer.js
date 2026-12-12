@@ -31,7 +31,7 @@ export function unitCultureKey(g){
 export function regimentCardIcon(g){
  const info=roleIcon(g);
  const cult=unitCultureKey(g);
- const url=cult?'assets/battle/sprites/cultures/'+cult+'-'+(info.tag==='horsebow'&&cult!=='steppe'?'archers':info.tag==='elephants'&&!['southindia','northindia','southeast'].includes(cult)?'cavalry':info.tag)+'.webp':'assets/battle/sprites/'+(info.tag==='horsebow'?'cavalry':info.tag)+'.webp';
+ const url='assets/battle/sprites/'+(cult?'cultures/'+cult+'-':'')+unitSheetKey(g)+'.webp';
  const spriteOverlay='<span class="regiment-sprite-thumb" style="background-image:url(\''+url+'\')" aria-hidden="true"></span>';
  if(info.tag==='elephants')return spriteOverlay+'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 14c0-4 3-7 7-7h4c3 0 5 2 5 5v4h-2v3h-3v-3H9v3H6v-3H5zm13-2c1 1 2 2 2 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="8" y="4" width="6" height="4" rx="1" fill="currentColor" opacity=".8"/></svg>';
  if(info.tag==='gunpowder')return spriteOverlay+'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14h14l4-2v4l-4-2H3zm2-5l5 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="19" cy="11" r="2" fill="currentColor"/></svg>';
@@ -86,9 +86,6 @@ function ensureSprites(groups=null,terrainKind='plains',siege=false){
    SPRITE_STATE.manifest=m;
    for(const [k,v] of Object.entries(m.units||{}))loadSpriteUrl(k,v.url,true);
    for(const [k,u] of Object.entries(m.extras||{}))loadSpriteUrl(k,u,true);
-   for(const [cult,mp] of Object.entries(m.cultures||{})){
-    for(const [uk,v] of Object.entries(mp||{}))loadSpriteUrl(cult+':'+uk,v.url,false);
-   }
   }).catch(()=>{});
  }
  if(SPRITE_STATE.manifest?.cultures&&Array.isArray(groups)){
@@ -97,7 +94,9 @@ function ensureSprites(groups=null,terrainKind='plains',siege=false){
    if(!cult)continue;
    const mp=SPRITE_STATE.manifest.cultures[cult];
    if(!mp)continue;
-   for(const [uk,v] of Object.entries(mp))loadSpriteUrl(cult+':'+uk,v.url,false);
+   for(const uk of [unitSheetKey(g),'commander']){
+    if(mp[uk])loadSpriteUrl(cult+':'+uk,mp[uk].url,false);
+   }
   }
  }
 }
@@ -125,15 +124,10 @@ function resolveUnitSprite(g,manifest){
    if(img)return {img,meta:cultMap[altKey],key:cult+':'+altKey};
   }
  }
- if((g?.specialistId==='spearmen'||g?.kind==='spearmen')&&SPRITE_STATE.images.get('bronze_spear')){
-  return {img:SPRITE_STATE.images.get('bronze_spear'),meta:{frames:4,frameW:96,frameH:96},key:'bronze_spear'};
- }
- if((g?.specialistId==='guard'||g?.kind==='heavy_infantry')&&SPRITE_STATE.images.get('knight_elite')){
-  return {img:SPRITE_STATE.images.get('knight_elite'),meta:{frames:4,frameW:96,frameH:96},key:'knight_elite'};
- }
- const fallbackKey=baseKey==='horsebow'?'cavalry':baseKey==='crossbow'?'archers':baseKey;
- const meta=manifest?.units?.[fallbackKey]||manifest?.units?.infantry;
- const img=SPRITE_STATE.images.get(fallbackKey)||SPRITE_STATE.images.get('infantry');
+ const fallbackKey=baseKey;
+ const loaded=SPRITE_STATE.images.has(fallbackKey)?fallbackKey:'infantry';
+ const meta=manifest?.units?.[loaded];
+ const img=SPRITE_STATE.images.get(loaded);
  return {img,meta,key:fallbackKey};
 }
 
@@ -147,15 +141,28 @@ function resolveCommanderSprite(g,manifest){
  return {img:SPRITE_STATE.images.get('commander'),meta:manifest?.units?.commander};
 }
 
-function unitPoseFrame(g,elapsed,idx){
- if(g.routed||(g.hitFlash||0)>0)return 3;
- if((g.attackPulse||0)>0)return 2;
- if(g.moving)return ((Math.floor(elapsed*7+idx))%2===0)?1:0;
- return 0;
+// Quantize in world space before the camera compresses the ground plane.
+export function unitFacingRow(g,home=1){
+ const back=g.homeDirection||(g.side==='defender'?-1:1);
+ if(g.routed)return back*home>0?0:4;
+ let x=g.facingX||0,z=g.facingZ||0;
+ if(g.moving&&!g.attackPulse&&Math.hypot(g.vx,g.vz)>.01){
+  x=g.vx;z=g.vz;
+ }
+ if(!x&&!z)z=-back;
+ return (Math.round(Math.atan2(x,z*home)*4/Math.PI)+8)%8;
+}
+
+export function unitPoseFrame(g,elapsed,idx){
+ if(g.routed)return 11;
+ if(g.hitFlash>0)return 10;
+ if(g.attackPulse>0)return g.attackPulse>.22?8:9;
+ return g.moving?Math.floor(elapsed*10+idx)%8:0;
 }
 
 function soldierOffsets(g,count){
  const form=g?.formationId||'shield_wall';
+ const mounted=['cavalry','horsebow','elephants'].includes(unitSheetKey(g));
  const out=[];
  if(form==='cavalry_wedge'){
   for(let i=0;i<count;i++){
@@ -168,11 +175,11 @@ function soldierOffsets(g,count){
  }
  const cols=form==='volley_line'?Math.min(count,5):form==='pike_square'?Math.min(count,4):Math.min(count,4);
  const rows=Math.max(1,Math.ceil(count/cols));
- const sx=form==='volley_line'?3.1:2.6;
- const sz=form==='pike_square'?2.2:2.4;
+ const sx=mounted?4.2:form==='volley_line'?3.2:2.55;
+ const sz=mounted?4.5:form==='pike_square'?2.4:3.05;
  for(let i=0;i<count;i++){
   const col=i%cols,row=Math.floor(i/cols);
-  out.push([(col-(cols-1)/2)*sx,(row-(rows-1)/2)*sz]);
+  out.push([(col-(Math.min(cols,count-row*cols)-1)/2)*sx,(row-(rows-1)/2)*sz]);
  }
  return out;
 }
@@ -284,12 +291,12 @@ export class BannerRenderer{
 
   // Isometric grid
   c.strokeStyle=theme.grid;c.lineWidth=1;
-  for(let x=-54;x<=54;x+=18){c.beginPath();c.moveTo(...P(x,-42));c.lineTo(...P(x,42));c.stroke();}
-  for(let z=-36;z<=36;z+=12){c.beginPath();c.moveTo(...P(-62,z));c.lineTo(...P(62,z));c.stroke();}
+  if(b.deployment)for(let x=-54;x<=54;x+=18){c.beginPath();c.moveTo(...P(x,-42));c.lineTo(...P(x,42));c.stroke();}
+  if(b.deployment)for(let z=-36;z<=36;z+=12){c.beginPath();c.moveTo(...P(-62,z));c.lineTo(...P(62,z));c.stroke();}
 
   // Biome-specific crags, dunes, marsh pools & woodland canopy pockets
   c.save();
-  if(kind==='desert'){
+  if(!arenaImg&&kind==='desert'){
    for(const [cx,cz,cw,ch] of [[-40,-16,10,6],[42,14,11,7],[-34,22,8,5],[36,-24,9,5]]){
     const [px,py]=P(cx,cz);
     c.fillStyle='#966d3e';
@@ -327,7 +334,7 @@ export class BannerRenderer{
   c.restore();
 
   // Environmental trees & rocks along battlefield flanks
-  const props=b.terrain||[];
+  const props=arenaImg?[]:b.terrain||[];
   c.save();
   for(let i=0;i<props.length;i+=2){
    const tr=props[i];
@@ -361,15 +368,16 @@ export class BannerRenderer{
    const isSel=selected&&selected.id===g.id;
    const rx=clamp(v.s*4.8,14,34),ry=clamp(v.sy*3.2,7,18);
    c.beginPath();c.ellipse(sx,sy+2,rx,ry,0,0,Math.PI*2);
-   c.fillStyle=isSel?'rgba(244,210,125,.28)':'rgba(10,16,12,.32)';c.fill();
-   if(isSel){
-    c.strokeStyle='#f7dc8d';c.lineWidth=2;c.stroke();
+   c.fillStyle=isSel?'rgba(244,210,125,.18)':'rgba(10,16,12,.07)';c.fill();
+   if(!g.routed&&isSel){
+    c.strokeStyle=isSel?'#ffe28d':g.side==='attacker'?'#99d8ff':'#972b28';
+    c.lineWidth=isSel?2.5:1.6;c.stroke();
    }
   }
 
   // Movement order indicators
   for(const {g,sx,sy} of drawList){
-   if(g.routed||g.targetX===undefined||g.targetZ===undefined)continue;
+   if(g!==selected||g.routed||g.targetX===undefined||g.targetZ===undefined)continue;
    if(Math.hypot((g.targetX-g.x),(g.targetZ-g.z))<2)continue;
    const [tx,ty]=P(g.targetX,g.targetZ);
    c.save();c.setLineDash([4,4]);c.strokeStyle=g.side==='attacker'?'rgba(245,214,128,.75)':'rgba(218,104,88,.6)';c.lineWidth=1.8;
@@ -382,15 +390,18 @@ export class BannerRenderer{
   const soldierDraws=[];
 
   for(const {g} of drawList){
-   const n=g.routed?2:clamp(Math.ceil((g.troops||g.troopCount||30)/28),3,9);
-   const offs=soldierOffsets(g,n);
+   const mounted=['cavalry','horsebow','elephants'].includes(unitSheetKey(g));
+   const n=g.routed?2:clamp(Math.ceil((g.troops||g.troopCount||30)/(mounted?15:8)),mounted?2:4,mounted?5:12);
+   const offs=soldierOffsets(g,n),row=unitFacingRow(g,home);
    const {img,meta,key:sheetKey}=resolveUnitSprite(g,SPRITE_STATE.manifest);
    const cmd=resolveCommanderSprite(g,SPRITE_STATE.manifest);
    for(let i=0;i<offs.length;i++){
-    const wx=g.x+offs[i][0],wz=g.z+offs[i][1];
+    const angle=row*Math.PI/4,cs=Math.cos(angle),sn=Math.sin(angle);
+    const [lateral,behind]=offs[i];
+    const wx=g.x+lateral*cs-behind*sn,wz=g.z+(-lateral*sn-behind*cs)*home;
     const [px,py]=P(wx,wz);
     const frame=unitPoseFrame(g,t,i);
-    soldierDraws.push({g,px,py,frame,img,meta,sheetKey,cmdImg:cmd.img,cmdMeta:cmd.meta,isCmd:i===0&&!g.routed,idx:i});
+    soldierDraws.push({g,px,py,row,frame,img,meta,sheetKey,cmdImg:cmd.img,cmdMeta:cmd.meta,isCmd:i===0&&!g.routed,idx:i});
    }
   }
   soldierDraws.sort((a,b)=>a.py-b.py||a.px-b.px);
@@ -504,19 +515,26 @@ export class BannerRenderer{
    }
   }
 
+  c.save();
+  c.fillStyle='rgba(30,20,11,.42)';
   for(const s of soldierDraws){
-   const sideTint=s.g.side==='attacker'?'#d9a84c':'#c45749';
-   const drawW=(s.meta?.frameW||64)*spriteScale*.58;
-   const drawH=(s.meta?.frameH||64)*spriteScale*.58;
-   const flip=s.g.side==='defender'?-1:1;
+   const mounted=s.meta?.frameW>90;
+   c.beginPath();c.ellipse(s.px+3*spriteScale,s.py,(mounted?14:8)*spriteScale,(mounted?6:3.6)*spriteScale,.12,0,Math.PI*2);c.fill();
+  }
+  c.restore();
+  for(const s of soldierDraws){
+   const sideTint=s.g.side==='attacker'?'#74bff6':'#e04a41';
+   const drawW=(s.meta?.frameW||64)*spriteScale*.71;
+   const drawH=(s.meta?.frameH||64)*spriteScale*.71;
+
 
    c.save();
    if(s.g.routed)c.globalAlpha=.45;
    else if((s.g.hitFlash||0)>0)c.filter='brightness(1.45)';
    c.translate(s.px,s.py);
    if(s.img&&s.meta){
-    c.scale(flip,1);
-    c.drawImage(s.img,s.frame*s.meta.frameW,0,s.meta.frameW,s.meta.frameH,-drawW/2,-drawH+5*spriteScale,drawW,drawH);
+    c.imageSmoothingEnabled=true;
+    c.drawImage(s.img,s.frame*s.meta.frameW,s.row*s.meta.frameH,s.meta.frameW,s.meta.frameH,-drawW/2,-s.meta.anchorY*drawH/s.meta.frameH,drawW,drawH);
    }else{
     // Synchronous painted vector fallback so headless & initial frame look crisp immediately.
     c.fillStyle='rgba(12,16,14,.38)';c.beginPath();c.ellipse(0,0,7*spriteScale,3*spriteScale,0,0,Math.PI*2);c.fill();
@@ -526,36 +544,42 @@ export class BannerRenderer{
    }
    c.restore();
 
-   if(s.isCmd&&s.cmdImg&&s.cmdMeta&&s.img){
-    c.save();c.translate(s.px+9*spriteScale,s.py-4*spriteScale);
-    const cw=s.cmdMeta.frameW*spriteScale*.54,ch=s.cmdMeta.frameH*spriteScale*.54;
-    if(s.g.side==='defender')c.scale(-1,1);
-    c.drawImage(s.cmdImg,(s.g.moving?1:0)*s.cmdMeta.frameW,0,s.cmdMeta.frameW,s.cmdMeta.frameH,-cw/2,-ch,cw,ch);
+   if(s.isCmd&&s.g.isCommander&&s.cmdImg&&s.cmdMeta&&s.img){
+    c.save();c.translate(s.px-15*spriteScale,s.py-6*spriteScale);
+    const cw=s.cmdMeta.frameW*spriteScale*.64,ch=s.cmdMeta.frameH*spriteScale*.64;
+    c.imageSmoothingEnabled=true;
+    c.drawImage(s.cmdImg,s.frame*s.cmdMeta.frameW,s.row*s.cmdMeta.frameH,s.cmdMeta.frameW,s.cmdMeta.frameH,-cw/2,-s.cmdMeta.anchorY*ch/s.cmdMeta.frameH,cw,ch);
     c.restore();
    }
    if(s.isCmd){
     // Heraldic standard pole & colored team pennon
-    c.fillStyle=sideTint;
+    c.fillStyle='#241e18';
     c.fillRect(s.px-1,s.py-28*spriteScale,2,26*spriteScale);
-    c.beginPath();c.moveTo(s.px+1,s.py-28*spriteScale);c.lineTo(s.px+14*spriteScale,s.py-24*spriteScale);c.lineTo(s.px+1,s.py-20*spriteScale);c.closePath();c.fill();
+    c.fillStyle=sideTint;
+    c.beginPath();c.moveTo(s.px+1,s.py-28*spriteScale);c.lineTo(s.px+14*spriteScale,s.py-24*spriteScale);c.lineTo(s.px+1,s.py-20*spriteScale);c.closePath();c.fill();c.strokeStyle="#271d12";c.lineWidth=1;c.stroke();
    }
   }
 
   // Regiment banners, HP/Morale pips & labels
   c.font='600 '+clamp(Math.round(9.5*spriteScale),9,13)+'px system-ui,sans-serif';
   c.textAlign='center';
-  for(const {g,sx,sy} of drawList){
-   const barW=clamp(v.s*6.2,34,56),by=sy-44*spriteScale;
+  const labels=[];
+  for(const {g,sx,sy} of [...drawList].sort((a,b)=>Number(b.g===selected)-Number(a.g===selected))){
+   const barW=clamp(v.s*5,27,46),by=sy-60*spriteScale;
+   if(g!==selected&&!b.deployment&&!g.routed&&g.life>=99&&g.morale>50)continue;
    const life=clamp((g.life||0)/100,0,1),morale=clamp((g.morale||0)/100,0,1);
    c.fillStyle='rgba(14,20,18,.82)';c.fillRect(sx-barW/2-1,by-1,barW+2,8);
    c.fillStyle=g.routed?'#6f685a':g.side==='attacker'?'#7ab874':'#d46958';c.fillRect(sx-barW/2,by,barW*life,4);
    c.fillStyle='#e5c15d';c.fillRect(sx-barW/2,by+4.5,barW*morale,2.5);
+   if(g!==selected&&!b.deployment&&!g.routed)continue;
    const label=(g.profile?.name||g.type)+' · '+Math.max(0,Math.round(g.troops||0));
    c.fillStyle='rgba(16,22,19,.75)';
    const tw=clamp((c.measureText?.(label)?.width||label.length*5.4)+8,34,135);
+   if(labels.some(l=>Math.abs(l.y-sy)<15&&Math.abs(l.x-sx)<(l.w+tw)/2+3))continue;
+   labels.push({x:sx,y:sy,w:tw});
    c.fillRect(sx-tw/2,sy+5,tw,14);
    c.fillStyle=g.routed?'#b3ab96':'#f6ead0';
-   c.fillText(label,sx,sy+15);
+   c.fillText(label,sx,sy+15,tw-6);
   }
 
   // Projectiles & Battle FX sprites

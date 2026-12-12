@@ -44,3 +44,11 @@
 .tech-status.done { color:#9ad9a3 }
 .tech-status.active { color:#f4ce89 }
 .tech-status.ready { color:#f2e9d5 }
+.royal-economy .fiscal-book { margin:12px 0; overflow:auto; border-block:1px solid var(--chronicle-border); font-variant-numeric:tabular-nums }
+.fiscal-book summary,.fiscal-book caption { padding:8px 0; text-align:left; color:#e3bd76; font-weight:600 }
+.fiscal-book summary { cursor:pointer }
+.fiscal-book table { width:100%; border-collapse:collapse; font-size:13px }
+.fiscal-book :is(th,td) { padding:6px 3px; text-align:right }
+.fiscal-book tr th:first-child { text-align:left }
+.fiscal-book tbody tr:nth-child(odd) { background:#b6995e16 }
+.royal-economy .fiscal-status { color:#e3bd76; margin:6px 0 }

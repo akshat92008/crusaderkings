@@ -143,6 +143,13 @@ export function councilTaskAction(g,role,kind,target){
  return assignCouncilTask(g,g.player,role,kind,target);
 }
 function complete(g,r,t,skill,agenda={stance:'pragmatic',siphonPct:0}){const f=g.factions[r],p=g.provinces[t.target],h=g.politics.holdings[t.target],a=g.armies[t.target],c=g.politics?.people?.[t.person];
+ const chapter=g.deccan;
+ if(r==='vijayanagara'&&chapter?.stage==='working'&&chapter.person===t.person&&
+    ((chapter.route==='treaty'&&t.kind==='relations'&&t.target==='bahmani')||
+     (chapter.route==='defence'&&t.kind==='train'))){
+  chapter.stage='build';
+  chapter.lines.push({year:g.year,text:t.kind==='relations'?'The embassy improved relations with the Bahmani court.':'The army completed training and gained experience.'});
+ }
  switch(t.kind){
  case 'relations':{const o=g.factions[t.target];f.relations[t.target]=cap((f.relations[t.target]||0)+5+skill*2,-100,100);o.relations[r]=cap((o.relations[r]||0)+3+skill,-100,100);break;}
  case 'mediate':if(h)h.loyalty=cap(h.loyalty+5+skill*2,0,100);break;
