@@ -33,7 +33,7 @@ import {characterContext,campaignLinks,characterLink,provinceLink,sectionLink,co
 import {COURT_OFFICES,courtCandidates,courtModifiers,courtLifeView,COURT_STANDARDS,COURT_PROJECTS,courtProjectCandidates} from './royal-court.js';
 import {currentExpandedEvents,expandedDecisions,expandedChoiceStatus,currentEmergentEvent,emergentDecisions,extendedEmergentDecisions} from './expanded-content.js';
 import {COMMUNITY_POLICIES,characterHealth,officeOptions,researchPatronBonus} from './living-systems.js';
-import {nonAggression,guaranteePartners,aidOptions,aidStrength,militaryAccess,militaryAccessTerms,fieldAidOptions,activeHostages,coalitionAgainst,coalitionPartners,tributaryOf,callToArmsOptions,diplomaticThreat} from './diplomacy-systems.js';
+import {willAnswerCall,nonAggression,guaranteePartners,aidOptions,aidStrength,militaryAccess,militaryAccessTerms,fieldAidOptions,activeHostages,coalitionAgainst,coalitionPartners,tributaryOf,callToArmsOptions,diplomaticThreat} from './diplomacy-systems.js';
 import {INSTITUTION_TYPES,institutionState,institutionTargets,institutionModifiers,tributeAccounts,estateReviewView,governmentSignatureActions} from './government-institutions.js';
 import {governmentMotionView} from './government-deliberations.js';
 import {civilServiceView} from './imperial-civil-service.js';
@@ -781,8 +781,8 @@ export function renderDiplomaticAgreements(g,other,esc,world){
  let html='<details class="rule"><summary>Treaties and allied support</summary>';const links=activeMarriageLinks(g,r,other);if(links.length)html+='<p class="smallnote">Living dynastic ties: '+links.map(x=>characterLink(g.politics.people[x.a],esc)+' × '+characterLink(g.politics.people[x.b],esc)).join(', ')+'</p>';
  html+=nonAggression(g,r,other)?'<p class="paragraph">Non-aggression agreement active.</p>'+btn('break',other,'Repudiate agreement (prestige and legitimacy penalty)'):btn('pact',other,'Non-aggression agreement (80g)');
  html+=btn('guarantee',other,'Guarantee independence (100g)');
- const trib=tributaryOf(g,other),coal=coalitionAgainst(g,other),hostages=activeHostages(g,r).filter(x=>x.from===other||x.to===other),ctas=callToArmsOptions(g,r);
- html+='<div class="rule"><b>Tribute, Hostages & Coalitions</b><div class="smallnote">'+(trib===r?esc(name(other))+' pays monthly tribute to your crown.':'No active tribute.')+' · Threat '+Math.round(diplomaticThreat(g,other))+(coal?.members?.includes(r)?' · In defensive coalition ('+coal.members.length+')':coal?' · Coalition vs target ('+coal.members.length+')':'')+'</div>'+btn('tribute',other,'Demand tribute')+(tributaryOf(g,r)?btn('break-tribute','','Break tribute obligation'):'')+(coal?.members?.includes(r)?btn('coalition-leave',other,'Leave coalition'):btn('coalition-join',other,'Join coalition against '+esc(name(other))))+btn('hostage',other,'Exchange diplomatic hostage')+hostages.map(h=>btn('release-hostage',h.id,'Return hostage '+(g.politics.people[h.person]?.name||h.person))).join('')+ctas.map(o=>btn('call-to-arms',o.war,'Call '+esc(name(o.ally))+' to war',o.ally)).join('')+'</div>';
+ const trib=tributaryOf(g,other),coal=coalitionAgainst(g,other),hostages=activeHostages(g,r).filter(x=>x.from===other||x.to===other);
+ html+='<div class="rule"><b>Tribute, Hostages & Coalitions</b><div class="smallnote">'+(trib===r?esc(name(other))+' pays monthly tribute to your crown.':'No active tribute.')+' · Threat '+Math.round(diplomaticThreat(g,other))+(coal?.members?.includes(r)?' · In defensive coalition ('+coal.members.length+')':coal?' · Coalition vs target ('+coal.members.length+')':'')+'</div>'+btn('tribute',other,'Demand tribute')+(tributaryOf(g,r)?btn('break-tribute','','Break tribute obligation'):'')+(coal?.members?.includes(r)?btn('coalition-leave',other,'Leave coalition'):btn('coalition-join',other,'Join coalition against '+esc(name(other))))+btn('hostage',other,'Exchange diplomatic hostage')+hostages.map(h=>btn('release-hostage',h.id,'Return hostage '+(g.politics.people[h.person]?.name||h.person))).join('')+'</div>';
  const access=militaryAccess(g,r,other),accessReason=militaryAccessTerms(g,r,other);
  html+='<div class="rule"><b>Military passage</b><p class="smallnote">Transit uses the army’s own supplies. Visiting armies withdraw when passage ends.</p>'
   +(access?'<p class="smallnote">Access remains open for '+(access.until-g.turn)+' months.</p>'
@@ -792,6 +792,14 @@ export function renderDiplomaticAgreements(g,other,esc,world){
  for(const w of Object.values(g.conflict.wars).filter(w=>w.status==='active'&&[w.attacker,w.defender].includes(r))){
   const enemy=w.attacker===r?w.defender:w.attacker,ids=aidOptions(g,r,w),field='aid-'+w.id;
   html+='<div class="rule"><b>War with '+esc(name(enemy))+'</b><p class="smallnote">Logistical support '+aidStrength(g,r,enemy)+'</p>';
+  const calls=callToArmsOptions(g,r,w);
+  if(calls.length){
+   const select='call-'+w.id;
+   html+='<label class="smallnote" for="'+esc(select)+'">Call to arms</label><select class="select" id="'+esc(select)+'">'
+    +calls.map(id=>'<option value="'+esc(id)+'">'+esc(name(id))+' · '+(willAnswerCall(g,r,w,id)?'Willing':'Will refuse')+'</option>').join('')
+    +'</select>'+btn('call-to-arms',w.id,'Call to arms',select)
+    +'<p class="smallnote">A willing court sends a field contingent if it can march here, or logistical aid otherwise. A refusal breaks any alliance.</p>';
+  }
   for(const aid of Object.values(d.aid).filter(a=>a.war===w.id&&a.realm===r&&a.army&&g.armies[a.army]?.contingent)){
    const army=g.armies[aid.army],count=army.infantry+army.archers+army.cavalry;
    html+='<p class="smallnote">'+esc(name(aid.donor))+' · '+fmt(count)+' field troops'

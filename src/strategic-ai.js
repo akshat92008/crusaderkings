@@ -8,7 +8,7 @@ import {personalOpinion} from './chronicle-systems.js';
 import {nearestOwnedRoute} from './campaign-balance.js';
 import {
  nonAggression,aidStrength,diplomaticSupport,fieldContingentsAt,
- hasHostageBar,coalitionAgainst,joinCoalition,diplomaticThreat,demandTribute,callToArmsOptions,callToArms
+ hasHostageBar,coalitionAgainst,joinCoalition,diplomaticThreat,demandTribute,callToArmsOptions,callToArms,willAnswerCall
 } from './diplomacy-systems.js';
 import {
  controller,availableCasusBelli,declareCasusBelliWar,validateCasusBelli,realmFaith
@@ -138,9 +138,7 @@ export function borderRealms(g,world,realm){
  return [...set];
 }
 
-export function defensivePartners(g,realm,aggressor){
- return Object.values(g.strategy?.pacts||{}).filter(p=>p.target===aggressor&&p.expires>g.turn&&p.members.includes(realm)).flatMap(p=>p.members.filter(id=>id!==realm&&id!==aggressor)).filter((id,i,a)=>a.indexOf(id)===i&&g.factions[id]&&!war(g,id,realm)&&land(g,id).length>0);
-}
+export {defensivePartners} from './diplomacy-systems.js';
 
 export function threatAssessment(g,world,realm,other,forecast=null){
  const mine=forecast?.strength.get(realm)??militaryStrength(g,realm),theirs=forecast?.strength.get(other)??militaryStrength(g,other),hostility=Math.max(0,-relation(g,realm,other)),t=forecast?.rulers.get(other)??temperament(g,other),active=war(g,realm,other),occupied=Object.values(g.campaignWar?.occupations||{}).filter(o=>o.by===other&&o.owner===realm).length;
@@ -149,8 +147,9 @@ export function threatAssessment(g,world,realm,other,forecast=null){
 }
 
 export function defenseSupport(g,defender,aggressor){
- const allies=defensivePartners(g,defender,aggressor);
- return allies.reduce((n,id)=>n+Math.min(65,Math.round(militaryStrength(g,id)*.15)),0)+diplomaticSupport(g,defender,aggressor)+aidStrength(g,defender,aggressor);
+ // Once war begins, credit only funded logistics. Marching allies are
+ // counted separately at their actual province after arrival.
+ return war(g,defender,aggressor)?aidStrength(g,defender,aggressor):diplomaticSupport(g,defender,aggressor);
 }
 
 function warBars(g,attacker,defender){
@@ -191,7 +190,7 @@ function signsOfWeakness(g,defender,wars){
 function defensiveCalls(g,attacker,defender){
  const proposed={attacker,defender,status:'active'};
  return callToArmsOptions(g,defender,proposed)
-  .filter(id=>relation(g,id,defender)>=-15)
+  .filter(id=>willAnswerCall(g,defender,proposed,id))
   .reduce((n,id)=>n+Math.min(240,militaryStrength(g,id)*.25),0);
 }
 
@@ -437,7 +436,7 @@ export function openStrategicWar(g,world,realm,opening){
  if(!res.ok)return null;
  initStrategy(g).lastWarDeclared[realm]=g.turn;
  for(const ally of callToArmsOptions(g,realm,res.war)){
-  if(!humanControlsRealm(g,ally)&&relation(g,ally,realm)>=15&&!activeWars(g).some(w=>committedTo(w,ally)))
+  if(willAnswerCall(g,realm,res.war,ally)&&!activeWars(g).some(w=>committedTo(w,ally)))
    callToArms(g,world,realm,res.war,ally);
  }
  const reasons=opening.reasons.length?opening.reasons.join(', '):'a favorable opening on the frontier';
@@ -533,7 +532,8 @@ export function choosePlan(g,world,realm,old=null,byId=null,forecast=null){
  const top=rank[0],fronts=strategicFronts(g,world,realm,forecast);
  const owned=land(g,realm);
  const unrest=owned.reduce((n,p)=>n+p.unrest,0)/Math.max(1,owned.length);
- const coalTarget=borders.find(id=>diplomaticThreat(g,id)>=35||coalitionAgainst(g,id));
+ const coalTarget=rank.find(({id})=>!warBars(g,realm,id)&&
+  (diplomaticThreat(g,id)>=35||coalitionAgainst(g,id)?.members.includes(realm)))?.id;
 
  // Check if an existing persistent objective is still valid and not abandoned.
  if(old&&old.objective?.status==='active'){

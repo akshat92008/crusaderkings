@@ -1,3 +1,4 @@
+import {declareCasusBelliWar} from '../src/campaign-war.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
@@ -66,4 +67,16 @@ test('Hard courts contain a hostile regional power even before it has high infam
  const coalition=coalitionAgainst(g,'england');
  assert.ok(coalition?.members.includes('france'));
  assert.ok(coalition?.members.includes('burgundy'));
+
+ // An actual player declaration must activate the league without an alliance.
+ g.factions.england.prestige=100;
+ g.factions.burgundy.treasury=950;
+ g.conflict.claims['england:'+rival.id]={realm:'england',province:rival.id,expires:24};
+ const result=declareCasusBelliWar(g,map,'england','france','county_claim',rival.id);
+ assert.ok(result.ok,result.msg);
+ assert.deepEqual(result.war.allies.defender,['burgundy']);
+ const response=g.diplomacy.aid[result.war.id+':burgundy'];
+ assert.equal(response.realm,'france');
+ assert.ok(response.strength>0,'no overland route through hostile England');
+ assert.equal(g.factions.burgundy.treasury,750);
 });

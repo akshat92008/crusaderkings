@@ -1,3 +1,5 @@
+import {invasionReserved} from './invasion-reservations.js';
+import {rivalCanSpend} from './campaign-balance.js';
 import {humanControlsRealm} from './player-career.js';
 import {unionPartners} from './personal-unions.js';
 import {REGIMENTS,initMilitary,onArmyMarch,syncRegiments} from './military-systems.js';
@@ -249,10 +251,45 @@ export function signMarriageTreaty(g,a,b){
 }
 
 // --- Field Aid & Allied Call-to-Arms ---
+export function defensivePartners(g,realm,aggressor){
+ const partners=Object.values(g.strategy?.pacts||{})
+  .filter(p=>p.target===aggressor&&p.expires>g.turn&&p.members.includes(realm))
+  .flatMap(p=>p.members);
+ return [...new Set(partners)].filter(id=>id!==realm&&id!==aggressor&&g.factions[id]&&
+  !war(g,id,realm)&&land(g,id)&&!barredFromAid(g,id,aggressor));
+}
+
+function barredFromAid(g,id,enemy){
+ return allied(g,id,enemy)||nonAggression(g,id,enemy)||hasHostageBar(g,id,enemy)||
+  (g.conflict?.truces?.[pair(id,enemy)]||0)>g.turn;
+}
+
+// A defensive pledge covers only the named aggressor and only after the
+// court has answered the call. Leaving the last pact recalls the contingent.
+function pledged(g,w,realm,id){
+ if(allied(g,realm,id)&&allied(g,id,realm))return true;
+ return w.defender===realm&&w.allies?.defender?.includes(id)&&(
+  coalitionPartners(g,realm,w.attacker).includes(id)||
+  guaranteePartners(g,realm,w.attacker).includes(id)||
+  defensivePartners(g,realm,w.attacker).includes(id));
+}
+
 function validAid(g,x){
- return x?.until>g.turn&&g.conflict?.wars[x.war]?.status==='active'
-  &&allied(g,x.realm,x.donor)&&allied(g,x.donor,x.realm)&&!war(g,x.donor,x.realm)
-  &&!allied(g,x.donor,x.enemy)&&!nonAggression(g,x.donor,x.enemy);
+ const w=g.conflict?.wars?.[x?.war];
+ return x?.until>g.turn&&w?.status==='active'&&pledged(g,w,x.realm,x.donor)
+  &&!war(g,x.donor,x.realm)&&!barredFromAid(g,x.donor,x.enemy);
+}
+
+function availableForce(g,id){
+ return Object.values(g.armies||{}).filter(a=>a.owner===id&&!a.contingent&&
+  !g.naval?.voyages?.[a.id]&&!invasionReserved(g,a.id)&&(a.province==null?land(g,id):controlledBy(g,a.province,id)))
+  .reduce((n,a)=>n+troops(a),0);
+}
+
+function canSendAid(g,id){
+ return !humanControlsRealm(g,id)&&rivalCanSpend(g,id,200)&&availableForce(g,id)>=50&&
+  !Object.values(g.conflict?.wars||{}).some(w=>w.status==='active'&&(w.attacker===id||w.defender===id))&&
+  !Object.values(g.diplomacy?.aid||{}).some(x=>x.donor===id&&x.until>g.turn&&g.conflict.wars[x.war]?.status==='active');
 }
 
 export function aidStrength(g,realm,enemy){
@@ -306,7 +343,7 @@ export function fieldAidOptions(g,world,realm,w){
  for(const donor of donors){
   const candidates=[];
   for(const a of Object.values(g.armies)){
-   if(a.owner!==donor||a.contingent||g.naval?.voyages?.[a.id]||g.kingdom?.threats?.some(t=>t.army===a.id))continue;
+   if(a.owner!==donor||a.contingent||g.naval?.voyages?.[a.id]||invasionReserved(g,a.id))continue;
    const count=Math.min(160,Math.floor(troops(a)*.30));
    if(count<24)continue;
    const route=expeditionRoute(g,atlas,a.province,donor,realm);
@@ -407,8 +444,9 @@ function advanceFieldContingents(g,world){
 export function diplomaticSupport(g,realm,enemy){
  const guarantors=guaranteePartners(g,realm,enemy);
  const coal=coalitionPartners(g,realm,enemy);
- const all=[...new Set([...guarantors,...coal])];
- return all.reduce((n,id)=>n+Math.min(50,Math.round(Object.values(g.armies).filter(a=>a.owner===id&&!a.contingent&&!g.naval?.voyages[a.id]).reduce((n,a)=>n+troops(a),0)*.1)),0);
+ const all=[...new Set([...guarantors,...coal,...defensivePartners(g,realm,enemy)])];
+ return all.filter(id=>!barredFromAid(g,id,enemy)&&(humanControlsRealm(g,id)||canSendAid(g,id))&&relation(g,id,realm)>=-15)
+  .reduce((n,id)=>n+Math.min(50,Math.round(availableForce(g,id)*.1)),0);
 }
 
 function sign(g,a,b,world=null){
@@ -436,14 +474,19 @@ function guarantee(g,a,b){
 export function aidOptions(g,r,w){
  if(w?.status!=='active'||![w.attacker,w.defender].includes(r))return [];
  const enemy=w.attacker===r?w.defender:w.attacker;
- return Object.keys(g.politics.realms).filter(id=>id!==r&&id!==enemy&&land(g,id)&&allied(g,r,id)&&allied(g,id,r)&&!allied(g,id,enemy)&&!nonAggression(g,id,enemy)&&!war(g,id,r)&&relation(g,id,r)>=25&&g.factions[id].treasury>=200&&!g.diplomacy?.aid[w.id+':'+id]&&!Object.values(g.diplomacy?.aid||{}).some(x=>x.donor===id&&x.until>g.turn&&g.conflict.wars[x.war]?.status==='active'));
+ const side=w.defender===r?'defender':'attacker';
+ return Object.keys(g.politics.realms).filter(id=>id!==r&&id!==enemy&&pledged(g,w,r,id)&&
+  !w.allies?.[side==='defender'?'attacker':'defender']?.includes(id)&&
+  !barredFromAid(g,id,enemy)&&!war(g,id,r)&&
+  (w.allies?.[side]?.includes(id)||relation(g,id,r)>=25)&&
+  !g.diplomacy?.aid?.[w.id+':'+id]&&canSendAid(g,id));
 }
 
 function requestAid(g,r,w,id){
  const d=initDiplomacy(g);
  if(!aidOptions(g,r,w).includes(id))return no('Requires a willing allied realm with 200 gold, no conflicting treaties, and no prior aid in this war.');
  const enemy=w.attacker===r?w.defender:w.attacker;
- const available=Object.values(g.armies).filter(a=>a.owner===id&&!a.contingent&&!g.naval?.voyages[a.id]).reduce((n,a)=>n+troops(a),0);
+ const available=availableForce(g,id);
  const strength=Math.min(100,Math.floor(available*.2));
  if(strength<10)return no('Ally has insufficient military reserves.');
  g.factions[id].treasury-=200;
@@ -459,12 +502,21 @@ export function callToArmsOptions(g,realm,w){
  const side=w.attacker===realm?'attacker':'defender';
  const already=new Set([w.attacker,w.defender,...(w.allies?.attacker||[]),...(w.allies?.defender||[])]);
  const guarantors=side==='defender'?guaranteePartners(g,realm,enemy):[];
- const coal=side==='defender'?coalitionPartners(g,realm,enemy):[];
+ const coal=side==='defender'?[...coalitionPartners(g,realm,enemy),...defensivePartners(g,realm,enemy)]:[];
  return Object.keys(g.politics?.realms||{}).filter(id=>{
-  if(already.has(id)||!land(g,id)||war(g,id,realm)||war(g,id,enemy))return false;
-  if(allied(g,id,enemy)||nonAggression(g,id,enemy)||(g.conflict?.truces?.[pair(id,enemy)]||0)>g.turn)return false;
-  return (allied(g,realm,id)&&allied(g,id,realm))||guarantors.includes(id)||coal.includes(id);
+  if(already.has(id)||w.refusedCalls?.[side]?.includes(id)||humanControlsRealm(g,id)||g.diplomacy?.aid?.[w.id+':'+id])return false;
+  if(!((allied(g,realm,id)&&allied(g,id,realm))||guarantors.includes(id)||coal.includes(id)))return false;
+  return !war(g,id,realm)&&!war(g,id,enemy)&&!barredFromAid(g,id,enemy)&&canSendAid(g,id);
  });
+}
+
+export function willAnswerCall(g,realm,w,ally){
+ const side=w.attacker===realm?'attacker':'defender';
+ const rel=relation(g,ally,realm);
+ const ruler=alive(g,g.politics?.realms?.[ally]?.ruler);
+ const traits=ruler?.traits||[];
+ const threshold=side==='defender'?-15:15;
+ return rel>=threshold&&!(side==='attacker'&&traits.includes('cautious')&&g.factions[ally].treasury<300);
 }
 
 export function callToArms(g,world,realm,w,ally){
@@ -472,33 +524,25 @@ export function callToArms(g,world,realm,w,ally){
  if(!callToArmsOptions(g,realm,w).includes(ally))return no('Ally is ineligible or barred by treaties/truces.');
  const side=w.attacker===realm?'attacker':'defender';
  const enemy=side==='attacker'?w.defender:w.attacker;
- const rel=relation(g,ally,realm);
- const ruler=alive(g,g.politics?.realms?.[ally]?.ruler);
- const traits=ruler?.traits||[];
- const threshold=side==='defender'?-15:15;
- const willing=rel>=threshold&&!(side==='attacker'&&traits.includes('cautious')&&g.factions[ally].treasury<300);
- if(!willing){
-  // Refusing a Call-to-Arms breaks alliance and penalizes prestige/relations.
+ if(!willAnswerCall(g,realm,w,ally)){
+  // A refusal cannot be used to drain the same court's prestige repeatedly.
+  w.refusedCalls??={};
+  (w.refusedCalls[side]??=[]).push(ally);
   if(g.factions[ally]?.treaties?.[realm]==='alliance')delete g.factions[ally].treaties[realm];
   if(g.factions[realm]?.treaties?.[ally]==='alliance')delete g.factions[realm].treaties[ally];
   g.factions[ally].prestige=Math.max(0,g.factions[ally].prestige-15);
   g.factions[realm].relations[ally]=cap(relation(g,realm,ally)-35,-100,100);
   recordDiplomaticBreach(g,ally,'refused Call-to-Arms',16);
   note(g,realm,`${g.factions[ally].name} refused our Call-to-Arms.`);
-  return no(`${g.factions[ally].name} declined the Call-to-Arms; alliance broken.`);
+  return no(`${g.factions[ally].name} declined the Call-to-Arms.`);
  }
  w.allies??={attacker:[],defender:[]};
- if(!w.allies[side].includes(ally))w.allies[side].push(ally);
- const d=initDiplomacy(g);
- // Dispatch field contingent if overland route exists and ally has funds, otherwise record logistical aid.
+ (w.allies[side]??=[]).push(ally);
  const offer=world?.provinces?.length?fieldAidOptions(g,world,realm,w).find(o=>o.donor===ally):null;
- if(offer&&g.factions[ally].treasury>=200){
-  dispatchFieldAid(g,realm,w,offer);
- }else{
-  const key=w.id+':'+ally;
-  const available=realmArmyCount(g,ally);
-  const strength=Math.min(100,Math.max(15,Math.floor(available*.2)));
-  d.aid[key]={war:w.id,realm,enemy,donor:ally,strength,until:g.turn+24};
+ const response=offer?dispatchFieldAid(g,realm,w,offer):requestAid(g,realm,w,ally);
+ if(!response.ok){
+  w.allies[side].pop();
+  return response;
  }
  recordDiplomaticHonor(g,ally,'honored Call-to-Arms',6);
  note(g,realm,`${g.factions[ally].name} answered our Call-to-Arms against ${g.factions[enemy].name}!`);
@@ -509,7 +553,7 @@ export function triggerDefensiveCallToArms(g,world,w){
  if(!w||w.status!=='active')return [];
  const joined=[];
  for(const ally of callToArmsOptions(g,w.defender,w)){
-  if(humanControlsRealm(g,ally))continue;
+  if(!willAnswerCall(g,w.defender,w,ally))continue;
   const res=callToArms(g,world,w.defender,w,ally);
   if(res.ok)joined.push(ally);
  }
@@ -610,9 +654,12 @@ export function tickDiplomacy(g,world){
  for(const r of Object.keys(g.politics.realms)){
   if(humanControlsRealm(g,r)||!land(g,r))continue;
   const f=g.factions[r];
-  const w=Object.values(g.conflict.wars).find(w=>w.status==='active'&&[w.attacker,w.defender].includes(r));
+  // If several fronts need help, relieve occupied defensive goals first.
+  const wars=Object.values(g.conflict.wars).filter(w=>w.status==='active'&&[w.attacker,w.defender].includes(r));
+  const priority=w=>w.defender===r?100+(controller(g,w.goal)===w.attacker?100:0)+(w.score||0):-(w.score||0);
+  const w=wars.sort((a,b)=>priority(b)-priority(a)||a.id.localeCompare(b.id))[0];
   if(w){
-   if(w.defender===r)triggerDefensiveCallToArms(g,world,w);
+   for(const front of wars)if(front.defender===r)triggerDefensiveCallToArms(g,world,front);
    const expedition=fieldAidOptions(g,world,r,w).find(o=>!humanControlsRealm(g,o.donor));
    if(expedition)dispatchFieldAid(g,r,w,expedition);
    else{
@@ -626,7 +673,8 @@ export function tickDiplomacy(g,world){
   // Reactive defensive coalition formation against high-threat expanding realms.
   for(const n of neighbors){
    if(diplomaticThreat(g,n)>=30&&!allied(g,r,n)&&!nonAggression(g,r,n)&&relation(g,r,n)<15){
-    joinCoalition(g,r,n);
+    const pact=coalitionAgainst(g,n);
+    if(!pact?.members.includes(r)||pact.expires<=g.turn+6)joinCoalition(g,r,n);
    }
   }
   if(f.treasury<450||g.turn%12!==0)continue;

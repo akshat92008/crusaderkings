@@ -133,3 +133,115 @@ test('automatic diplomacy does not commit the player’s gold or soldiers',()=>{
  assert.equal(g.factions[donor].treasury,cash);
  assert.equal(armySize(source),headcount);
 });
+
+import {joinCoalition,leaveCoalition,triggerDefensiveCallToArms,callToArmsOptions} from '../src/diplomacy-systems.js';
+import {defenseSupport} from '../src/strategic-ai.js';
+
+function defensiveLeague(){
+ const state=setup(true),{g,war}=state;
+ delete g.conflict.wars[war.id];
+ delete g.factions[donor].treaties[realm];
+ delete g.factions[realm].treaties[donor];
+ g.factions[donor].relations[realm]=0;
+ for(const member of [realm,donor])assert.ok(joinCoalition(g,member,enemy).ok);
+ g.conflict.wars[war.id]=war;
+ g.player=enemy;
+ return state;
+}
+
+test('a coalition answers a player attack with paid troops, survives reload and recalls on withdrawal',()=>{
+ const {g,war,source}=defensiveLeague();
+ const initial=armySize(source),hostGold=g.factions[realm].treasury;
+ assert.ok(triggerDefensiveCallToArms(g,world,war).includes(donor));
+ assert.equal(g.factions[donor].treasury,1000);
+ assert.equal(g.factions[realm].treasury,hostGold+100);
+ assert.equal(armySize(source)+armySize(force(g)),initial);
+ assert.equal(defenseSupport(g,realm,enemy),0,'no phantom garrison during the march');
+ const copy=restoreGame(snapshot(g),world);
+ advanceDiplomacy(copy,1);
+ assert.equal(fieldContingentsAt(copy,realm,front,enemy).length,1);
+ assert.equal(defenseSupport(copy,realm,enemy),0,'field troops count only once');
+ assert.ok(leaveCoalition(copy,donor,enemy).ok);
+ advanceDiplomacy(copy,2);
+ assert.equal(force(copy),undefined);
+ assert.equal(Object.values(copy.armies).filter(a=>a.owner===donor).reduce((n,a)=>n+armySize(a),0),initial);
+});
+
+test('overlapping guarantees and pacts fund one logistical response when no route exists',()=>{
+ const {g,war}=defensiveLeague();
+ g.diplomacy.guarantees.test={guarantor:donor,protected:realm,until:20};
+ g.strategy.pacts.test={target:enemy,members:[realm,donor],expires:20};
+ assert.ok(triggerDefensiveCallToArms(g,{provinces:[]},war).includes(donor));
+ assert.deepEqual(triggerDefensiveCallToArms(g,world,war),[]);
+ assert.equal(g.factions[donor].treasury,1000);
+ assert.equal(defenseSupport(g,realm,enemy),77);
+ leaveCoalition(g,donor,enemy);
+ assert.equal(defenseSupport(g,realm,enemy),77);
+ g.turn=20;
+ assert.equal(defenseSupport(g,realm,enemy),0);
+});
+
+test('defensive calls respect commitments, player control, treaties and the donor reserve',()=>{
+ for(const block of ['reserved','funds','truce','player','home war','offensive']){
+  const {g,war,source}=defensiveLeague();
+  if(block==='reserved')g.kingdom.threats=[{army:'lead',armies:['lead',source.id]}];
+  if(block==='funds')g.strategy.plans[donor]={readiness:{reserve:1001}};
+  if(block==='truce')g.conflict.truces[[enemy,donor].sort().join('|')]=10;
+  if(block==='player')g.player=donor;
+  if(block==='home war')g.conflict.wars.other={status:'active',attacker:'england',defender:donor};
+  if(block==='offensive')[war.attacker,war.defender]=[realm,enemy];
+  assert.ok(!callToArmsOptions(g,realm,war).includes(donor),block);
+  triggerDefensiveCallToArms(g,world,war);
+  assert.equal(g.factions[donor].treasury,1200,block);
+  assert.equal(armySize(source),386,block);
+ }
+});
+
+test('the diplomatic panel submits the selected ally and war, warns about refusal and removes answered calls',()=>{
+ const {g,war}=setup();
+ const panel=()=>renderDiplomaticAgreements(g,donor,String,world);
+ g.factions[donor].relations[realm]=0;
+ assert.match(panel(),/value="joseon">[^<]*Will refuse/);
+ g.factions[donor].relations[realm]=75;
+ assert.match(panel(),/value="joseon">[^<]*Willing/);
+ assert.match(panel(),/data-type="call-to-arms" data-id="test-war" data-input="call-test-war"/);
+ assert.ok(diplomacyAction(g,world,'call-to-arms',war.id,donor).ok);
+ assert.deepEqual(war.allies.attacker,[donor]);
+ assert.doesNotMatch(panel(),/id="call-test-war"/);
+ assert.equal(diplomacyAction(g,world,'call-to-arms',war.id,donor).ok,false);
+});
+
+test('a refused coalition call cannot be repeated to drain prestige',()=>{
+ const {g,war}=defensiveLeague();
+ g.player=realm;
+ g.factions[donor].relations[realm]=-40;
+ assert.ok(callToArmsOptions(g,realm,war).includes(donor));
+ assert.equal(diplomacyAction(g,world,'call-to-arms',war.id,donor).ok,false);
+ const after=g.factions[donor].prestige;
+ assert.ok(!callToArmsOptions(g,realm,war).includes(donor));
+ assert.equal(diplomacyAction(g,world,'call-to-arms',war.id,donor).ok,false);
+ assert.equal(g.factions[donor].prestige,after);
+});
+
+test('a second defensive front gets the available donor before an older offensive war',()=>{
+ const {g,war}=setup();
+ g.player='england';
+ const second={id:'second',attacker:'france',defender:realm,goal:front,status:'active',score:15};
+ g.conflict.wars.second=second;
+ advanceDiplomacy(g,6);
+ assert.equal(g.diplomacy.aid[war.id+':'+donor],undefined);
+ assert.equal(g.diplomacy.aid['second:'+donor].army,force(g).id);
+ assert.equal(g.factions[donor].treasury,1000);
+});
+
+test('a named defensive pact alone supports the defender and stops on expiry',()=>{
+ const {g,war}=setup(true);
+ delete g.factions[donor].treaties[realm];
+ delete g.factions[realm].treaties[donor];
+ g.strategy.pacts.test={target:enemy,members:[realm,donor],expires:2};
+ assert.ok(triggerDefensiveCallToArms(g,world,war).includes(donor));
+ advanceDiplomacy(g,1);
+ assert.equal(fieldContingentsAt(g,realm,front,enemy).length,1);
+ advanceDiplomacy(g,2);
+ assert.equal(force(g),undefined);
+});
