@@ -252,3 +252,37 @@ test('a rival in fiscal distress demobilizes surplus troops and preserves its co
  assert.equal(f.treasury,190);
  assert.equal(army.province,france.id);
 });
+
+import {initEmergent,tickEmergent} from '../src/emergent-content.js';
+
+test('an unfunded rival petition waits without granting prestige and later buys only the affordable branch',()=>{
+ const {g,world}=neighbors(),f=g.factions.france;
+ const court=initEmergent(g).realms.france;
+ const petition={id:'emergent_bastard_legitimacy',started:0,expires:12};
+ court.active=petition;
+ const prestige=f.prestige;
+ f.treasury=20;
+ g.turn=3;
+ tickEmergent(g,world);
+ assert.equal(court.active,petition);
+ assert.equal(f.prestige,prestige);
+ assert.equal(f.treasury,20);
+ g.strategy.plans.france={readiness:{reserve:350}};
+ f.treasury=420;
+ g.turn=6;
+ tickEmergent(g,world);
+ assert.equal(court.active.id,'emergent_bastard_legitimacy_cadet');
+ assert.equal(f.prestige,prestige+3);
+ assert.equal(f.treasury,350);
+});
+
+test('rival romance takes the free branch when the next campaign needs the cash',()=>{
+ const {g,world}=neighbors();
+ const court=initEmergent(g).realms.france;
+ court.active={id:'emergent_court_romance',started:0,expires:12};
+ g.factions.france.treasury=170;
+ g.turn=3;
+ tickEmergent(g,world);
+ assert.equal(court.active.id,'emergent_court_romance_spurned');
+ assert.equal(g.factions.france.treasury,170);
+});

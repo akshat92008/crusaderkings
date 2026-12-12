@@ -1,3 +1,4 @@
+import {rivalCanSpend} from './campaign-balance.js';
 import {personalUnionAction,reconcilePersonalUnions,unionJuniorDomain} from './personal-unions.js';
 import {allocateCharacterName,allocateHouseName} from './name-pools.js';
 import {humanControlsRealm,humanControlsCharacter,reconcileCareer} from './player-career.js';
@@ -897,7 +898,7 @@ export function tickPolitics(g,world){
    v.loyalty=clamp(v.loyalty+clamp(target-v.loyalty,-4,4),0,100);
    creditEstateIncome(g,id,Math.max(0,Math.round(g.provinces[id].development*(3-v.tax))),hierarchies[v.realm]);
    if(!humanControlsRealm(g,v.realm)&&v.loyalty<20&&v.autonomy===2&&f.treasury<150&&!v.exemptions?.levy)estateExemptionAction(g,v.realm,id,'levy',true,true);
-   if(!humanControlsRealm(g,v.realm)&&v.loyalty<35&&f.treasury>=150){f.treasury-=150;v.loyalty+=20;v.autonomy=2;}
+   if(!humanControlsRealm(g,v.realm)&&v.loyalty<35&&rivalCanSpend(g,v.realm,150)){f.treasury-=150;v.loyalty+=20;v.autonomy=2;}
    const key='grievance:'+id,old=p.situations[key];
    if(v.loyalty<35){
     p.situations[key]={id:key,realm:v.realm,province:id,lord:v.lord,phase:v.loyalty<20?'ultimatum':'grievance',started:old?.started??g.turn};

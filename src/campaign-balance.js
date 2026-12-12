@@ -60,3 +60,10 @@ export function allocateTroops(total,mix){
  for(let j=0;j<left;j++)out[ranked[j%ranked.length].i]++;
  return out;
 }
+
+// Recheck cash for every discretionary order. Multiple courts and events can
+// spend in one turn, while the strategic forecast only updates quarterly.
+export function rivalCanSpend(g, realm, cost) {
+ const reserve = Math.max(120, g.strategy?.plans?.[realm]?.readiness?.reserve ?? 0);
+ return cost === 0 || g.factions[realm].treasury - cost >= reserve;
+}

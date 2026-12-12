@@ -1,3 +1,4 @@
+import {rivalCanSpend} from './campaign-balance.js';
 // Emergent CK2 narrative event chains and decisions.
 // Distinct from expanded-content.js to preserve canonical catalog invariants.
 import {humanControlsRealm} from './player-career.js';
@@ -1069,13 +1070,13 @@ export function tickEmergent(g,world){
    }else if(!humanControlsRealm(g,r)&&g.turn>=(rs.active.availableAt??rs.active.started)){
     const ev=findEmergentDef(rs.active.id);
     if(ev){
-     const affordable=ev.choices.map((c,i)=>({i,c})).filter(x=>(f.treasury||0)>=x.c.cost);
-     const pick=affordable.length?affordable[0]:{i:1,c:ev.choices[1]};
-     if(pick.c.cost&&f.treasury>=pick.c.cost)f.treasury-=pick.c.cost;
-     applyEmergentEffects(g,r,pick.c.effects);
+     const pick=ev.choices.find(c=>rivalCanSpend(g,r,c.cost));
+     if(!pick)continue; // Reconsider next quarter until expiry.
+     f.treasury-=pick.cost;
+     applyEmergentEffects(g,r,pick.effects);
      let follow=null;
-     if(pick.c.next){
-      const nextDef=findEmergentDef(pick.c.next);
+     if(pick.next){
+      const nextDef=findEmergentDef(pick.next);
       if(nextDef)follow={id:nextDef.id,started:g.turn,availableAt:g.turn+3,expires:g.turn+12};
      }
      rs.active=follow;

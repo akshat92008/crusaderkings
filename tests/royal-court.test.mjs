@@ -9,3 +9,20 @@ test('AI selects lifestyle office and old saves initialize without changing poli
 
 test('funded court standard and completed patronage affect derived grandeur and records',()=>{const g=fixture();g.factions.a.prestige=0;assert.ok(courtAction(g,'a','court-standard','ceremonial').ok);assert.equal(courtLifeView(g,'a').grandeur,40);assert.ok(courtAction(g,'a','court-project','arts','p').ok);g.turn=6;tickRoyalCourt(g);assert.equal(courtLifeView(g,'a').collection.length,1);assert.ok(courtLifeView(g,'a').reputation>50);assert.equal(g.factions.a.prestige,6);});
 test('court audience resolves a living petitioner and cannot be repeated immediately',()=>{const g=fixture();assert.ok(courtAction(g,'a','court-audience','').ok);assert.ok(courtLifeView(g,'a').audience);assert.ok(courtAction(g,'a','court-audience-answer','hear').ok);assert.equal(courtLifeView(g,'a').audience,null);assert.equal(courtLifeView(g,'a').reputation,52);assert.equal(courtAction(g,'a','court-audience','').ok,false);});
+
+test('rivals recheck remaining payroll after each renewal, while sovereigns retain their choices',()=>{
+ for(const player of ['a','b']){
+  const g=fixture();
+  g.player=player;
+  g.strategy={plans:{a:{readiness:{reserve:300}}}};
+  assert.ok(courtAction(g,'a','court-appoint','treasurer','p').ok);
+  assert.ok(courtAction(g,'a','court-appoint','envoy','q').ok);
+  g.factions.a.treasury=315;
+  g.turn=3;
+  tickRoyalCourt(g);
+  const offices=g.royalCourt.realms.a.offices;
+  assert.equal(offices.treasurer.paidUntil,6);
+  assert.equal(Boolean(offices.envoy),player==='a');
+  assert.equal(g.factions.a.treasury,player==='a'?285:300);
+ }
+});

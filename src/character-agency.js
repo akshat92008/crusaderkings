@@ -1,3 +1,4 @@
+import {rivalCanSpend} from './campaign-balance.js';
 import {humanControlsRealm,humanControlsCharacter} from './player-career.js';
 // Character-owned political capital, independent ambitions and real wealth transfers.
 import {changeOpinion,personalOpinion} from './chronicle-systems.js';
@@ -729,7 +730,7 @@ function advancePersonal(g,p,peers,rows,council,head){
  if(x.agenda==='seek influence'&&head&&head.id!==p.id&&estate.length&&!council.has(p.id)&&requestVassalPetition(g,r,p.id,estate[0][0],'council').ok){complete(g,p,'seek council office',head.id,1,2);return true;}
  if(x.agenda==='seek influence'&&head&&head.id!==p.id&&!council.has(p.id)&&g.royalCourt?.realms?.[r]&&!humanControlsRealm(g,r)){
   const rc=g.royalCourt.realms[r],f=g.factions[r],busy=new Set(Object.values(rc.offices||{}).map(o=>o.person));
-  if(!busy.has(p.id)&&f?.treasury>=160){
+  if(!busy.has(p.id)&&f&&rivalCanSpend(g,r,55)){
    const role=['treasurer','quartermaster','envoy','archivist','intelligence','physician'].find(k=>!rc.offices?.[k]&&g.turn-(rc.last?.[k]??-120)>=6);
    if(role){rc.offices[role]={person:p.id,appointed:g.turn,paidUntil:g.turn+3};rc.last[role]=g.turn;f.treasury-=55;p.wealth=num(p.wealth)+15;p.prestige=num(p.prestige)+4;complete(g,p,'seek court office',head.id,1,1);note(g,p,p.name+' secured appointment as '+role+'.','office');return true;}
   }

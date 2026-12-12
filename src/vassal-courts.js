@@ -1,3 +1,4 @@
+import {rivalCanSpend} from './campaign-balance.js';
 import {humanControlsRealm,humanControlsCharacter} from './player-career.js';
 import {feudalHierarchy} from './feudal-obligations.js';
 // Landed subjects are autonomous estate managers with personal treasuries, saved petitions, and agendas.
@@ -108,7 +109,10 @@ export function tickVassalCourts(g){
   if(!pendingVassalPetitions(g,x.realm).some(q=>q.id===id)){x.status='lapsed';x.ended=g.turn;continue;}
   if(!humanControlsRealm(g,x.realm)){
    const f=g.factions[x.realm],p=live(g,x.person),est=politicalEstates(g,x.realm,holdingsByRealm.get(x.realm)||[]),row=est.byLord[p.id];
-   const choice=row?.powerful||row?.loyalty<35?'accept':f.treasury>300?'compromise':'reject';
+   const needsSeat=x.kind==='council'&&!Object.values(g.politics.realms[x.realm].council).includes(p.id);
+   const choice=row?.powerful||row?.loyalty<35
+    ? (needsSeat&&!rivalCanSpend(g,x.realm,80)?'reject':'accept')
+    : (f.treasury>300&&rivalCanSpend(g,x.realm,75)?'compromise':'reject');
    if(!resolveVassalPetition(g,x.realm,id,choice).ok)resolveVassalPetition(g,x.realm,id,'reject');
   }else if(g.turn>=x.deadline)resolveVassalPetition(g,x.realm,id,'reject');
  }
