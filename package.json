@@ -1,9 +1,9 @@
 {
-  "name": "crown-of-nations",
+  "name": "reign-1450",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "1450 world grand-strategy sandbox with playable browser WebGL battles",
+  "description": "1450 world grand-strategy sandbox with playable browser 2D regiment battles",
   "scripts": {
     "dev": "node server.mjs",
     "start": "node server.mjs",
@@ -17,7 +17,8 @@
     "audit:capability": "node scripts/generate_capability_report.mjs",
     "build:metadata": "node scripts/generate_build_metadata.mjs",
     "verify:release": "node scripts/verify_release.mjs",
-    "build:battle": "node scripts/build_3d_battle.mjs"
+    "build:preview": "python3 scripts/package_playable.py",
+    "observer": "node scripts/atlas-observer.mjs"
   },
   "license": "MIT",
   "devDependencies": {

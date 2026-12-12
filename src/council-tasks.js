@@ -76,14 +76,22 @@ export function delegateCouncilTasks(g,r=g.player){
  const s=root.realms[r]??={};
  let assigned=0;
  for(const role of Object.keys(COUNCIL_TASKS)){
-  if(s[role])continue;
+  if(s[role]||!(root.byOffice?.[r]?.[role]??root.delegated[r]))continue;
   const task=aiTask(g,r,role);
   if(task&&assignCouncilTask(g,r,role,...task).ok)assigned++;
  }
  return {assigned};
 }
 export function councilTaskAction(g,role,kind,target){
+ if(kind==='toggle-office'&&Object.hasOwn(COUNCIL_TASKS,role)){
+  const root=initCouncilTasks(g);
+  const prefs=(root.byOffice??={})[g.player]??={};
+  prefs[role]=!(prefs[role]??root.delegated[g.player]);
+  if(prefs[role])delegateCouncilTasks(g);
+  return ok(prefs[role]?'Standing orders enabled.':'Existing assignments will finish. No new tasks will start.');
+ }
  if(role==='delegate'){
+  if(g.councilTasks?.byOffice)delete g.councilTasks.byOffice[g.player];
   const root=initCouncilTasks(g);
   root.delegated[g.player]=!root.delegated[g.player];
   if(root.delegated[g.player])delegateCouncilTasks(g,g.player);
@@ -167,7 +175,7 @@ export function tickCouncilTasks(g){const root=initCouncilTasks(g);if(root.lastT
    }
   }
  }
- for(const [r,s] of Object.entries(root.realms)){for(const [role,t] of Object.entries(s)){const c=councilor(g,r,role),d=COUNCIL_TASKS[role]?.[t.kind];if(!d||!c||c.id!==t.person||!councilTaskTargets(g,r,role,t.kind).includes(t.target)){delete s[role];note(g,r,'Council assignment cancelled: councilor or target no longer eligible.');continue;}const ag=councilorAgenda(g,r,role),skill=effectiveCharacterSkill(g,c,d.skill);t.progress+=skill+ag.speedBonus;if(t.progress>=t.required){complete(g,r,t,skill,ag);delete s[role];root.history.unshift({realm:r,role,kind:t.kind,target:t.target,turn:g.turn});root.history=root.history.slice(0,150);note(g,r,c.name+' completed '+d.name.toLowerCase()+'.');}}}if(g.turn%3===0&&g.player&&root.delegated?.[g.player])delegateCouncilTasks(g,g.player);if(g.turn%3!==0)return;for(const r of Object.keys(g.politics.realms)){if(r===g.player||!landed(g,r)||g.factions[r].treasury<260)continue;const s=root.realms[r]??={};for(const role of Object.keys(COUNCIL_TASKS)){if(s[role]||g.factions[r].treasury<260)continue;const task=aiTask(g,r,role);if(task){assignCouncilTask(g,r,role,...task);break;}}}}
+ for(const [r,s] of Object.entries(root.realms)){for(const [role,t] of Object.entries(s)){const c=councilor(g,r,role),d=COUNCIL_TASKS[role]?.[t.kind];if(!d||!c||c.id!==t.person||!councilTaskTargets(g,r,role,t.kind).includes(t.target)){delete s[role];note(g,r,'Council assignment cancelled: councilor or target no longer eligible.');continue;}const ag=councilorAgenda(g,r,role),skill=effectiveCharacterSkill(g,c,d.skill);t.progress+=skill+ag.speedBonus;if(t.progress>=t.required){complete(g,r,t,skill,ag);delete s[role];root.history.unshift({realm:r,role,kind:t.kind,target:t.target,turn:g.turn});root.history=root.history.slice(0,150);note(g,r,c.name+' completed '+d.name.toLowerCase()+'.');}}}if(g.turn%3===0&&g.player&&(root.delegated?.[g.player]||root.byOffice?.[g.player]))delegateCouncilTasks(g,g.player);if(g.turn%3!==0)return;for(const r of Object.keys(g.politics.realms)){if(r===g.player||!landed(g,r)||g.factions[r].treasury<260)continue;const s=root.realms[r]??={};for(const role of Object.keys(COUNCIL_TASKS)){if(s[role]||g.factions[r].treasury<260)continue;const task=aiTask(g,r,role);if(task){assignCouncilTask(g,r,role,...task);break;}}}}
 
 export function councilorAgendaAction(g, role, action = 'investigate') {
  return councilTaskAction(g, role, action.startsWith('agenda-') ? action : 'agenda-' + action);

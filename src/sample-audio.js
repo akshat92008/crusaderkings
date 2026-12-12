@@ -1,10 +1,10 @@
-// Runtime MP3 samples extracted from the supplied audio pack.
-// Only the small decoded samples are loaded; original archives are not streamed.
+// Kenney CC0 recordings, with license notices in assets/audio/sfx.
 export const SAMPLE_FILES=Object.freeze({
- steel:['steel','steel_alt'],hoof:['hoof'],order:['order'],victory:['victory'],defeat:['defeat'],
- click:['order'],seal:['order']
+ steel:['impactMetal_heavy_000','impactMetal_medium_000'],hoof:['footstep_grass_001'],
+ order:['select_001'],victory:['confirmation_002'],defeat:['bong_001'],
+ click:['click_001'],seal:['confirmation_001']
 });
-export const samplePath=id=>'assets/audio/sfx/'+id+'.mp3';
+export const samplePath=id=>'assets/audio/sfx/kenney/'+id+'.ogg';
 const LEVEL={steel:.63,hoof:.48,order:.55,victory:.8,defeat:.8,click:.35,seal:.45};
 const sharedBytes=new Map();
 async function loadBytes(url){

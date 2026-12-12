@@ -180,7 +180,7 @@ export function initPolitics(g,world){
  return p;
 }
 
-export function politicalRevenue(g,realm){return obligationProfile(g,realm).tax*obligationLawModifiers(g,realm).tax;}
+export function politicalRevenue(g,realm,hierarchy){return obligationProfile(g,realm,hierarchy).tax*obligationLawModifiers(g,realm).tax;}
 export function politicalLevy(g,realm){return obligationProfile(g,realm).levy*obligationLawModifiers(g,realm).levy*bloodlineModifiers(g,realm).levyMod;}
 const adults=(a,b)=>a?.age>=18&&b?.age>=18;
 const royalFamily=(p,r)=>{if(!r)return [];const siblings=r.parents.flatMap(id=>p.people[id]?.children||[]).map(id=>live(p,id)).filter(Boolean);return [...new Set([r,...children(p,r),...siblings,...children(p,r).flatMap(c=>children(p,c)),...siblings.flatMap(c=>children(p,c))])].filter(c=>c.realm===r.realm);};

@@ -39,7 +39,7 @@ test('Phase 12: all events map into 3 pacing tiers, curated featured starts exis
   assert.ok(counts.critical > 0 && counts.important > 0 && counts.chronicle > 0, JSON.stringify(counts));
 
   const starts = featuredStartsCatalog();
-  assert.equal(starts.length, 8);
+  assert.equal(starts.length, 12);
   const fids = new Set(world.factions.map(f => f.id));
   for (const s of starts) assert.ok(fids.has(s.id), `Missing featured start ${s.id} in world.json`);
 

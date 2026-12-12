@@ -25,7 +25,8 @@ const RUNTIME_PREFIXES = [
  'assets/branding/',
  'assets/game-art/',
  'assets/hometown/',
- 'assets/battle/0ad/',
+ 'assets/capital/',
+ 'assets/score/',
  'assets/battle/arenas/',
  'assets/battle/characters/',
  'assets/battle/sprites/',
@@ -36,16 +37,12 @@ const RUNTIME_PREFIXES = [
  'assets/audio/sfx/kenney_impact-sounds-LICENSE.txt',
  'assets/audio/sfx/kenney_interface-sounds-LICENSE.txt',
  'assets/terrain/',
- 'assets/characters_3d/ashigaru-foot-soldier-806707.glb',
- 'assets/characters_3d/daimyo-lord-78364a.glb',
- 'assets/characters_3d/LICENSE-Polyfork.txt',
  'assets/icons/Strategy_game_trait_icon_sheet_807567b6.jpg',
  'assets/icons/Character_trait_icon_sheet_fe2300f5.jpg',
  'assets/icons/Medieval_strategy_game_skill_icons_c1080878.jpg',
  'assets/icons/Medieval_political_office_icon_s…_7042e0b0.jpg',
  'assets/icons/Create_historical_strategy_game_…_7e8a58fa.jpg',
  'assets/icons/Medieval_strategy_game_icon_sheet_8967b69f.jpg',
- 'assets/video/Medieval_war_table_map_animation_ac51bb4b.mp4',
  'assets/favicon.svg',
  'assets/court-theme.css',
  'assets/hometown.css',
@@ -83,7 +80,7 @@ export function buildRuntimeManifest() {
  for (const item of RUNTIME_PREFIXES) {
   if (item.endsWith('/')) {
    for (const f of walkFiles(item.slice(0, -1))) {
-    if (!seen.has(f)) { seen.add(f); runtimeFiles.push(f); }
+    if (!/(^|\/)(0ad|packs|sources?|characters_3d)\/|\.(mp3|glb|gltf|zip|7z|blend|psd)$|three-battle|hometown-3d|battlefield-art/i.test(f) && !seen.has(f)) { seen.add(f); runtimeFiles.push(f); }
    }
   } else if (existsSync(item) && statSync(item).isFile()) {
    if (!seen.has(item)) { seen.add(item); runtimeFiles.push(item); }

@@ -1,3 +1,4 @@
+import {groupBy} from './group-by.js';
 import {homeRealm,queueHomeProject,tickHometown,hometownModifiers,homeFoodOutput,homeRecruitmentRequirement,applyCapitalSiegeDamage} from './hometown.js';
 import {invasionReserved} from './invasion-reservations.js';
 import {allocateCommanderName} from './name-pools.js';
@@ -24,6 +25,7 @@ import {heritageModifiers} from './heritage-systems.js';
 import {civicModifiers,civicProvinceUnrest} from './civic-systems.js';
 import {hasTruce,recordCampaignBattle,activeWar} from './political-conflict.js';
 /* Crown of Nations: deterministic, serializable campaign rules. No browser dependencies. */
+import {feudalHierarchy} from './feudal-obligations.js';
 import {politicalRevenue,politicalLevy,reconcilePoliticalHoldings} from './dynastic-politics.js';
 import {initializeKingdomSystems,advanceKingdomSystems,royalDiplomacy,tradeIncome} from './kingdom-depth.js';
 import {militaryDoctrine,startingTroops} from './military-doctrines.js';
@@ -93,13 +95,13 @@ export function empireStats(g,owner,cache=null){
  const xr=crossroadsModifiers(g,owner),lgMod=reignLegacyModifiers(g,owner);
  const landed=p.length>0;
  const ceMod=causalEconomyModifiers(g,owner),cpMod=causalPoliticsModifiers(g,owner),gpMod=greatPowerModifiers(g,owner);
- const tradeRouteIncome=landed?realmTradeRouteIncome(g,owner):0;
+ const tradeRouteIncome=landed?realmTradeRouteIncome(g,owner,cache?.counts):0;
  const trade=landed?(Math.round((tradeIncome(g,owner))*dlcModifiers(g,owner).trade*xr.trade*lgMod.trade*(hometownModifiers(g,owner).trade||1)*cpMod.tradeMod*gpMod.tradeMod)+tradeRouteIncome):0;
  const tradePosts=landed?(tradePostIncome(g,owner)+independentPolityTradeIncome(g,owner)):0;
  const gw=greatWorkModifiers(g,owner),bl=bloodlineModifiers(g,owner),dlcMod=dlcModifiers(g,owner);
  const stewardship=g.kingdom?.courts?.[owner]?.steward||0;
  const homeMod=hometownModifiers(g,owner);
- const rawTaxStack=xr.tax*homeMod.tax*dlcMod.tax*economyModifiers(g,owner).tax*heritageModifiers(g,owner).tax*civicModifiers(g,owner).tax*politicalRevenue(g,owner)*gw.tax*bl.taxMod*ceMod.taxMultiplier*cpMod.taxMod*gpMod.taxMod;
+ const rawTaxStack=xr.tax*homeMod.tax*dlcMod.tax*economyModifiers(g,owner).tax*heritageModifiers(g,owner).tax*civicModifiers(g,owner).tax*politicalRevenue(g,owner,cache?.hierarchy)*gw.tax*bl.taxMod*ceMod.taxMultiplier*cpMod.taxMod*gpMod.taxMod;
  const effectiveTaxMult=softCapTaxMultiplier(rawTaxStack);
  const taxRate=effectiveTaxMult*tax*(1+stewardship*.025+(Math.max(1,f?.tech||1)-1)*.018);
  const taxIncome=landed?Math.round(taxRate*p.reduce((sum,pr)=>sum+provinceTaxBase(g,pr),0)):0;
@@ -160,7 +162,8 @@ export function empireStats(g,owner,cache=null){
   grossFood:Math.round(grossFood),
   foodUpkeep:Math.round(rawFoodDrain),
   troops,
-  population:totalPop
+  population:totalPop,
+  manpower:p.reduce((total,pr)=>total+localManpower(pr),0)
  };
 }
 export function setPolicy(g,key,value){
@@ -207,15 +210,25 @@ export function levyRates(g,realm){
   manpower:politicalLevy(g,realm)*civicModifiers(g,realm).levy*heritageModifiers(g,realm).levy*prosMod*home.recruit
  };
 }
+// Conscription pressure belongs to the district, including after a transfer.
+// Old saves without a muster history start with their full recruiting pool.
+export function localManpower(p){
+ const capacity=Math.max(120,Math.floor((p.population||0)*3));
+ return Math.max(0,capacity-(p.conscripted||0));
+}
 export function recruitmentQuote(g,provinceId,type='infantry',realm=g.player,rates=null){
  const p=g.provinces[provinceId],prices={infantry:110,archers:150,cavalry:240};
  if(!p||!Object.hasOwn(prices,type))return null;
  const terms=rates??levyRates(g,realm);
  if(!terms)return null;
- const reason=homeRecruitmentRequirement(g,provinceId,type);
+ let reason=homeRecruitmentRequirement(g,provinceId,type);
  const cost=Math.round(prices[type]*(type===terms.primary?.82:1)*Math.max(.4,1-(p.buildings.barracks*.06))*terms.cost);
  const count=Math.max(1,Math.round((type==='cavalry'?25:50)*terms.manpower));
- return {available:!reason,reason,cost,count,doctrine:terms.doctrine};
+ const foodCost=Math.ceil(count*.08);
+ const manpower=localManpower(p);
+ if(manpower<count)reason ||= 'Local manpower depleted ('+manpower+' available, '+count+' needed).';
+ if(g.factions[realm].food<foodCost)reason ||= 'Insufficient provisions for new recruits.';
+ return {available:!reason,reason,cost,count,foodCost,manpower,doctrine:terms.doctrine};
 }
 export function recruit(g,provinceId,type='infantry'){
  if(!humanControlsRealm(g,g.player))return {ok:false,msg:'This is a sovereign action, unavailable during a vassal career.'};
@@ -232,7 +245,8 @@ export function raiseRealmLevy(g,realm,provinceId,type,armyId=undefined){
  const local=armiesAt(g,provinceId,realm);
  let a=armyId===undefined?local[0]:local.find(unit=>unit.id===armyId);
  if(armyId&&!a)return {ok:false,msg:'Select a friendly army at the recruiting province.'};
- f.treasury-=cost;
+ f.treasury-=cost;f.food-=quote.foodCost;
+ p.conscripted=(p.conscripted||0)+recruited;
  p.unrest=clamp(p.unrest+(f.policies.levy===2?7:2),0,100);
  if((p.population||0)>5)p.population=Math.max(5,Number((p.population-recruited/2000).toFixed(2)));
  if(!a){
@@ -538,20 +552,29 @@ function resolveRivalCampaigns(g,world){
 
 export function advanceMonth(g,world){
  world=campaignWorld(g,world);
+ const openingRealm=g.player,opening=g.factions[openingRealm];
+ const start=opening&&{gold:opening.treasury,food:opening.food};
  g.turn++;g.month++;if(g.month===12){g.month=0;g.year++;}
  const provsByOwner=new Map(),armiesByOwner=new Map(),fiscal=new Map();
- for(const pr of Object.values(g.provinces)){let arr=provsByOwner.get(pr.owner);if(!arr){arr=[];provsByOwner.set(pr.owner,arr);}arr.push(pr);}
+ const holdings=groupBy(Object.entries(g.politics?.holdings||{}),pair=>pair[1]?.realm);
+ const baronies=groupBy(Object.values(g.feudal?.baronies||{}),b=>b.realm);
+ const counts=Object.create(null);
+ for(const pr of Object.values(g.provinces)){let arr=provsByOwner.get(pr.owner);if(!arr){arr=[];provsByOwner.set(pr.owner,arr);}arr.push(pr);counts[pr.owner]=arr.length;}
  for(const a of Object.values(g.armies)){let arr=armiesByOwner.get(a.owner);if(!arr){arr=[];armiesByOwner.set(a.owner,arr);}arr.push(a);}
  for(const f of Object.values(g.factions)){
   if(f.id==='independent')continue;
   const land=provsByOwner.get(f.id)||[];
-  const s=empireStats(g,f.id,{provs:land,armies:armiesByOwner.get(f.id)||[]});
+  const hierarchy=feudalHierarchy(g,f.id,holdings.get(f.id)||[],baronies.get(f.id)||[]);
+  const s=empireStats(g,f.id,{provs:land,armies:armiesByOwner.get(f.id)||[],hierarchy,counts});
   fiscal.set(f.id,{balance:s.balance,foodDelta:s.foodDelta,taxRate:s.taxRate,upkeep:s.upkeep});
   f.treasury=Math.round(f.treasury+s.balance);
   f.food=clamp(Math.round(f.food+s.foodDelta),-1000,50000);
   let avgUnrest=0;const homeOrder=hometownModifiers(g,f.id).order,cpUnrest=causalPoliticsModifiers(g,f.id).unrestMod,ceUnrest=causalEconomyModifiers(g,f.id).unrestDelta;
   const winterNow=isWinterMonth(g.month);
   for(const p of land){
+   if(p.conscripted>0&&!occupation(g,p.id)&&f.food>=0){
+    p.conscripted=Math.max(0,p.conscripted-Math.max(3,Math.floor(p.population/12)));
+   }
    // Realistic 15th-century logistic carrying-capacity demographic growth (~1.4x-1.85x over 100 years).
    if(g.turn%6===0){
     const carryingCap=clamp(36+(p.development||1)*14+(p.buildings.farm||0)*24,24,360);
@@ -568,7 +591,7 @@ export function advanceMonth(g,world){
    }
    const adjust= (f.policies.tax===2?2:f.policies.tax===0?-2:0)+(f.policies.levy===2?1:0)-(f.policies.tolerance===2?2:f.policies.tolerance===0?-1:0)-(p.buildings.farm>0?1:0)-(p.unrest>0&&f.policies.tax<=1&&f.policies.levy<=1&&f.food>=0?.5:0);
    p.unrest=clamp(p.unrest+adjust+civicProvinceUnrest(g,f.id,p.id)+cpUnrest*0.35+ceUnrest*0.25-homeOrder+(f.food<0?4:0),0,100);avgUnrest+=p.unrest;
-   if(land.length>1&&!occupation(g,p.id)&&p.unrest>=93 && rand(g)<.13){transferProvince(g,p.id,'independent');makeLog(g,`Revolt! Province ${p.id} broke from ${f.name}.`);}
+   if(land.length>1&&!occupation(g,p.id)&&p.unrest>=93 && rand(g)<.13){transferProvince(g,p.id,'independent');counts[f.id]--;makeLog(g,`Revolt! Province ${p.id} broke from ${f.name}.`);}
   }
   const provinces=Math.max(1,s.provinces);f.stability=clamp(f.stability+Math.sign(52-avgUnrest/provinces)*.6-(f.treasury<0?3:0)-(f.food<0?2:0),0,100);
   if(f.treasury<0&&rand(g)<.14){f.legitimacy=clamp(f.legitimacy-3,0,100);}
@@ -592,6 +615,14 @@ export function advanceMonth(g,world){
  tickTreatySystem(g,world);
  tickOperationalWarfare(g,world);
  tickUnifiedAiPlanner(g,world);
+ // Reconcile the forecast with all later council, construction and war transactions.
+ if(start&&openingRealm===g.player){
+  const flow=fiscal.get(openingRealm);
+  const closing=g.factions[openingRealm];
+  if(flow)g.monthClose={realm:openingRealm,turn:g.turn,
+   gold:{opening:start.gold,regular:flow.balance,other:closing.treasury-start.gold-flow.balance,closing:closing.treasury},
+   food:{opening:start.food,regular:flow.foodDelta,other:closing.food-start.food-flow.foodDelta,closing:closing.food}};
+ }
  recordTreasury(g);
  return g;
 }

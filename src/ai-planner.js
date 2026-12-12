@@ -1,3 +1,4 @@
+import {groupBy} from './group-by.js';
 /**
  * Reign 1450 — Unified Strategic AI Goal Planner & Shared Consequence Forecast API.
  * Both AI and Player UI query forecastActionConsequences() so decisions evaluate
@@ -222,10 +223,11 @@ export function tickUnifiedAiPlanner(g, world) {
   ap.lastTick = g.turn;
 
   if (g.turn % 6 !== 0) return ap;
+  const provincesByOwner=groupBy(Object.values(g.provinces||{}),p=>p.owner);
 
   for (const [rid, f] of Object.entries(g.factions || {})) {
     if (!f || rid === 'independent' || rid === g.player) continue;
-    const owned = Object.values(g.provinces || {}).filter(p => p.owner === rid);
+    const owned = provincesByOwner.get(rid)||[];
     if (!owned.length) continue;
 
     const plan = planRealmStrategy(g, world, rid);

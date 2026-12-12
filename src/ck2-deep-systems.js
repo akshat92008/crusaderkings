@@ -3197,8 +3197,15 @@ export function tickDeepSystems(g, world = null) {
  tickDeJureDrift(g, world, { fromTick: true });
  spreadEpidemics(g, world);
 
+ // Group the current titles once. The index expires with this monthly pass.
+ const titleIndex = new Map(), provinceCounts = new Map();
+ for(const title of Object.values(g.feudal?.titles||{})){
+  if(!titleIndex.has(title.realm))titleIndex.set(title.realm,[]);
+  titleIndex.get(title.realm).push(title);
+ }
+ for(const p of Object.values(g.provinces))provinceCounts.set(p.owner,(provinceCounts.get(p.owner)||0)+1);
  for (const realm of Object.keys(g.politics?.realms || {})) {
-  const strain = governanceStrain(g, realm);
+  const strain = governanceStrain(g, realm, titleIndex.get(realm)||[],provinceCounts.get(realm)||0);
   d.governanceStrain[realm] = strain;
   if (quarterly && strain.active) {
    const f = g.factions?.[realm];
@@ -3330,7 +3337,7 @@ export function tickDeJureDrift(g, world = null, opts = {}) {
  return drifted;
 }
 
-export function governanceStrain(g, realm) {
+export function governanceStrain(g, realm, realmTitles=null, count=null) {
  ensureDeepSystems(g);
  if (!realm || realm === 'independent' || !g.politics?.realms?.[realm]) {
   return { active: false, vassalCount: 0, limit: 20, excess: 0, delegatedCount: 0, provinceCount: 0, taxPenalty: 0, taxMultiplier: 1, loyaltyPenalty: 0, severity: 0 };
@@ -3343,9 +3350,9 @@ export function governanceStrain(g, realm) {
  const directVassals = new Set();
  let delegatedCount = 0;
  const titles = g.feudal?.titles || {};
- const hasFeudalTitles = Object.keys(titles).some(k => titles[k]?.realm === realm);
- if (hasFeudalTitles) {
-  for (const t of Object.values(titles)) {
+ const localTitles=realmTitles??Object.values(titles).filter(t=>t.realm===realm);
+ if (localTitles.length) {
+  for (const t of localTitles) {
    if (t.realm !== realm || !t.holder || t.holder === rId) continue;
    if (['duchy', 'kingdom', 'regional', 'crown'].includes(t.feudalTier || t.tier)) {
     if (!t.deFactoLiege || t.deFactoLiege === rId) directVassals.add(t.holder);
@@ -3362,7 +3369,7 @@ export function governanceStrain(g, realm) {
    }
   }
  }
- const provinceCount = ownedProvinces(g, realm).length;
+ const provinceCount = count??ownedProvinces(g, realm).length;
  const excess = Math.max(0, directVassals.size - limit);
  const taxPenalty = excess > 0 ? clamp(Number((excess * 0.025).toFixed(3)), 0, 0.45) : 0;
  const loyaltyPenalty = excess > 0 ? Math.min(18, Math.ceil(excess * 0.75)) : 0;

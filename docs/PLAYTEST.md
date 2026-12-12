@@ -1,0 +1,20 @@
+# Reign 1450 | Private playtest
+
+Extract the complete archive before launching. The browser preview runs locally with Python 3.8 or newer. It requires no account or online game service.
+
+- On macOS, open Play.command or run `python3 launch.py` from the extracted folder.
+- On Windows, open Play.bat or run `py -3 launch.py` in that folder.
+- Use Demo.command or Demo.bat for the 1450–1480 preview. The four starts are Vijayanagara, France, the Ottomans and Ming. The full preview retains the other campaigns. The demo uses a different port so browser saves remain separate.
+- Keep the terminal open while playing. Press Ctrl+C there to stop the server. Opening index.html directly will prevent the game from loading its campaign data.
+
+## Playtest route
+
+Start Vijayanagara. Open the capital and switch the Steward to Auto. Advance a month and check the construction queue. The Steward leaves 300 gold and 50 food in reserve. The council offers separate standing orders for each office. Existing assignments finish when you switch back to manual.
+
+In a practice battle, choose a deployment, select a regiment and place it on a free tile. Try keeping cavalry in reserve. Begin the attack, use a regiment order, or use Auto-resolve during deployment to run the same simulation without waiting for animation. Export your campaign before clearing browser storage.
+
+## Build status
+
+This is an internal browser build. The Electron wrapper is included as source. Signed Windows and macOS installers are outstanding. The build uses generated capital art and a synthesized score. No commercial clearance is claimed for the existing art collection. The historical asset register covers older versions and includes files deliberately excluded from this build. The current contents and hashes appear in www/data/runtime-asset-manifest.json.
+
+Commercial release requires a successful long-run balance and timing test, visual and input testing on the target machines, an asset review and external playtests. No public release has been made.

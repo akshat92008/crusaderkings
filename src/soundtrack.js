@@ -1,16 +1,7 @@
-// User-supplied Crown of Nations score. No network requests until audio is unlocked.
-const root='assets/audio/music/';
-const path=id=>root+id+'.mp3';
-export const SOUNDTRACK=Object.freeze({
- menu:['main_theme','main_theme_alt'],
- europe:['campaign_europe','main_theme_alt','main_theme'],
- india:['campaign_india','main_theme_alt','main_theme'],
- eastAsia:['campaign_east_asia','main_theme_alt','main_theme'],
- general:['main_theme_alt','main_theme'],
- war:['warfare_1','warfare_2'],
- intrigue:['intrigue_1','intrigue_2'],
- succession:['succession_1','succession_2']
-});
+// Original synthesized score, reproducible with scripts/render-score.py.
+const path=id=>'assets/score/'+id+'.ogg';
+export const SOUNDTRACK=Object.freeze(Object.fromEntries(
+ ['menu','europe','india','eastAsia','general','war','intrigue','succession'].map(key=>[key,key==='war'?['war','intrigue']:[key]])));
 const indian=new Set('delhi vijayanagara bahmani gujarat malwa bengal mewar jaipur kashmir sindh orissa nepal'.split(' '));
 const east=new Set('ming joseon ashikaga ayutthaya dai-viet majapahit malacca lanxang sunda tibet oirats'.split(' '));
 const european=new Set('england france scotland brittany castile aragon portugal burgundy imperial poland muscovy novgorod kalmar genoa venice cyprus hungary lithuania'.split(' '));

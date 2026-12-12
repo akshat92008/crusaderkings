@@ -5,59 +5,28 @@ import path from 'node:path';
 import { readFileSync } from 'node:fs';
 import { BATTLE_PRESETS, REGIMENT_ROLE_GUIDE, arrangeCardArmy, stepCardBattle, cardBattleOutcome, cardCounter, moveCard } from '../src/simple-card-battle.js';
 import { stepField, triggerRallyHorn, ensureTacticalStats } from '../src/field-tactics.js';
-import { detailedRegionalFamilyForRealm, regionalFamilyForRealm, regionalAliasFallback, GRAPHICS_PRESETS } from '../src/three-battle-scene.js';
+import {spriteCultureGroup} from '../src/game-art.js';
 import { renderEconomy, renderCharacter, renderDiplomacyFacing, renderCouncilDirectory } from '../src/kingdom-ui.js';
 import { renderRoyalEconomy } from '../src/ui/royal-economy.js';
 import { createGame } from '../src/simulation.js';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const world = JSON.parse(readFileSync(new URL('../data/world.json', import.meta.url)));
-const manifest = JSON.parse(readFileSync(new URL('../assets/battle/0ad/manifest.json', import.meta.url)));
+const manifest = JSON.parse(readFileSync(new URL('../assets/battle/sprites/manifest.json', import.meta.url)));
 const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 
-const EXPECTED_FAMILIES = [
-  'western_europe', 'eastern_europe', 'northern_europe', 'byzantine',
-  'ottoman', 'persia', 'north_india', 'south_india',
-  'china', 'japan', 'southeast_asia', 'steppe',
-  'africa', 'mesoamerica', 'andean'
-];
-
-test('Phase 3 & 6 V2.0: 15 regional families + environment GLBs exist on disk with valid glTF headers and mounted cavalry', () => {
-  const uniquePaths = new Set();
-  for (const fam of [...EXPECTED_FAMILIES, 'india', 'east_asia', 'europe', 'environment']) {
-    const entry = manifest.families[fam];
-    assert.ok(entry && entry.roles && Object.keys(entry.roles).length >= 7, `Missing roles for ${fam}`);
-    for (const [role, info] of Object.entries(entry.roles)) {
-      const fullPath = path.join(ROOT, info.path);
-      assert.ok(fs.existsSync(fullPath), `Missing GLB file: ${info.path}`);
-      const hdr = fs.readFileSync(fullPath).subarray(0, 4).toString('utf8');
-      assert.equal(hdr, 'glTF', `Corrupt glTF header at ${info.path}`);
-      uniquePaths.add(info.path);
-    }
-    if (fam !== 'environment') {
-      assert.ok(entry.roles.cavalry?.mounted, `${fam} cavalry must use mounted GLB (no primitive box horse fallback)`);
-    }
+test('All regional army sprite sheets exist, decode as WebP and include mounted units',()=>{
+ const cultures=manifest.cultures;
+ assert.ok(Object.keys(cultures).length>=13);
+ for(const family of Object.values(cultures)){
+  assert.ok(family.cavalry&&family.infantry&&family.archers&&family.commander);
+  for(const item of Object.values(family)){
+   const bytes=readFileSync(path.join(ROOT,item.url));
+   assert.equal(bytes.toString('ascii',8,12),'WEBP',item.url);
+   assert.ok(item.frames>=2&&item.frameW>0&&item.frameH>0);
   }
-  assert.ok(uniquePaths.size >= 70, `Expected >= 70 unique GLBs in expanded V2.0 library, found ${uniquePaths.size}`);
-  assert.equal(detailedRegionalFamilyForRealm('vijayanagara'), 'south_india');
-  assert.equal(detailedRegionalFamilyForRealm('delhi'), 'north_india');
-  assert.equal(detailedRegionalFamilyForRealm('france'), 'western_europe');
-  assert.equal(detailedRegionalFamilyForRealm('poland'), 'eastern_europe');
-  assert.equal(detailedRegionalFamilyForRealm('denmark'), 'northern_europe');
-  assert.equal(detailedRegionalFamilyForRealm('byzantium'), 'byzantine');
-  assert.equal(detailedRegionalFamilyForRealm('ottomans'), 'ottoman');
-  assert.equal(detailedRegionalFamilyForRealm('ming'), 'china');
-  assert.equal(detailedRegionalFamilyForRealm('ashikaga'), 'japan');
-  assert.equal(detailedRegionalFamilyForRealm('ayutthaya'), 'southeast_asia');
-  assert.equal(detailedRegionalFamilyForRealm('horde'), 'steppe');
-  assert.equal(detailedRegionalFamilyForRealm('ethiopia'), 'africa');
-  assert.equal(detailedRegionalFamilyForRealm('aztec'), 'mesoamerica');
-  assert.equal(detailedRegionalFamilyForRealm('inca'), 'andean');
-  assert.equal(regionalFamilyForRealm('vijayanagara'), 'india');
-  assert.equal(regionalFamilyForRealm('ming'), 'east_asia');
-  assert.equal(regionalFamilyForRealm('ottomans'), 'persia');
-  assert.equal(regionalFamilyForRealm('france'), 'europe');
-  assert.deepEqual(Object.keys(GRAPHICS_PRESETS).sort(), ['high', 'low', 'medium']);
+ }
+ for(const realm of ['france','ming','vijayanagara','ottomans','poland','delhi','inca','ashikaga'])assert.ok(cultures[spriteCultureGroup(realm)],realm);
 });
 
 test('Phase 7 V2.0: Tactical siege showcase is hidden from campaign UI and Mod Asset Legal Audit exists', () => {

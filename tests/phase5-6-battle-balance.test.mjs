@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { stepCardBattle, cardBattleOutcome, arrangeCardArmy } from '../src/simple-card-battle.js';
-import { regionalFamilyForRealm } from '../src/three-battle-scene.js';
+import {spriteCultureGroup} from '../src/game-art.js';
 import { fieldAtmosphere } from '../src/field-atmosphere.js';
 import { terrainHeight } from '../src/field-tactics.js';
 
-const manifest0ad = JSON.parse(readFileSync(new URL('../assets/battle/0ad/manifest.json', import.meta.url)));
+const manifestSprites = JSON.parse(readFileSync(new URL('../assets/battle/sprites/manifest.json', import.meta.url)));
 
 function makeGroup(id, side, type, troopCount, opts = {}) {
   return {
@@ -83,13 +83,13 @@ test('Phase 5: commander rout causes bounded local morale shock without global c
   assert.ok(!nearAlly.routed);
 });
 
-test('Phase 6: all 4 launch regional 0 A.D. families & 8 battle biomes resolve cleanly', () => {
+test('Phase 6: all 4 launch regional sprite families & 8 battle biomes resolve cleanly', () => {
   assert.deepEqual(
-    ['vijayanagara', 'ming', 'ottomans', 'france'].map(regionalFamilyForRealm),
-    ['india', 'east_asia', 'persia', 'europe']
+    ['vijayanagara', 'ming', 'ottomans', 'france'].map(spriteCultureGroup),
+    ['southindia', 'ming', 'ottoman', 'europe_west']
   );
-  for (const fam of ['india', 'east_asia', 'persia', 'europe']) {
-    const roles = manifest0ad.families[fam]?.roles;
+  for (const fam of ['southindia', 'ming', 'ottoman', 'europe_west']) {
+    const roles = manifestSprites.cultures[fam];
     assert.ok(roles && Object.keys(roles).length >= 6, `missing roles for ${fam}`);
     assert.ok(roles.cavalry, `missing cavalry for ${fam}`);
   }

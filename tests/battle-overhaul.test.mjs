@@ -17,7 +17,7 @@ import {
 import {packActiveRegiments} from '../src/field-forces.js';
 import {terrainVisualProps, terrainGroundGrid} from '../src/field-scenery.js';
 import {projectileTrail, unitBadgeLabel} from '../src/field-visuals.js';
-import {BattleGame, CanvasFallback} from '../src/battle.js';
+import {BattleGame} from '../src/battle.js';
 import {BattleMusic, CampaignAudio, FieldAudio, browserCampaignAudio} from '../src/field-audio.js';
 
 function makeUnit(id, side, type, x, z, extra = {}) {
@@ -84,6 +84,8 @@ function makeMockAudioContext() {
 function makeMock2dCanvas(w = 900, h = 600) {
   const ops = [];
   const ctx2d = {
+    createLinearGradient(){return {addColorStop(){}}},createRadialGradient(){return {addColorStop(){}}},
+    ellipse(){},quadraticCurveTo(){},scale(){},translate(){},drawImage(){},
     fillStyle: '',
     strokeStyle: '',
     lineWidth: 1,
@@ -386,8 +388,8 @@ test('BattleGame packs zero-troop regiments cleanly, handles click-select/target
     }
   );
 
-  assert.equal(battle.rendererMode, 'software');
-  assert.ok(battle.ctx instanceof CanvasFallback);
+  assert.equal(battle.rendererMode, 'banner');
+  assert.ok(battle.ctx.isBannerRenderer);
 
   const attackers = battle.groups.filter(g => g.side === 'attacker');
   const defenders = battle.groups.filter(g => g.side === 'defender');
@@ -447,10 +449,10 @@ test('BattleGame packs zero-troop regiments cleanly, handles click-select/target
   assert.ok(p2.morale > 40);
   assert.equal(battle.rallyHorn('attacker').ok, false);
 
-  // Render 3D CanvasFallback + 2D Tactical Overlay safely
+  // Render 2D banners safely
   battle.render();
   assert.ok(canvas.ops.length > 10);
-  assert.ok(overlay.ops.some(op => op[0] === 'fillText' && String(op[1]).startsWith(unitBadgeLabel(p2))));
+  assert.ok(canvas.ops.some(op => op[0] === 'fillText' && op[1] === (p2.profile?.name||p2.type)+' · '+Math.round(p2.troops)));
 
   battle.stop();
 });

@@ -355,7 +355,7 @@ function recruitForCampaign(g,realm,holdings,armies,plan,reserve,forecast,urgent
  const f=g.factions[realm],native=armies.filter(a=>!a.contingent),armySize=native.reduce((n,a)=>n+size(a),0);
  const base=aiRecruitmentBudget({treasury:f.treasury,food:f.food,population:holdings.reduce((n,p)=>n+p.population,0),
   armySize,goal:plan?.goal,personality:plan?.profile,provinces:holdings.length});
- if(!base||forecast.foodDelta<0&&f.food+forecast.foodDelta*4<35)return;
+ if(!base||armySize>=70&&forecast.foodDelta<0&&f.food+forecast.foodDelta*4<35)return;
  const role=militaryDoctrine(f);
  const types=['infantry','archers','cavalry'];
  const totalByType=types.map(t=>native.reduce((n,a)=>n+(a[t]||0),0));
@@ -371,7 +371,7 @@ function recruitForCampaign(g,realm,holdings,armies,plan,reserve,forecast,urgent
  const candidates=(canRaiseNew?available:available.filter(p=>occupied.has(p.id))).sort((a,b)=>
   Number(b.id===staging)-Number(a.id===staging)||Number(occupied.has(b.id))-Number(occupied.has(a.id))||
   (b.buildings.barracks||0)-(a.buildings.barracks||0)||a.unrest-b.unrest||b.population-a.population||a.id.localeCompare(b.id)).slice(0,6);
- const orders=urgent&&f.treasury>reserve+370?2:1;
+ const orders=Math.min(4,1+Math.floor(Math.max(0,f.treasury-reserve)/(urgent?370:750)));
  let filled=armySize;
  for(let n=0;n<orders&&filled<base.target;n++){
   const rates=levyRates(g,realm);
@@ -383,7 +383,7 @@ function recruitForCampaign(g,realm,holdings,armies,plan,reserve,forecast,urgent
     const q=recruitmentQuote(g,p.id,type,realm,rates);
     if(!q?.available||f.treasury-q.cost<reserve)continue;
     const futureUpkeep=q.count*.08*4;
-    if(f.treasury-q.cost+Math.min(0,forecast.balance*4)-futureUpkeep<100)continue;
+    if(armySize>=70&&f.treasury-q.cost+Math.min(0,forecast.balance*4)-futureUpkeep<100)continue;
     const gap=role.mix[i]*Math.max(1,filled+q.count)-totalByType[i];
     const score=(q.count/q.cost)*70+Math.max(-16,Math.min(16,gap*.12))+(p.id===staging?20:unit?9:0)-p.unrest*.16;
     if(!best||score>best.score)best={p,unit,type,i,score};
@@ -529,6 +529,9 @@ function aiMonthly(g,world,fiscal){
   if(!armiesByOwner.has(a.owner))armiesByOwner.set(a.owner,[]);
   armiesByOwner.get(a.owner).push(a);
  }
+ const quarterly=g.turn%3===0;
+ const nearby=new Set();
+ for(const p of provsByOwner.get(g.player)||[])for(const id of provMap.get(p.id)?.neighbors||[])nearby.add(g.provinces[id]?.owner);
  const wars=Object.values(g.conflict?.wars||{}).filter(w=>w.status==='active');
  const officers=new Map(),commissioned=new Set(Object.values(g.military?.armies||{}).map(m=>m.commander).filter(Boolean));
  for(const person of Object.values(g.politics?.people||{})){
@@ -545,6 +548,14 @@ function aiMonthly(g,world,fiscal){
   const plan=strategicPlan(g,realm),goal=plan?.goal;
   const atWar=wars.some(w=>w.attacker===realm||w.defender===realm);
   const urgent=atWar||goal==='conquer'||goal==='defend';
+  const depleted=!(armiesByOwner.get(realm)||[]).some(a=>!a.contingent&&size(a)>=70);
+  if(!quarterly){
+   if(depleted||atWar||land.length>=8||nearby.has(realm)||['france','ming','ottomans','vijayanagara'].includes(realm)){
+    const flow=fiscal?.get(realm)??{balance:0,foodDelta:0};
+    recruitForCampaign(g,realm,land,armiesByOwner.get(realm)||[],plan,depleted?100:250,flow,urgent);
+   }
+   continue;
+  }
   const forecast=fiscal?.get(realm)??{balance:0,foodDelta:0};
   const reserve=Math.max(180,urgent?300:180)+Math.max(0,-forecast.balance*3);
   const all=armiesByOwner.get(realm)||[];
@@ -572,7 +583,7 @@ function aiMonthly(g,world,fiscal){
     fundCompetitivePlan(g,world,realm,land,all,plan,revised,atWar,provMap,provsByOwner);
    }
   }else{
-   if(urgent||g.turn%6===0||all.every(a=>a.contingent||size(a)<70))recruitForCampaign(g,realm,land,all,plan,reserve,forecast,urgent);
+   recruitForCampaign(g,realm,land,all,plan,reserve,forecast,urgent);
    investInProvince(g,world,realm,plan,land,reserve,forecast,provMap);
   }
   const target=g.provinces[plan?.objective?.province];
@@ -607,7 +618,7 @@ export function advanceKingdomSystems(g,world,fiscal){
  initializeKingdomSystems(g,world);
  // Trade is already included in the campaign balance.
  tickStrategy(g,world);
- if(g.turn%3===0)aiMonthly(g,world,fiscal);
+ aiMonthly(g,world,fiscal);
  tickPolitics(g,world);tickAuthority(g);tickVassalCourts(g);tickEstateConflicts(g,world);tickCouncilTasks(g);tickConflict(g,world);world=campaignWorld(g,world);tickCivic(g,world);tickHeritage(g,world);tickEconomy(g,world);tickTradeRoutes(g);tickEconomicDilemmas(g);tickMilitary(g,world);tickCampaignWar(g,world);tickNaval(g,world);tickChronicles(g,world);tickStoryFlags(g);tickHeirEducation(g);tickAgency(g);tickFeudal(g,world);tickIdentity(g,world);tickIntrigue(g,world,removePoliticalCharacter);tickInstitutions(g);tickDiplomacy(g,world);tickLiving(g,world,removePoliticalCharacter);tickExpanded(g,world);tickCapitalEvents(g,world);tickChaosEvents(g,world);tickLandless(g,world);tickPersonalUnions(g);reconcileCareer(g);
  const incoming=progressEnemyInvasions(g,world);
  if(incoming?.status==='ready'&&incoming.readyTurn===g.turn)

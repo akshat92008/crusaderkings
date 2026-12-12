@@ -82,11 +82,11 @@ function ownedProvinceCounts(g){
  return counts;
 }
 
-export function routeStatus(g,routeId){
+export function routeStatus(g,routeId,ownerCounts=null){
  const route=HISTORICAL_TRADE_ROUTES.find(r=>r.id===routeId);
  if(!route)return null;
  const tr=initTradeRoutes(g);
- const counts=ownedProvinceCounts(g);
+ const counts=ownerCounts??ownedProvinceCounts(g);
  const activeNodes=route.nodes.filter(nid=>(counts[nid]||0)>0&&g.factions?.[nid]);
  const totalWeight=activeNodes.reduce((sum,nid)=>{
   const repBonus=MERCHANT_REPUBLICS.has(nid)?1.45:1;
@@ -123,13 +123,15 @@ export function realmTradeRoutes(g,realm){
  return out;
 }
 
-export function realmTradeRouteIncome(g,realm){
+export function realmTradeRouteIncome(g,realm,ownerCounts=null){
  if(!realm||realm==='independent')return 0;
- if(!Object.values(g.provinces||{}).some(pr=>pr?.owner===realm))return 0;
+ const counts=ownerCounts??ownedProvinceCounts(g);
+ if(!counts[realm])return 0;
  const tr=initTradeRoutes(g);
  let total=0;
  for(const route of HISTORICAL_TRADE_ROUTES){
-  const st=routeStatus(g,route.id);
+  if(!route.nodes.includes(realm))continue;
+  const st=routeStatus(g,route.id,counts);
   if(st?.shares?.[realm])total+=st.shares[realm].monthlyGold;
  }
  // Add raiding siphon from active blockades run by this realm

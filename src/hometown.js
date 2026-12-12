@@ -56,7 +56,9 @@ const branches=[
 ['mining','Iron extraction','iron','iron'],['metallurgy','Metalworking','forge','military'],['infantry','Infantry doctrine','barracks','recruit'],['archery','Archery training','archery','military'],['cavalry','Mounted warfare','stable','recruit'],
 ['siege','Siege engineering','workshop','siege'],['gunpowder','Gunpowder engineering','foundry','military'],['trade','Commerce','market','tax'],['finance','Royal finance','tradehall','tax'],['storage','Storage logistics','granary','storage'],
 ['fortification','Defensive engineering','fort','defense'],['medicine','Medicine','apothecary','order'],['administration','Administration','palace','tax'],['education','Scholarship','school','research'],['engineering','Civil engineering','watermill','research']];
-export const HOME_RESEARCH=Object.fromEntries(branches.map(([id,name,building,effect])=>[id,{id,name,building,effect}]));
+// Preserve existing technologies while routing research through the compact catalog.
+const facilities={well:'farm',mill:'granary',lumber:'house',quarry:'iron',workshop:'forge',apothecary:'chapel',school:'university',watermill:'foundry'};
+export const HOME_RESEARCH=Object.fromEntries(branches.map(([id,name,building,effect])=>[id,{id,name,building:facilities[building]||building,effect,legacyBuilding:building}]));
 const materials=['wood','stone','iron'];
 export function homeRealm(g,r=g.player){return g.hometown?.realms?.[r]||null;}
 export function homeLevel(g,p,k){const pr=g.provinces?.[p];return !pr?0:integer(LEGACY.has(k)?pr.buildings?.[k]:g.hometown?.buildings?.[p]?.[k]);}
@@ -345,7 +347,7 @@ export function homeProjectQuote(g,world,realm,type,key,p,knownTotals=null){cons
  let target,cost,months,name;const f=g.factions[realm];
  if(type==='town'){if(h.level>=10)return no('Maximum Town Hall level.');p=cap;key='town';target=h.level+1;name='Town Hall';cost=220*target;months=2+Math.floor(target/2);}
  else if(type==='building'){const d=HOME_BUILDINGS[key];if(!d||!permitted(g,p,realm))return no('Select a controlled province and valid building.');target=homeLevel(g,p,key)+1;if(h.level<d.unlock||target>h.level||target>10)return no('Upgrade Town Hall first or maximum level reached.');name=d.name;cost=d.cost*target;months=1+Math.floor(target/3);}
- else if(type==='research'){const d=HOME_RESEARCH[key];if(!d)return no('Unknown research.');p=cap;target=researchLevel(h,key)+1;name=technologyName(key,target);if(target>10)return no('All ten technologies researched.');if(target>h.level||homeLevel(g,cap,d.building)<Math.ceil(target/2))return no('Requires Town Hall level '+target+' and '+HOME_BUILDINGS[d.building].name+' level '+Math.ceil(target/2)+'.');cost=100*target;months=2+Math.floor(target/3);}
+ else if(type==='research'){const d=HOME_RESEARCH[key];if(!d)return no('Unknown research.');p=cap;target=researchLevel(h,key)+1;name=technologyName(key,target);if(target>10)return no('All ten technologies researched.');if(target>h.level||Math.max(homeLevel(g,cap,d.building),homeLevel(g,cap,d.legacyBuilding))<Math.ceil(target/2))return no('Requires Town Hall level '+target+' and '+HOME_BUILDINGS[d.building].name+' level '+Math.ceil(target/2)+'.');cost=100*target;months=2+Math.floor(target/3);}
  else return no('Unknown project.');
  if(h.queue.some(q=>q.type===type&&q.key===key&&q.province===p))return no('Already queued.');
  if(h.queue.length>=500)return no('Construction queue is full.');
@@ -363,9 +365,24 @@ export function queueHomeProject(g,world,r,type,key,p){const h=active(g,r),q=hom
 export function bulkHomePreview(g,world,key){const h=active(g,g.player),f=g.factions[g.player],sum={gold:0,food:0,wood:0,stone:0,iron:0};if(!h||!f||!HOME_BUILDINGS[key])return {count:0,skipped:0,sum};let count=0,skipped=0;const funds={gold:f.treasury,food:f.food,...h.stock};for(const p of Object.values(g.provinces).filter(p=>p.owner===g.player).sort((a,b)=>a.id.localeCompare(b.id))){const q=homeQuote(g,world,'building',key,p.id);if(!q.ok||count+h.queue.length>=500||Object.keys(sum).some(k=>sum[k]+q.price[k]>funds[k])){skipped++;continue;}count++;for(const k of Object.keys(sum))sum[k]+=q.price[k];}return {count,skipped,sum};}
 export function bulkHome(g,world,key){const h=active(g,g.player);if(!h||!humanControlsRealm(g,g.player)||!HOME_BUILDINGS[key])return no('Invalid bulk construction.');let count=0,skipped=0;for(const p of Object.values(g.provinces).filter(p=>p.owner===g.player).sort((a,b)=>a.id.localeCompare(b.id))){const result=queueHome(g,world,'building',key,p.id);if(result.ok)count++;else skipped++;}return count?ok(count+' provinces queued; '+skipped+' skipped (cost, control, prerequisites or existing project).'):no('No eligible affordable provinces.');}
 export function cancelHome(g,id){const h=active(g,g.player);if(!h||!humanControlsRealm(g,g.player))return no('Not authorized.');const i=h.queue.findIndex(q=>q.id===Number(id));if(i<0)return no('Project not found.');const q=h.queue[i];if(q.started)return no('Construction has started; cannot cancel.');changeFunds(g,g.player,q,1);h.queue.splice(i,1);return ok('Queued project cancelled and refunded.');}
-export function homePositions(g,p,h){const pending=new Set(h.queue.filter(q=>q.type==='building'&&q.province===p).map(q=>q.key));const built=Object.keys(HOME_BUILDINGS).filter(k=>homeLevel(g,p,k)>0||pending.has(k)),used=new Set([27]),spots={};for(const k of built){const v=h.positions[k];if(Number.isInteger(v)&&v>=0&&v<64&&!used.has(v)){spots[k]=v;used.add(v);}}for(const k of built)if(spots[k]===undefined){const slot=Array.from({length:64},(_,i)=>i).find(i=>!used.has(i));if(slot!==undefined){spots[k]=slot;used.add(slot);}}return spots;}
-export function placeHome(g,world,key,slot){const h=active(g,g.player),p=homeCapital(g,world);slot=Number(slot);if(!h||!humanControlsRealm(g,g.player)||!HOME_BUILDINGS[key]||!Number.isInteger(slot)||slot<0||slot>=64||slot===27)return no('Select a valid building and empty plot.');if(Object.entries(homePositions(g,p,h)).some(([k,v])=>k!==key&&v===slot))return no('Plot occupied.');if(!homeLevel(g,p,key)&&!h.queue.some(q=>q.type==='building'&&q.key===key&&q.province===p)){const q=queueHome(g,world,'building',key,p);if(!q.ok)return q;}h.positions[key]=slot;return ok('Building plot reserved.');}
-export function moveHome(g,world,key,slot){const h=active(g,g.player),p=homeCapital(g,world);slot=Number(slot);if(!h||!humanControlsRealm(g,g.player)||!HOME_BUILDINGS[key]||!homeLevel(g,p,key)||!Number.isInteger(slot)||slot<0||slot>=64||slot===27)return no('Invalid building placement.');if(Object.entries(homePositions(g,p,h)).some(([k,v])=>k!==key&&v===slot))return no('Plot occupied.');h.positions[key]=slot;return ok('Building moved.');}
+export const CAPITAL_KEYS=['farm','house','granary','market','barracks','iron','forge','chapel','archery','stable','fort','tradehall','university','foundry','palace'];
+// Use the old landscape coordinates so terrain and roads stay aligned.
+export const CAPITAL_SITES=[0,2,4,6,16,18,20,22,32,34,36,38,48,50,52,54,10];
+function stewardBuild(g,w,h,cap){
+ if(h.queue.length||!h.autoBuild||!humanControlsRealm(g,g.player))return;
+ const f=g.factions[g.player];
+ const keys=CAPITAL_KEYS.slice().sort((a,b)=>homeLevel(g,cap,a)-homeLevel(g,cap,b));
+ for(const key of [...keys,'town']){
+  const type=key==='town'?'town':'building';
+  const q=homeProjectQuote(g,w,g.player,type,key,cap);
+  if(!q.ok||f.treasury-q.price.gold<300||f.food-q.price.food<50)continue;
+  queueHomeProject(g,w,g.player,type,key,cap);
+  return;
+ }
+}
+export function homePositions(g,p,h){const pending=new Set(h.queue.filter(q=>q.type==='building'&&q.province===p).map(q=>q.key));const built=CAPITAL_KEYS.filter(k=>homeLevel(g,p,k)>0||pending.has(k)),used=new Set([27]),spots={};for(const k of built){const v=h.positions[k];if(Number.isInteger(v)&&CAPITAL_SITES.includes(v)&&!used.has(v)){spots[k]=v;used.add(v);}}for(const k of built)if(spots[k]===undefined){const slot=CAPITAL_SITES.find(i=>!used.has(i));if(slot!==undefined){spots[k]=slot;used.add(slot);}}return spots;}
+export function placeHome(g,world,key,slot){const h=active(g,g.player),p=homeCapital(g,world);slot=Number(slot);if(!h||!humanControlsRealm(g,g.player)||!HOME_BUILDINGS[key]||!Number.isInteger(slot)||!CAPITAL_SITES.includes(slot)||!CAPITAL_KEYS.includes(key))return no('Select a valid building and empty plot.');if(Object.entries(homePositions(g,p,h)).some(([k,v])=>k!==key&&v===slot))return no('Plot occupied.');if(!homeLevel(g,p,key)&&!h.queue.some(q=>q.type==='building'&&q.key===key&&q.province===p)){const q=queueHome(g,world,'building',key,p);if(!q.ok)return q;}h.positions[key]=slot;return ok('Building plot reserved.');}
+export function moveHome(g,world,key,slot){const h=active(g,g.player),p=homeCapital(g,world);slot=Number(slot);if(!h||!humanControlsRealm(g,g.player)||!HOME_BUILDINGS[key]||!homeLevel(g,p,key)||!Number.isInteger(slot)||!CAPITAL_SITES.includes(slot)||!CAPITAL_KEYS.includes(key))return no('Invalid building placement.');if(Object.entries(homePositions(g,p,h)).some(([k,v])=>k!==key&&v===slot))return no('Plot occupied.');h.positions[key]=slot;return ok('Building moved.');}
 function tickAiHometown(g,world,root){
  if(g.turn<6||g.turn%6!==0)return;
  const provCounts=new Map();
@@ -418,7 +435,7 @@ function tickAiHometown(g,world,root){
  for(const q of h.queue){if(!permitted(g,q.province,r)||(q.type!=='building'&&q.province!==cap)){if(!q.started)changeFunds(g,r,q,1);finished.add(q.id);continue;}if(q.type==='research'){if(!researchSlot)continue;researchSlot--;}else{if(!slots)continue;slots--;}q.started=true;q.remaining-=(q.type==='research'?(wf.mult.knowledge>=1.35&&g.turn%3===0?2:1):(1+builderBoost));if(q.remaining>0)continue;
   if(q.type==='town'){h.level=Math.max(h.level,q.target);recordCapitalMilestone(g,r,'Chartered '+TOWN_NAMES[h.level-1]+' (Town Hall '+h.level+')');}else if(q.type==='research'){h.research[q.key]=Math.max(researchLevel(h,q.key),q.target);if(q.target>=5)recordCapitalMilestone(g,r,'Scholarly breakthrough: '+q.name+' '+q.target);}else {const p=g.provinces[q.province];if(LEGACY.has(q.key)){p.buildings[q.key]=Math.max(homeLevel(g,q.province,q.key),q.target);p.development=Math.min(20,(p.development||1)+1);if(q.key==='farm')p.unrest=Math.max(0,(p.unrest||0)-3);if(q.key==='fort')p.unrest=Math.max(0,(p.unrest||0)-2);}else{const row=root.buildings[q.province]??={};row[q.key]=Math.max(homeLevel(g,q.province,q.key),q.target);}if(['cathedral','citadel','palace','mint','observatory'].includes(q.key)&&q.target===1)recordCapitalMilestone(g,r,'Raised '+q.name);}
   finished.add(q.id);if(r===g.player&&g.log){g.log.unshift({date:g.year+' · month '+(g.month+1),text:q.name+' level '+q.target+' completed.'});g.log=g.log.slice(0,45);}
- }h.queue=h.queue.filter(q=>!finished.has(q.id));
+ }h.queue=h.queue.filter(q=>!finished.has(q.id));if(r===g.player)stewardBuild(g,world,h,cap);
  }}
 const unlocks={pikes:['infantry',2],guard:['infantry',4],longbow:['archery',2],crossbow:['archery',2],handgun:['gunpowder',1],lancers:['cavalry',2],horsebow:['cavalry',2],elephants:['cavalry',3],ram:['siege',1],catapult:['siege',2],bombard:['gunpowder',2]};
 export function homeMilitaryUnlocked(g,r,k){const h=active(g,r),d=unlocks[k];return !h||!d||researchLevel(h,d[0])>=d[1];}
@@ -438,6 +455,8 @@ export function homeCapitalLayout(g,provinceId){
  if(!entry)return null;
  const [realmId,h]=entry;
  const spots=homePositions(g,provinceId,h);
+ // Preserve legacy placements for imported campaigns and historical reports.
+ for(const [k,v] of Object.entries(h.positions||{}))if(HOME_BUILDINGS[k]&&!CAPITAL_KEYS.includes(k)&&Number.isInteger(v))spots[k]=v;
  const buildings=[];
  for(const [key,slot] of Object.entries(spots)){
   const lv=homeLevel(g,provinceId,key);

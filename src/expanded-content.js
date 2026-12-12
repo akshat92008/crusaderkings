@@ -616,6 +616,10 @@ export function featuredStartsCatalog(){
   {id:'ottomans',title:'Mehmed II of the Ottoman Porte',family:'persia',difficulty:'Dynamic · Conquest',summary:'Mobilize disciplined Janissary siege artillery and forge an imperial crossroads between Anatolia and Europe.'},
   {id:'france',title:'Charles VII of France',family:'europe',difficulty:'Standard · Recovery',summary:'Centralize noble estates, repel rival claimants, and master heavy chivalric lance formations.'},
   {id:'england',title:'Henry VI of England',family:'europe',difficulty:'Challenging · Dynastic',summary:'Steady a factional royal council, guard overseas holdings, and field dread English longbowmen.'},
+  {id:'bahmani',title:'Bahmani Sultanate',family:'india',difficulty:'Challenging · Rivalry',summary:'Defend the Deccan against Vijayanagara. Keep the frontier supplied while your court seeks allies.'},
+  {id:'delhi',title:'Delhi Sultanate',family:'india',difficulty:'Hard · Succession',summary:'Hold Delhi through a contested succession. Seek a northern alliance before expanding into the Gangetic plain.'},
+  {id:'poland',title:'Kingdom of Poland',family:'europe',difficulty:'Standard · Diplomacy',summary:'Balance Baltic ambitions with eastern commitments. A dependable ally can keep a second front closed.'},
+  {id:'timurids',title:'Timurid Empire',family:'persia',difficulty:'Hard · Consolidation',summary:'Protect caravan revenues and secure the loyalty of distant governors before committing cavalry to a long campaign.'},
   {id:'ashikaga',title:'Ashikaga Shogunate',family:'east_asia',difficulty:'Challenging · Feudal',summary:'Balance assertive regional daimyo while defending the imperial capital of Kyoto.'},
   {id:'mamluks',title:'Mamluk Sultanate',family:'persia',difficulty:'Standard · Mercantile',summary:'Command Red Sea commerce and steppe horsemen against ambitious border powers.'},
   {id:'castile',title:'Crown of Castile',family:'europe',difficulty:'Standard · Frontier',summary:'Integrate Iberian frontier forts, charter overseas expeditions, and consolidate dynastic unions.'}

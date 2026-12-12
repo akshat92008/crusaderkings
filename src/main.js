@@ -1,3 +1,4 @@
+import {showYearReview} from './year-review.js';
 import {provinceArt,realmEmblem} from './ui/asset-registry.js';
 import {decorateCampaignPanel} from './ui/illustrated-panels.js';
 import {bindRoyalEconomy,renderRoyalEconomy} from './ui/royal-economy.js';
@@ -13,7 +14,7 @@ import {renderGreatPowerFlavorPanel,enactGreatPowerDecision} from './great-power
 import {evaluateProvinceSupply,isWinterMonth} from './operational-warfare.js';
 import {renderHometown,bindHometown} from './hometown-ui.js';
 import {regimentCardIcon} from './banner-renderer.js';
-import {fieldActiveCount,cardFormationChoices,cardRoleHint} from './simple-card-battle.js';
+import {cardRole,fieldActiveCount,cardFormationChoices,cardRoleHint} from './simple-card-battle.js';
 import {resolvePersonalDilemma,personalDilemmas,playerLifeAction,currentStressBreak,resolveStressBreak} from './character-agency.js';
 import {currentHeirEducationEvent,resolveHeirEducation} from './heir-education.js';
 import {currentRegencyDrama,resolveRegencyDrama} from './regency-systems.js';
@@ -41,7 +42,7 @@ import {renderCrownDispatch,buildMonthlyDispatch} from './dispatch-ui.js';
 import {contextProvinceIds} from './ui/v2/context.js';
 import {eventPresentationTier,formatTooltipHtml,renderCrownDispatchDrawerHtml,renderUiGallery} from './ui/v2/components.js';
 import {workspaceFor,workspaceTab,realmPriorities,searchRealms} from './campaign-navigation.js';
-import {currentExpandedEvents,currentEmergentEvent,expandedAction,classifyEventTier,featuredStartsCatalog} from './expanded-content.js';
+import {expandedChoiceStatus,currentExpandedEvents,currentEmergentEvent,expandedAction,classifyEventTier,featuredStartsCatalog} from './expanded-content.js';
 import {buildHistoricalWorld,expandHistoricalWorld,densifyHistoricalWorld,worldForSave,capitalDistrict,realmGeography} from './historical-world.js';
 import {populateGlobalKingdoms} from './world-kingdoms-1450.js';
 import {livingAction} from './living-systems.js';
@@ -97,6 +98,9 @@ for(const icon of document.querySelectorAll('[data-nav-art]')){
 }
 const fmt=n=>Math.round(n).toLocaleString('en-US');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const demo=document.documentElement.hasAttribute('data-demo');
+const demoRealms=['vijayanagara','france','ottomans','ming'];
+const playable=id=>!demo||demoRealms.includes(id);
 const legacyWorld=await fetch('data/world.json').then(r=>{if(!r.ok)throw Error(`Map data unavailable (${r.status})`);return r.json();});
 const historicalReference=await fetch('data/historical-polities-1450.json').then(r=>r.ok?r.json():null).catch(()=>null);
 const atlasV2=buildHistoricalWorld(legacyWorld,historicalReference),atlasV3=expandHistoricalWorld(atlasV2),atlasV4=densifyHistoricalWorld(atlasV3),atlasWorld=populateGlobalKingdoms(atlasV4);let world=atlasWorld;
@@ -113,7 +117,7 @@ const player=()=>game?.factions[game.player];
 const displayProvince=p=>p.name.replace(' Province ',' March ');
 function message(msg){const t=el('toast');t.textContent=msg;t.classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('visible'),3400);}
 function clickResult(r){if(!r?.ok){message(r?.msg||'Action unavailable');browserCampaignAudio.playSfx('alert');}else{message(r.msg);browserCampaignAudio.playSfx('seal');render();save(false);}}
-function loadRaw(raw,portable=false){el('hometown-screen').hidden=true;pageHistory.reset();characterId=null;tab='realm';deferredModalEvents.clear();closeEventModal();if(portable)validatePortableSave(raw);const next=worldForSave(raw,legacyWorld,atlasV2,atlasV3,atlasV4,atlasWorld),restored=restoreGame(raw,next);repairWorldStateIntegrity(restored,next);if(portable){saveCampaignDurable(snapshot(restored),{storage:localStorage}).catch(()=>{});try{persistCampaign(localStorage,snapshot(restored));}catch{message('Saved in durable browser storage.');}}clearInterval(speedInterval);speedInterval=null;el('auto-time').textContent='▶';cancelMarch();setDrawer(null);useWorld(next);game=restored;el('start-screen').hidden=true;document.body.classList.add('in-campaign');document.body.classList.remove('in-battle');document.body.dataset.state='playing';selected=capitalDistrict(world,game.player,game.provinces)?.id||null;map.setGame(game);map.select(selected);map.focus(...(staticById[selected]?.centroid||player().capital),3);render();onboarding?.render();syncAudioState();if(!openIncomingBattle())message('Saved campaign restored.');}
+function loadRaw(raw,portable=false){el('hometown-screen').hidden=true;pageHistory.reset();characterId=null;tab='realm';deferredModalEvents.clear();closeEventModal();if(portable)validatePortableSave(raw);const next=worldForSave(raw,legacyWorld,atlasV2,atlasV3,atlasV4,atlasWorld),restored=restoreGame(raw,next);if(!playable(restored.player)||(demo&&restored.year>1480))throw Error('This save requires the full campaign.');repairWorldStateIntegrity(restored,next);if(portable){saveCampaignDurable(snapshot(restored),{storage:localStorage}).catch(()=>{});try{persistCampaign(localStorage,snapshot(restored));}catch{message('Saved in durable browser storage.');}}clearInterval(speedInterval);speedInterval=null;el('auto-time').textContent='▶';cancelMarch();setDrawer(null);useWorld(next);game=restored;el('start-screen').hidden=true;document.body.classList.add('in-campaign');document.body.classList.remove('in-battle');document.body.dataset.state='playing';selected=capitalDistrict(world,game.player,game.provinces)?.id||null;map.setGame(game);map.select(selected);map.focus(...(staticById[selected]?.centroid||player().capital),3);render();onboarding?.render();syncAudioState();if(!openIncomingBattle())message('Saved campaign restored.');}
 let saveSlotsCache=[];
 function refreshSaveSlots(){listSaveSlots().then(slots=>{saveSlotsCache=slots;if(game&&tab==='realm'&&!el('management-panel').hidden)renderTab();}).catch(()=>{});}
 function load(slot='autosave'){loadCampaignDurable({slot,storage:localStorage}).then(res=>{if(res?.raw){loadRaw(res.raw);if(res.recovered)message('Primary save damaged — restored latest backup cleanly.');return;}if(slot==='autosave'){const local=readBestLocalSave(localStorage);if(local){loadRaw(local);return;}}message('No saved campaign found in '+slot+'.');}).catch(e=>message('Unable to load save: '+e.message));}
@@ -178,8 +182,16 @@ function render(){if(!game)return;observeRecords(game);const f=player(),s=empire
  const goldTip=career?`Personal wealth ${fmt(career.person?.wealth||0)}g · estate funds shown in career panel`:formatTreasuryTooltip(f,s);
  const goldPill=el('resource-gold')?.closest('.resource');if(goldPill){const sum=s.ledger?.summary;const debtNote=cEcon?.debt?` · Debt ${fmt(cEcon.debt)}g (${(cEcon.inflation||0).toFixed(1)}% infl.)`:'';goldPill.dataset.tooltip=goldTip;goldPill.dataset.tooltipDetail=sum?`Tax +${fmt(sum.taxes)}g · Trade +${fmt(sum.trade+sum.trade_posts)}g · Mil −${fmt(sum.military_pay+sum.logistics+sum.naval_upkeep)}g · Admin −${fmt(sum.administration)}g${debtNote}`:`Tax +${fmt(s.taxIncome||0)}g · Trade +${fmt((s.trade||0)+(s.tradePosts||0))}g · Upkeep −${fmt(s.upkeep||0)}g${debtNote}`;goldPill.dataset.tooltipRule=`Fiscal stress ${Math.round(cEcon?.fiscalStress||0)}/100 · Sovereign debt & debasement drive inflation and Guild backlash.`;goldPill.title=goldTip;}
  const stabPill=el('resource-stability')?.closest('.resource');if(stabPill){const rebRisk=Math.round(cPol?.rebellionRisk||0);stabPill.dataset.tooltip=formatStabilityTooltip(f,s);stabPill.dataset.tooltipDetail=`Food ${fmt(f.food)} (${s.foodDelta>=0?'+':''}${fmt(s.foodDelta)}/mo) · Rebellion risk ${rebRisk}%${domBloc?` · Dominant: ${domBloc.name} (${Math.round(domBloc.loyalty)} loy)`:''}`;stabPill.dataset.tooltipRule='Stability below 45 and aggrieved Power Blocs fuel pretender/independence factions and lower levy compliance.';}
- const armyPill=el('resource-army')?.closest('.resource');if(armyPill){const ae=Math.round(opWar?.ae?.[game.player]||0);armyPill.dataset.tooltip=`Total soldiers across ${fmt(s.provinces)} provinces: ${fmt(s.troops)}`;armyPill.dataset.tooltipDetail=`Districts ${fmt(s.provinces)} · Upkeep ${fmt(s.upkeep)}g · Food −${fmt(s.foodUpkeep)}/mo${ae>0?` · Aggressive Expansion ${ae}`:''}`;armyPill.dataset.tooltipRule='Armies campaigning out of supply or in winter suffer attrition. Fort ZoC screens enemy advances.';}
- const foodPill=el('resource-food')?.closest('.resource');const netFood=Math.round(s.foodDelta||0);if(foodPill){const grainP=cEcon?.goods?.grain?.price?` · Grain price ${cEcon.goods.grain.price.toFixed(2)}×`:'';const fTip=`Royal granaries: ${fmt(f.food)} food (${netFood>=0?'+':''}${fmt(netFood)}/mo)${grainP}`;foodPill.dataset.tooltip=fTip;foodPill.dataset.tooltipDetail=`Troop drain −${fmt(s.foodUpkeep||0)}/mo · Provincial harvests, trade goods & Hometown farms replenish granaries.`;foodPill.dataset.tooltipRule='Grain shortages raise inflation, fuel peasant unrest, and starve field armies.';foodPill.title=fTip;}
+ const armyPill=el('resource-army')?.closest('.resource');if(armyPill){const ae=Math.round(opWar?.ae?.[game.player]||0);armyPill.dataset.tooltip=`Total soldiers across ${fmt(s.provinces)} provinces: ${fmt(s.troops)}`;armyPill.dataset.tooltipDetail=`Available manpower ${fmt(s.manpower)} · Upkeep ${fmt(s.upkeep)}g · Food −${fmt(s.foodUpkeep)}/mo${ae>0?` · Aggressive Expansion ${ae}`:''}`;armyPill.dataset.tooltipRule='Armies campaigning out of supply or in winter suffer attrition. Fort ZoC screens enemy advances.';}
+ const foodPill=el('resource-food')?.closest('.resource');const netFood=Math.round(s.foodDelta||0);if(foodPill){const grainP=cEcon?.goods?.grain?.price?` · Grain price ${cEcon.goods.grain.price.toFixed(2)}×`:'';const fTip=`Royal granaries: ${fmt(f.food)} food (${netFood>=0?'+':''}${fmt(netFood)}/mo)${grainP}`;foodPill.dataset.tooltip=fTip;foodPill.dataset.tooltipDetail=`Harvest +${fmt(s.grossFood)} · Troop drain −${fmt(s.foodUpkeep||0)}/mo · Provincial harvests, trade goods & Hometown farms replenish granaries.`;foodPill.dataset.tooltipRule='Grain shortages raise inflation, fuel peasant unrest, and starve field armies.';foodPill.title=fTip;}
+ for(const [pill,stock,net,advice] of [[goldPill,f.treasury,s.balance,'Review military upkeep'],[foodPill,f.food,netFood,'Develop farms']]){
+  if(!pill)continue;
+  const ledger=game.monthClose;
+  const receipt=ledger?.realm===game.player&&ledger.turn===game.turn?ledger[pill===goldPill?'gold':'food']:null;
+  if(receipt)pill.dataset.tooltipDetail+=' · Last month '+fmt(receipt.opening)+' → '+fmt(receipt.closing)+' (other changes '+fmt(receipt.other)+')';
+  const horizon=stock<=0?'Depleted':net<0?Math.ceil(stock/-net)+' months to depletion':'Sustainable at this rate';
+  pill.dataset.tooltipDetail+=' · '+horizon+(net<0?' · '+advice:'');
+ }
  const prestigePill=el('resource-prestige')?.closest('.resource');if(prestigePill){const cred=Math.round(game.treatySystem?.credibility?.[game.player]??75);const pTip=`Dynastic Prestige: ${fmt(f.prestige||0)} · Diplomatic Credibility: ${cred}/100`;prestigePill.dataset.tooltip=pTip;prestigePill.dataset.tooltipDetail='Earned from victorious battles, royal marriages, multi-clause treaties, and great works.';prestigePill.dataset.tooltipRule='Prestige and Credibility unlock alliances, peace clauses, and sovereign reforms.';}
  const legitPill=el('resource-legitimacy')?.closest('.resource');if(legitPill){const lTip=`Crown Legitimacy: ${fmt(f.legitimacy||0)}%`;legitPill.dataset.tooltip=lTip;legitPill.dataset.tooltipDetail=`Succession reforms & crown laws require 65+ legitimacy · Current stability ${fmt(f.stability)}%${domBloc?` · Leading bloc: ${domBloc.name}`:''}`;legitPill.dataset.tooltipRule='Low legitimacy emboldens succession claimants, weakens coronation authority, and lowers vassal loyalty.';}
  if(el('resource-food'))el('resource-food').textContent=fmt(f.food)+(netFood!==0?` (${netFood>0?'+':''}${netFood})`:'');
@@ -350,7 +362,7 @@ function renderInspector(){if(!game)return;if(vassalCareer(game)){el('province-p
  const subOpen=state.owner===game.player?' open':'';
  const subLabel=holdingRec?`Baronies & Baron Control (${baronCount}/${builtSubCount} delegated · C${subSeats[0]?.level||0} · Ci${subSeats[1]?.level||0} · T${subSeats[2]?.level||0})`:'County sub-holdings (Castle · City · Temple)';
  text+='<details class="province-section" data-section="lord"><summary>Local lord & vassal contract</summary>'+renderProvinceLord(game,world,selected,esc)+'</details><details class="province-section" data-section="subholdings"'+subOpen+'><summary>'+esc(subLabel)+'</summary>'+renderCountySubholdings(game,selected,esc,'feudal')+'</details><details class="province-section" data-section="connections"><summary>Economy, titles & claims</summary>'+renderProvinceConnections(game,world,selected,esc)+'</details>';const local=game.civic?.provinces[selected];
- if(own){const recruitButtons=['infantry','archers','cavalry'].map(t=>{const q=recruitmentQuote(game,selected,t);return '<button data-action="recruit" data-type="'+t+'" '+(!q.available||player().treasury<q.cost?'disabled':'')+'>'+t.charAt(0).toUpperCase()+t.slice(1)+'<small>'+esc(q.available?fmt(q.count)+' troops · '+fmt(q.cost)+' gold':q.reason)+'</small></button>';}).join('');
+ if(own){const recruitButtons=['infantry','archers','cavalry'].map(t=>{const q=recruitmentQuote(game,selected,t);return '<button data-action="recruit" data-type="'+t+'" '+(!q.available||player().treasury<q.cost?'disabled':'')+'>'+t.charAt(0).toUpperCase()+t.slice(1)+'<small>'+esc(q.available?fmt(q.count)+' troops · '+fmt(q.cost)+' gold · '+q.foodCost+' food':q.reason)+'</small></button>';}).join('');
  text+=`<p class="paragraph">${yourArmy?`${fmt(localTroops)} troops stationed here · ${yourArmies.length} armies. All local troops march together.`:'No army stationed here.'}</p><button class="btnblock" data-action="march" ${!yourArmy||localTroops<20?'disabled':''}>Move or attack</button>${yourArmy?'<details class="province-section" data-section="command" open><summary>Army & commander</summary>'+yourArmies.map(a=>'<div class="rule"><b>'+fmt(armySize(a))+' troops</b>'+renderArmyCommand(game,a,esc,'province')+'</div>').join('')+'</details>':''}<details class="province-section" data-section="recruit"><summary>Recruit troops</summary><div class="building-grid">${recruitButtons}</div></details><details class="province-section" data-section="build"><summary>Improve province</summary><div class="building-grid">${Object.entries(BUILDINGS).map(([kind,b])=>{const level=state.buildings[kind],cost=Math.round(b.cost*(level+1)*civicModifiers(game,game.player).build*economyModifiers(game,game.player).cost),quote=homeRealm(game)?homeQuote(game,world,'building',kind,selected):null;return '<button data-action="build" data-type="'+kind+'" '+((quote?!quote.ok:level>=homeMax(game)||player().treasury<cost)?'disabled':'')+'>'+esc(b.icon)+' '+esc(b.name)+'<small>Level '+level+' / '+homeMax(game)+' · '+esc(quote?(quote.ok?quote.price.gold+' gold + materials · '+quote.months+' months':quote.msg):level>=homeMax(game)?'Complete':fmt(cost)+' gold')+'</small></button>';}).join('')}</div></details>`;
  }else{
   text+='<div class="sectiontitle">FOREIGN TERRITORY</div>';
@@ -405,7 +417,15 @@ function collectEventPrompts(){
  if(em)out.push({key:'emergent:'+em.id,badge:em.category||'EMERGENT EVENT',title:em.title,desc:em.description,imgKey:em.id,choices:(em.choices||[]).map((c,i)=>({label:c.label+(c.cost?' ('+c.cost+'g)':''),kind:'emergent',id:em.id+':'+i,chips:effectChips(c.effects,c.cost||0),ready:player().treasury>=(c.cost||0)}))});
  for(const x of currentExpandedEvents(game,game.player)){
   if(game.turn<(x.availableAt??x.started))continue;
-  out.push({key:'expanded:'+x.id+':'+x.started,badge:x.category||'REALM EVENT',tier:x.tier||classifyEventTier(x),title:x.title,desc:x.description,imgKey:x.id,actor:x.target?.person||x.target?.actor,choices:(x.choices||[]).map((c,i)=>({label:c.label+(c.cost?' ('+c.cost+'g)':''),kind:'expanded',id:x.id+':'+i,chips:effectChips(c.effects,c.cost||0),ready:player().treasury>=(c.cost||0)}))});
+  const names=[x.target?.person,x.target?.partner,x.target?.actor].map(id=>game.politics?.people?.[id]?.name).filter(Boolean);
+  const context=[...new Set(names),staticById[x.target?.province]?.name].filter(Boolean).join(' · ');
+  const choices=(x.choices||[]).map((c,i)=>{
+   const status=expandedChoiceStatus(game,game.player,x.target,c);
+   const chips=effectChips(c.effects,c.cost||0);
+   if(c.next)chips.push({text:'Follow-up decision'});
+   return {label:c.label+(c.cost?' ('+c.cost+'g)':''),kind:'expanded',id:x.id+':'+i,chips,...status};
+  });
+  out.push({key:'expanded:'+x.id+':'+x.started,badge:x.category||'REALM EVENT',tier:x.tier||classifyEventTier(x),title:x.title,desc:(context?context+" — ":"")+x.description,imgKey:x.id,actor:x.target?.person||x.target?.actor,choices});
  }
  const ce=civicEvent(game);
  if(ce)out.push({key:'civic:'+ce.id,badge:'SOCIETY DISPATCH',title:ce.title,desc:ce.description,imgKey:ce.id,choices:(ce.choices||[]).map((c,i)=>({label:c.label+(c.cost?' ('+c.cost+'g)':''),kind:'civic',id:String(i),chips:effectChips(c,c.cost||0),ready:player().treasury>=(c.cost||0)}))});
@@ -460,7 +480,7 @@ function renderEventModal(evt){
   +(actor?'<div class="event-actors"><span class="portrait-mark ui-portrait-frame" style="background:'+mark.color+'">'+(portraitImage(actor)||esc(mark.initials))+'</span><div><strong>'+esc(actor.name)+'</strong><small>'+esc(actor.house||'')+' · Age '+actor.age+'</small></div></div>':'')+'</div>'
   +'<h2 id="event-modal-title">'+esc(evt.title)+'</h2>'
   +'<p class="event-body">'+esc(evt.desc)+'</p>'
-  +'<div class="event-choices">'+evt.choices.map((ch,idx)=>'<button type="button" class="event-choice-btn" data-modal-choice="'+idx+'" data-modal-kind="'+esc(ch.kind)+'" data-modal-id="'+esc(ch.id)+'"'+(ch.ready?'':' disabled')+'><b>'+esc(ch.label)+'</b><span class="event-effects">'+ch.chips.map(cp=>'<span class="event-effect-chip '+(cp.delta>0?'pos':cp.delta<0?'neg':'')+'">'+esc(cp.text||(cp.label+' '+(cp.delta>0?'+':'')+Math.round(cp.delta)))+'</span>').join('')+'</span>'+(ch.ready?'':'<small>Requires additional treasury reserves</small>')+'</button>').join('')+'</div>'
+  +'<div class="event-choices">'+evt.choices.map((ch,idx)=>'<button type="button" class="event-choice-btn" data-modal-choice="'+idx+'" data-modal-kind="'+esc(ch.kind)+'" data-modal-id="'+esc(ch.id)+'"'+(ch.ready?'':' disabled')+'><b>'+esc(ch.label)+'</b><span class="event-effects">'+ch.chips.map(cp=>'<span class="event-effect-chip '+(cp.delta>0?'pos':cp.delta<0?'neg':'')+'">'+esc(cp.text||(cp.label+' '+(cp.delta>0?'+':'')+Math.round(cp.delta)))+'</span>').join('')+'</span>'+(ch.ready?'':'<small>'+esc(ch.reason||'Requires additional treasury reserves')+'</small>')+'</button>').join('')+'</div>'
   +'<div class="event-modal-foot"><span class="event-seal-mark"><img src="assets/ui-v2/buttons/wax-seal.svg" alt="" width="24" height="24"><span>Royal Chancery Decree</span></span><span>Campaign paused until resolved or deferred</span></div></div>';
  m._eventKey=evt.key;
  m.dataset.tier=/crisis|regency|revolt|invasion/i.test(evt.badge)?'crisis':/royal|court|dynasty/i.test(evt.badge)?'royal':/politic|war|dispatch/i.test(evt.badge)?'political':'routine';
@@ -479,14 +499,14 @@ function maybePopupEventModal(prevKeys,records){
   sound:()=>browserCampaignAudio.playSfx('chime')
  });
 }
-function start(id){el('hometown-screen').hidden=true;pageHistory.reset();characterId=null;tab='realm';deferredModalEvents.clear();closeEventModal();useWorld(atlasWorld);game=createGame(world,id);game.kingdom.difficulty=el('start-difficulty').value;el('start-screen').hidden=true;document.body.classList.add('in-campaign');document.body.classList.remove('in-battle');document.body.dataset.state='playing';selected=capitalDistrict(world,id)?.id||null;map.setGame(game);if(selected)map.select(selected);const f=player();map.focus(...(staticById[selected]?.centroid||f.capital),3.2);browserCampaignAudio.unlock();browserCampaignAudio.playSfx('seal');render();onboarding?.render();save(false);syncAudioState();}
+function start(id){if(!playable(id))return;el('hometown-screen').hidden=true;pageHistory.reset();characterId=null;tab='realm';deferredModalEvents.clear();closeEventModal();useWorld(atlasWorld);game=createGame(world,id);game.kingdom.difficulty=el('start-difficulty').value;el('start-screen').hidden=true;document.body.classList.add('in-campaign');document.body.classList.remove('in-battle');document.body.dataset.state='playing';selected=capitalDistrict(world,id)?.id||null;map.setGame(game);if(selected)map.select(selected);const f=player();map.focus(...(staticById[selected]?.centroid||f.capital),3.2);browserCampaignAudio.unlock();browserCampaignAudio.playSfx('seal');render();onboarding?.render();save(false);syncAudioState();}
 function updateSoundButton(){const b=el('battle-sound');b.setAttribute('aria-pressed',String(battleSound));b.textContent=battleSound?'Sound on':'Sound off';}
 function openBattle(desc){el('hometown-screen').hidden=true;setDrawer(null);closeEventModal();onboarding?.mark('battle');desc.soundEnabled=battleSound;updateSoundButton();
  const fortLevel=desc.fortLevel??(game?.provinces?.[desc.to]?.buildings?.fort||0);
  const siege=Boolean(desc.siegeMode);
  desc.graphicsQuality=desc.graphicsQuality||el('battle-quality')?.value||(()=>{try{return localStorage.getItem('crown-of-nations.gfx-quality')||'medium';}catch{return 'medium';}})();
  if(el('battle-quality'))el('battle-quality').value=desc.graphicsQuality;
- desc.interactive=true;desc.fieldBattle=!siege;desc.simpleField=true;desc.bannerView=Boolean(desc.bannerView);el('battle-screen').classList.toggle('field-command',!siege);el('battle-screen').dataset.v2Phase='prepare';el('battle-screen').dataset.battlePhase='deploy';el('battle-screen').hidden=false;el('battle-result').hidden=true;document.body.classList.add('in-battle');document.body.dataset.state='battle';
+ desc.interactive=true;desc.fieldBattle=!siege;desc.simpleField=true;desc.bannerView=true;el('battle-screen').classList.toggle('field-command',!siege);el('battle-screen').dataset.v2Phase='prepare';el('battle-screen').dataset.battlePhase='deploy';el('battle-screen').hidden=false;el('battle-result').hidden=true;document.body.classList.add('in-battle');document.body.dataset.state='battle';
  el('battle-move-tap').setAttribute('aria-pressed','false');el('battle-camera').value='overview';el('battle-camera').hidden=desc.bannerView;el('battle-zoom-in').hidden=false;el('battle-zoom-out').hidden=false;if(el('battle-speed'))el('battle-speed').textContent='1×';if(el('battle-rally')){el('battle-rally').disabled=true;el('battle-rally').textContent='⚑ RALLY';}
  const eb=el('battle-event-banner');if(eb){eb.hidden=true;eb.textContent='';}
  el('battle-title').textContent=desc.showcase?(siege?'BATTLE SHOWCASE · FORTRESS SIEGE':'BATTLE SHOWCASE · FIELD BATTLE'):desc.defenseMode?(siege?'DEFEND FORT · '+desc.to.toUpperCase():'DEFEND '+desc.to.toUpperCase()):(siege?'SIEGE OF '+desc.to.toUpperCase():'ASSAULT '+desc.to.toUpperCase());
@@ -507,6 +527,11 @@ function onBattleStatus(status){
  const orderControl=el('battle-order');
  orderControl.hidden=status.deployment||!field;
  el('battle-all-order').hidden=orderControl.hidden;
+ for(const opt of orderControl.options){
+  const role=opt.value==='flank'?'mounted':opt.value==='volley'?'ranged':null;
+  if(role)opt.disabled=!status.groups.some(g=>g.side==='attacker'&&!g.reserve&&!g.routed&&cardRole(g)===role);
+  if(opt.value==='commit')opt.disabled=!status.reserveCount;
+ }
  el('battle-move-tap').setAttribute('aria-pressed',String(!!status.tapMove));el('battle-pause').textContent=status.paused?'▶ RESUME':'Ⅱ PAUSE';el('battle-pause').disabled=!!status.renderLost;el('battle-start').disabled=!!status.renderLost;el('battle-strength').dataset.renderer=status.rendererMode||'';if(status.renderLost)el('battle-strength').textContent='Graphics context lost. Use Cancel deployment or retreat to return to campaign.';
  const spd=el('battle-speed');if(spd)spd.textContent=(status.battleSpeed||1)+'×';
  const rBtn=el('battle-rally');if(rBtn){const cd=Math.ceil(status.rallyCooldown||0);rBtn.disabled=!!status.deployment||cd>0;rBtn.textContent=cd>0?'⚑ '+cd+'s':'⚑ RALLY';}
@@ -531,7 +556,7 @@ function onBattleStatus(status){
  const fort=el('battle-fort-status');if(fort){fort.hidden=!status.siege;fort.textContent=status.siege?status.siege.structures.map(q=>q.name+' '+Math.round(q.hp/q.max*100)+'%').join(' · '):'';}
  const postureEl=el('battle-posture');if(postureEl){const label=status.enemyPosture&&status.enemyPosture!=='Deploying'?status.enemyPosture:'';postureEl.hidden=!label||!!status.deployment;postureEl.textContent=label?'ENEMY AI · '+label.toUpperCase():'';}
  el('battle-screen').classList.toggle('deploying',!!status.deployment);el('battle-screen').dataset.v2Phase=status.deployment?'deploy':'engage';el('battle-screen').dataset.battlePhase=status.done?'after_action':(status.deployment?'deploy':'engage');el('battle-presets').hidden=!status.deployment;formations.hidden=!status.deployment;el('battle-formation-label').hidden=!status.deployment;el('battle-retreat').hidden=status.deployment;el('battle-pause').hidden=status.deployment;el('battle-speed').hidden=status.deployment;el('battle-camera').hidden=status.rendererMode==='banner';el('battle-rally').hidden=!!status.deployment||!battle?.descriptor?.fieldBattle;el('battle-guide').textContent=status.deployment?'Choose a regiment, then place it on your side of the field.':status.reserveCount?'Select a reserve card and tap your deployment zone. Remaining reserves join after 12 seconds.':'Select a regiment and tap an enemy to attack or open ground to move.';
- el('battle-lanes').hidden=true;el('battle-start').hidden=!status.deployment;el('battle-cancel').hidden=!status.deployment||!!battleDescriptor?.defenseMode&&!status.renderLost;const comparison=el('battle-comparison');comparison.hidden=!status.deployment||!field;
+ el('battle-lanes').hidden=true;el('battle-start').hidden=!status.deployment;el('battle-simulate').hidden=!status.deployment;el('battle-cancel').hidden=!status.deployment||!!battleDescriptor?.defenseMode&&!status.renderLost;const comparison=el('battle-comparison');comparison.hidden=!status.deployment||!field;
  if(!comparison.hidden){
   const c=battleComparison(status.groups);
   const line=(side,name,commander)=>`<div><b>${name}${commander?' · '+esc(commander.name):''}</b><small>${fmt(side.mix.infantry)} infantry · ${fmt(side.mix.archers)} archers · ${fmt(side.mix.cavalry)} cavalry · ${fmt(side.morale)}% morale</small></div>`;
@@ -592,9 +617,15 @@ function openIncomingBattle(){
 }
 function advanceWithInvasions(){
  if(!game||battle)return;
+ if(demo&&game.year>=1480){
+  clearInterval(speedInterval);speedInterval=null;el('auto-time').textContent='▶';
+  message('The 30-year demo has ended. You can review your realm or export your save.');
+  return;
+ }
  onboarding?.mark('month');
  if(vassalCareer(game)){const threat=game.kingdom?.threats?.find(t=>t.status==='ready');if(threat)autoResolveInvasion(game,world,threat);advanceMonth(game,world);render();syncAudioState();save(false);return;}
  if(openIncomingBattle())return;
+ const previousRuler=game.reignChapters?.active?.[game.player]?.rulerId;
  const prevKeys=new Set(collectEventPrompts().map(e=>e.key));
  observeRecords(game);
  advanceMonth(game,world);const records=observeRecords(game);render();syncAudioState();save(false);
@@ -605,6 +636,16 @@ function advanceWithInvasions(){
   return;
  }
  if(openIncomingBattle()){if(speedInterval){clearInterval(speedInterval);speedInterval=null;el('auto-time').textContent='▶';}return;}
+ const legacy=previousRuler&&previousRuler!==game.reignChapters?.active?.[game.player]?.rulerId
+  ?game.reignChapters?.legacyLog.find(entry=>entry.realm===game.player&&entry.rulerId===previousRuler):null;
+ if(legacy||game.month===0&&!speedInterval){
+  const cards=buildMonthlyDispatch(game,campaignWorld(game,world),{pendingEvents:collectEventPrompts().length});
+  if(legacy||cards.length){
+   clearInterval(speedInterval);speedInterval=null;el('auto-time').textContent='▶';
+   showYearReview(game,legacy,cards,esc,navigateTab);
+   return;
+  }
+ }
  maybePopupEventModal(prevKeys,records);
 }
 const onboarding=createOnboardingController(el('onboarding-strip'),{
@@ -631,6 +672,7 @@ bindJournal(el('tab-content'),renderTab,key=>{
  if(speedInterval){clearInterval(speedInterval);speedInterval=null;el('auto-time').textContent='▶';}
  renderEventModal(event);
 });
+if(demo)el('start-new').textContent='Begin demo · 1450–1480';
 el('start-world-count').textContent=atlasWorld.factions.length+' REALMS · '+atlasWorld.provinces.length+' DISTRICTS';
 fetch('./data/build-metadata.json').then(r=>r.ok?r.json():null).then(meta=>{
  if(meta?.commit&&el('start-world-count')){
@@ -640,7 +682,7 @@ fetch('./data/build-metadata.json').then(r=>r.ok?r.json():null).then(meta=>{
 function renderStartFaction(){
  const id=el('start-faction').value;
  const realm=atlasWorld.factions.find(f=>f.id===id);
- const featured=featuredStartsCatalog();
+ const featured=featuredStartsCatalog().filter(f=>playable(f.id));
  el('start-new').disabled=!realm;
  el('featured-starts').innerHTML=featured.map(start=>{
   const active=start.id===id;
@@ -670,7 +712,7 @@ function renderStartFaction(){
  ${feature?`<p>${esc(feature.summary)}</p>`:''}
  ${history?`<details><summary>Historical context</summary><p>${esc(history.context)}</p></details>`:''}`;
 }
-function filterStartRealms(preferred=el('start-faction').value){const list=searchRealms(atlasWorld.factions,el('realm-search').value);el('start-faction').innerHTML=list.map(f=>`<option value="${esc(f.id)}">${esc(f.name)} — ${esc(f.continent)}</option>`).join('');if(list.some(f=>f.id===preferred))el('start-faction').value=preferred;renderStartFaction();}
+function filterStartRealms(preferred=el('start-faction').value){const list=searchRealms(atlasWorld.factions.filter(f=>playable(f.id)),el('realm-search').value);el('start-faction').innerHTML=list.map(f=>`<option value="${esc(f.id)}">${esc(f.name)} — ${esc(f.continent)}</option>`).join('');if(list.some(f=>f.id===preferred))el('start-faction').value=preferred;renderStartFaction();}
 el('featured-starts')?.addEventListener('click',e=>{const b=e.target.closest('[data-pick-realm]');if(!b)return;el('realm-search').value='';filterStartRealms(b.dataset.pickRealm);});
 el('realm-search').addEventListener('input',()=>filterStartRealms());el('start-faction').addEventListener('change',renderStartFaction);filterStartRealms('vijayanagara');
 el('start-new').addEventListener('click',()=>{if(atlasWorld.factions.some(f=>f.id===el('start-faction').value))start(el('start-faction').value);});
@@ -1049,6 +1091,7 @@ el('battle-camera').addEventListener('change',e=>{if(battle&&!battle.focusCamera
 el('battle-sound').addEventListener('click',()=>{battleSound=!battleSound;campaignSound=battleSound;browserCampaignAudio.setMuted(!campaignSound);updateSoundButton();battle?.setSound(battleSound);persistSound();syncAudioState();});
 el('battle-pause').addEventListener('click',()=>battle?.togglePause());
 el('battle-retreat').addEventListener('click',()=>battle?.retreat());
+el('battle-simulate').addEventListener('click',()=>battle?.autoResolve());
 el('battle-start').addEventListener('click',()=>battle?.startAssault());
 el('battle-cancel').addEventListener('click',()=>{if(!battle?.deployment||battleDescriptor?.defenseMode&&!battle.renderLost)return;battle.stop();battle=null;battleDescriptor=null;el('battle-screen').hidden=true;document.body.classList.remove('in-battle');document.body.dataset.state='playing';document.body.style.overflow='';render();syncAudioState();message('Deployment cancelled. No casualties or territory changes.');});
 el('battle-formation').addEventListener('change',e=>{

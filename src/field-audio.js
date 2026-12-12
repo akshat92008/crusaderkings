@@ -822,7 +822,7 @@ export function browserFieldAudio(enabled = true) {
 
 let nextBattleTrack=0;
 class ScoreBattleMusic extends BattleMusic {
-  constructor(enabled){super(()=>null,enabled,defaultAudioCtxFactory);const tracks=soundtrackPaths('war');if(nextBattleTrack++%2)tracks.reverse();this.score=new SoundtrackPlayer(mediaFactory,{volume:.8,reuseMedia:true,onUnavailable:()=>this._startFallback(),onPlaying:()=>this._stopFallback()});this.score.select('battle',[...tracks,'assets/audio/war%20theme.ogg']);}
+  constructor(enabled){super(()=>null,enabled,defaultAudioCtxFactory);const tracks=soundtrackPaths('war');if(nextBattleTrack++%2)tracks.reverse();this.score=new SoundtrackPlayer(mediaFactory,{volume:.8,reuseMedia:true,onUnavailable:()=>this._startFallback(),onPlaying:()=>this._stopFallback()});this.score.select('battle',tracks);}
   sync(active,enabled=this.enabled){this.active=!!active;this.enabled=!!enabled;if(this.closed)return false;if(!this.active||!this.enabled){this.score.pause();this._stopFallback();return false;}return this.score.resume()||this._startFallback();}
   close(){this.score.close();super.close();}
 }

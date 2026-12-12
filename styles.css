@@ -348,3 +348,13 @@ html[data-music-state='playing'] #menu-sound{opacity:.78}
 .subholding-head .badge{font-size:10px;padding:2px 6px;border-radius:10px;background:rgba(212,175,95,.18);color:#ebd28b}
 .subholding-holder{display:flex;align-items:center;gap:8px;margin:6px 0}
 .portrait-mark.small{width:28px;height:28px;min-width:28px;font-size:11px}
+
+dialog.reign-review{color:#eedeb8;background:linear-gradient(165deg,#263844,#101e2b 72%);border:1px solid #d1a65e;box-shadow:inset 0 0 0 5px #142331,inset 0 0 0 6px #8b6a3c,0 30px 100px #0009;padding:32px;width:min(92vw,560px);margin:auto;max-height:90vh;overflow:auto;font:17px/1.45 Georgia,serif}
+.reign-review::backdrop{background:#080c11bb}
+.reign-review small{letter-spacing:.17em;color:#f1c978}
+.reign-review h2{font:32px/1.14 Georgia,serif;color:#fff2cf;margin:.5em 0}
+.reign-review button[data-advice]{background:#e9d5aa;color:#28211b;border:1px solid #af8745;display:block;text-align:left;padding:14px;width:100%;margin:10px 0;white-space:normal;height:auto}
+.reign-review button[data-advice]:hover{background:#f6e6be}
+.reign-review button span{display:block;margin-top:4px}
+.reign-review .goldbtn{margin-top:12px}
+.reign-stats{display:flex;gap:14px;flex-wrap:wrap;padding:12px 0;border-block:1px solid #cba36788;color:#f1c978}

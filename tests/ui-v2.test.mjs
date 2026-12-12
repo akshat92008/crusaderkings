@@ -41,7 +41,7 @@ test('petition and province shortcuts use the existing render and action routes'
  assert.ok(s.includes('pending.find(p=>p.key===key)'));
  assert.ok(s.includes('target.open=true;target.scrollIntoView'));
  assert.ok(s.includes("dataset.v2Phase='after_action'"));
- for(const p of ['scripts/package_desktop.mjs','scripts/package_playable.py','scripts/build_runtime_manifest.mjs'])assert.ok(read(p).includes('ui-v2'),p);
+ for(const p of ['scripts/runtime-files.mjs','scripts/package_playable.py','scripts/build_runtime_manifest.mjs'])assert.ok(read(p).includes('ui-v2'),p);
 });
 
 test('offline fonts have a WOFF2 signature and OFL notices',()=>{

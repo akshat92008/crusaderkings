@@ -9,7 +9,7 @@ export function validatePortableSave(raw){if(typeof raw!=='string'||!raw.length|
  for(const [id,a] of Object.entries(g.armies)){if(!record(a)||a.id!==id||!Object.hasOwn(g.factions,a.owner)||!Object.hasOwn(g.provinces,a.province)||!['infantry','archers','cavalry'].every(t=>Number.isInteger(a[t])&&a[t]>=0))throw Error('Invalid army: '+id);}
  for(const [id,f] of Object.entries(g.factions))if(!record(f)||f.id!==id||!finite(f.treasury)||!finite(f.food)||!finite(f.stability)||!record(f.policies))throw Error('Invalid realm: '+id);
  return g;}
-export function saveFilename(g){return 'sovereign-1450-'+String(g.player).replace(/[^a-z0-9_-]/gi,'-')+'-'+g.year+'-'+String(g.month+1).padStart(2,'0')+'.json';}
+export function saveFilename(g){return 'reign-1450-'+String(g.player).replace(/[^a-z0-9_-]/gi,'-')+'-'+g.year+'-'+String(g.month+1).padStart(2,'0')+'.json';}
 export function persistCampaign(storage,raw){
  const toAscii=s=>s.replace(/[\u0080-\uffff]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'));
  const writeAll=val=>{

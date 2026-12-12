@@ -1,24 +1,14 @@
 import {effectiveCharacterSkill} from './character-agency.js';
 import {BannerRenderer} from './banner-renderer.js';
-import {arrangeCardArmy,freeDeploymentCell,moveCard,cardRole,cardBattleOutcome,deploymentCells,cardFormationChoices,toggleCardReserve,chooseAiBattlePreset,assignAiReserves,coordinateCardBattleAI} from './simple-card-battle.js';
-import {chooseBattleRenderer, freshBattleCanvas, disposeNativeRenderer} from './battle-lifecycle.js';
+import {arrangeCardArmy, freeDeploymentCell, moveCard, cardRole, cardBattleOutcome, cardFormationChoices, toggleCardReserve, chooseAiBattlePreset, assignAiReserves, coordinateCardBattleAI} from './simple-card-battle.js';
 import {fieldFrameSteps, renderInterval} from './render-performance.js';
 import {browserFieldAudio, browserBattleMusic, browserCampaignAudio} from './field-audio.js';
-import {regimentPalette, projectileTrail, disposeFieldMaterials, unitBadgeLabel} from './field-visuals.js';
-import {fieldScenery, suppressFortScenery, battleContactShadow, terrainVisualProps, terrainGroundGrid} from './field-scenery.js';
-import {applyFieldAtmosphere} from './field-atmosphere.js';
+import {unitBadgeLabel} from './field-visuals.js';
 import {participatingArmies, aggregateForce, combinedFieldStats, packActiveRegiments, packSpecialistRegiments} from './field-forces.js';
-import {formationOffsets, soldierWorldPose, visualMode, visibleSoldierCount, updateFieldCharacters, cameraDestination, blendCamera, battleRoster, battleImpactParticles} from './battle-presentation.js';
-import {
-  FIELD_ORDERS, initializeFieldGroup, issueFieldOrder, fieldTarget, fieldStrength, stepField, coordinateFieldAI,
-  terrainHeight, terrainForestCovers, issueGroupMoveOrder, issueGroupTargetOrder, triggerRallyHorn, fieldTerrain,
-  ensureTacticalStats
-} from './field-tactics.js';
+import {cameraDestination, blendCamera, battleRoster} from './battle-presentation.js';
+import {initializeFieldGroup, issueFieldOrder, fieldTarget, fieldStrength, stepField, coordinateFieldAI, terrainHeight, issueGroupMoveOrder, issueGroupTargetOrder, triggerRallyHorn, ensureTacticalStats} from './field-tactics.js';
 import {REGIMENTS, armyReadiness, regimentProfile, createSiegeState, siegeTarget, siegeDamage, siegeBreached} from './military-systems.js';
-import {homeCapitalLayout} from './hometown.js';
-import {BattleModelArt} from './glb-art.js';
 import {armyFormationSlots, militaryDoctrine, startingTroops, combatStatistics, chooseCounterFormation, availableFormations} from './military-doctrines.js';
-import {ThreeBattleScene as BundledBattleScene, detailedRegionalFamilyForRealm, regionalAliasFallback} from './three-battle.bundle.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -30,414 +20,6 @@ const norm = a => {
   return a.map(x => x / d);
 };
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
-const matMul = (a, b) => {
-  const r = new Float32Array(16);
-  for (let c = 0; c < 4; c++) {
-    for (let j = 0; j < 4; j++) {
-      for (let k = 0; k < 4; k++) r[c * 4 + j] += a[k * 4 + j] * b[c * 4 + k];
-    }
-  }
-  return r;
-};
-const perspective = (fovy, aspect, near, far) => {
-  const f = 1 / Math.tan(fovy / 2);
-  const m = new Float32Array(16);
-  m[0] = f / aspect;
-  m[5] = f;
-  m[10] = (far + near) / (near - far);
-  m[11] = -1;
-  m[14] = 2 * far * near / (near - far);
-  return m;
-};
-const lookAt = (eye, target) => {
-  const z = norm(sub(eye, target));
-  const x = norm(cross([0, 1, 0], z));
-  const y = cross(z, x);
-  return new Float32Array([
-    x[0], y[0], z[0], 0,
-    x[1], y[1], z[1], 0,
-    x[2], y[2], z[2], 0,
-    -dot(x, eye), -dot(y, eye), -dot(z, eye), 1
-  ]);
-};
-const mix = (a, b, t) => a + (b - a) * t;
-const hexColor = hex => {
-  const s = hex.replace('#', '');
-  return [parseInt(s.slice(0, 2), 16) / 255, parseInt(s.slice(2, 4), 16) / 255, parseInt(s.slice(4, 6), 16) / 255];
-};
-
-// The shipped bundle stays self-hosted; field animation and terrain ground elevation adapt on top.
-export class ThreeBattleScene extends BundledBattleScene {
-  constructor(canvas, config) {
-    super(canvas, config);
-    this.terrainType = config?.terrain || (config?.biome === 'desert' ? 'desert' : 'plains');
-    if (config?.fieldBattle) {
-      applyFieldAtmosphere(this.scene, this.renderer, config.terrain || config.biome);
-      suppressFortScenery(this.environment);
-      this._alignTerrainGround(this.terrainType, config.biome);
-      const horizon = this.environment?.group?.getObjectByName?.('Horizon mountain ring');
-      if (horizon) horizon.visible = false;
-    }
-  }
-
-  _resolveTemplate(g,i) {
-    const family=detailedRegionalFamilyForRealm(g.realmId||this.regionalRealms?.[g.side]);
-    const exact=this.regionalTemplates?.[family]||{},alias=family==='africa'?{}:(this.regionalTemplates?.[regionalAliasFallback(family)]||{});
-    if(family==='japan'&&g.type==='infantry'&&!['pikes','spearmen'].includes(g.specialistId)){const japanese=(i===0&&g.isCommander?this.templates.daimyo:null)||this.templates.ashigaru;if(japanese?.scene)return japanese;}
-    const spec=g.specialistId||g.kind||g.type;
-    const roles=g.type==='cavalry'?[spec,'cavalry','horsebow']:g.type==='archers'?[spec,'archers','crossbow','handgun']:[spec,'infantry','spearmen','heavy_infantry','pikes'];
-    const valid=t=>t?.scene&&(g.type==='cavalry'||!t._mountedModel);
-    for(const roster of [exact,alias]){
-      if(i===0&&g.isCommander&&valid(roster.commander))return roster.commander;
-      for(const role of roles)if(valid(roster[role]))return roster[role];
-    }
-    return this.templates[g.type]||this.templates.infantry;
-  }
-
-  _alignTerrainGround(terrain, biome) {
-    const ground = this.environment?.group?.getObjectByName?.('Illustrated battlefield ground');
-    if (!ground?.geometry?.constructor) return;
-    const PlaneGeo = ground.geometry.constructor;
-    const oldGeo = ground.geometry;
-    const geo = new PlaneGeo(360, 340, 96, 96);
-    const pos = geo.attributes?.position;
-    if (!pos) return;
-    if (this.scene?.fog) this.scene.fog.density = 0.0046;
-    if (ground.material?.map?.repeat) ground.material.map.repeat.set(24, 24);
-    const covers = terrainForestCovers(terrain);
-    const colors = new Float32Array(pos.count * 3);
-    const kind = String(terrain || biome || 'plains').toLowerCase();
-    const palette = {
-      desert:   { base: [1.02, 0.89, 0.68], peak: [0.10, 0.06, 0.02], grove: [0.80, 0.72, 0.50] },
-      steppe:   { base: [0.96, 0.88, 0.66], peak: [0.09, 0.07, 0.04], grove: [0.70, 0.74, 0.48] },
-      mountain: { base: [0.76, 0.76, 0.78], peak: [0.20, 0.20, 0.22], grove: [0.46, 0.56, 0.44] },
-      coastal:  { base: [0.90, 0.92, 0.79], peak: [0.10, 0.08, 0.06], grove: [0.60, 0.72, 0.52] },
-      marsh:    { base: [0.64, 0.74, 0.60], peak: [0.12, 0.10, 0.08], grove: [0.44, 0.58, 0.42] },
-      forest:   { base: [0.74, 0.84, 0.68], peak: [0.12, 0.08, 0.04], grove: [0.46, 0.62, 0.42] },
-      hills:    { base: [0.85, 0.88, 0.75], peak: [0.15, 0.10, 0.05], grove: [0.54, 0.67, 0.47] },
-      plains:   { base: [0.87, 0.90, 0.83], peak: [0.15, 0.08, 0.04], grove: [0.56, 0.69, 0.50] }
-    }[kind] || { base: [0.87, 0.90, 0.83], peak: [0.15, 0.08, 0.04], grove: [0.56, 0.69, 0.50] };
-    for (let i = 0; i < pos.count; i++) {
-      const wx = pos.getX(i);
-      const wz = -pos.getY(i);
-      const wy = terrainHeight(wx, wz, terrain);
-      pos.setZ(i, wy - 0.08);
-      const inGrove = covers.some(c => Math.hypot(wx - c.x, wz - c.z) <= c.radius);
-      const elev = clamp(wy / 4.5, 0, 1);
-      if (inGrove) {
-        colors[i * 3] = palette.grove[0];
-        colors[i * 3 + 1] = palette.grove[1];
-        colors[i * 3 + 2] = palette.grove[2];
-      } else {
-        colors[i * 3] = palette.base[0] + elev * palette.peak[0];
-        colors[i * 3 + 1] = palette.base[1] + elev * palette.peak[1];
-        colors[i * 3 + 2] = palette.base[2] + elev * palette.peak[2];
-      }
-    }
-      // Rotate XY plane into the XZ battlefield. Its Z displacement becomes world Y.
-    geo.rotateX(-Math.PI / 2);
-    // Broad natural variation, not a uniform noisy carpet; keep tactical height unchanged.
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i), z = pos.getZ(i);
-      const patch = 0.92 + 0.10 * Math.sin(x * .13 + Math.cos(z * .08)) * Math.cos(z * .17) + 0.06 * Math.sin(x * .39 + z * .21);
-      const trail = Math.max(0, 1 - Math.abs(x - Math.sin(z * .045) * 5) / 3.0) * .19;
-      colors[i * 3] = Math.min(1, colors[i * 3] * patch + trail * .18);
-      colors[i * 3 + 1] = Math.min(1, colors[i * 3 + 1] * patch - trail * .18);
-      colors[i * 3 + 2] = Math.min(1, colors[i * 3 + 2] * patch - trail * .15);
-    }
-    pos.needsUpdate = true;
-    const Attr = pos.constructor;
-    if (Attr) geo.setAttribute('color', new Attr(colors, 3));
-    geo.computeVertexNormals();
-    ground.position.y = 0;
-    ground.geometry = geo;
-    if (ground.material) {
-      ground.material.vertexColors = true;
-      ground.material.needsUpdate = true;
-    }
-    oldGeo?.dispose?.();
-  }
-
-  updateCharacters(groups, dt) {
-    if (groups?.some(g => g.fieldOrder)) return updateFieldCharacters(this, groups, dt);
-    return super.updateCharacters(groups, dt);
-  }
-
-  dispose() {
-    disposeFieldMaterials(this);
-    const res = super.dispose();
-    try { this.gl?.getExtension?.('WEBGL_lose_context')?.loseContext(); } catch {}
-    return res;
-  }
-}
-
-function boxes() {
-  const v = [], ind = [];
-  const faces = [
-    [[0, 0, 1], [-0.5, -0.5, 0.5], [0.5, -0.5, 0.5], [0.5, 0.5, 0.5], [-0.5, 0.5, 0.5]],
-    [[0, 0, -1], [0.5, -0.5, -0.5], [-0.5, -0.5, -0.5], [-0.5, 0.5, -0.5], [0.5, 0.5, -0.5]],
-    [[1, 0, 0], [0.5, -0.5, 0.5], [0.5, -0.5, -0.5], [0.5, 0.5, -0.5], [0.5, 0.5, 0.5]],
-    [[-1, 0, 0], [-0.5, -0.5, -0.5], [-0.5, -0.5, 0.5], [-0.5, 0.5, 0.5], [-0.5, 0.5, -0.5]],
-    [[0, 1, 0], [-0.5, 0.5, 0.5], [0.5, 0.5, 0.5], [0.5, 0.5, -0.5], [-0.5, 0.5, -0.5]],
-    [[0, -1, 0], [-0.5, -0.5, -0.5], [0.5, -0.5, -0.5], [0.5, -0.5, 0.5], [-0.5, -0.5, 0.5]]
-  ];
-  for (let f = 0; f < 6; f++) {
-    for (let j = 1; j < 5; j++) v.push(...faces[f][j], ...faces[f][0]);
-    ind.push(f * 4, f * 4 + 1, f * 4 + 2, f * 4, f * 4 + 2, f * 4 + 3);
-  }
-  return { v: new Float32Array(v), ind: new Uint16Array(ind) };
-}
-
-function curvedMesh(kind, sides = 8) {
-  const v = [], idx = [];
-  function triangle(a, b, c) {
-    const u = sub(b, a), w = sub(c, a), n = norm(cross(u, w)), start = v.length / 6;
-    for (const p of [a, b, c]) v.push(...p, ...n);
-    idx.push(start, start + 1, start + 2);
-  }
-  const ring = (r, y, i) => [Math.cos(i * TAU / sides) * r, y, Math.sin(i * TAU / sides) * r];
-  if (kind === 'cone') {
-    for (let i = 0; i < sides; i++) {
-      triangle(ring(0.5, -0.5, i + 1), ring(0.5, -0.5, i), [0, 0.5, 0]);
-      triangle([0, -0.5, 0], ring(0.5, -0.5, i), ring(0.5, -0.5, i + 1));
-    }
-  } else if (kind === 'cylinder') {
-    for (let i = 0; i < sides; i++) {
-      const a = ring(0.5, -0.5, i), b = ring(0.5, -0.5, i + 1), c = ring(0.5, 0.5, i), d = ring(0.5, 0.5, i + 1);
-      triangle(a, c, b);
-      triangle(b, c, d);
-      triangle([0, 0.5, 0], d, c);
-      triangle([0, -0.5, 0], a, b);
-    }
-  } else if (kind === 'sphere') {
-    const bands = 5;
-    for (let j = 0; j < bands; j++) {
-      const phi0 = Math.PI * j / bands, phi1 = Math.PI * (j + 1) / bands;
-      const p = (phi, i) => [Math.sin(phi) * Math.cos(i * TAU / sides) * 0.5, Math.cos(phi) * 0.5, Math.sin(phi) * Math.sin(i * TAU / sides) * 0.5];
-      for (let i = 0; i < sides; i++) {
-        triangle(p(phi0, i), p(phi1, i), p(phi0, i + 1));
-        triangle(p(phi0, i + 1), p(phi1, i), p(phi1, i + 1));
-      }
-    }
-  }
-  return { v: new Float32Array(v), ind: new Uint16Array(idx) };
-}
-
-function compile(gl, type, src) {
-  const s = gl.createShader(type);
-  gl.shaderSource(s, src);
-  gl.compileShader(s);
-  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s));
-  return s;
-}
-
-class Renderer {
-  constructor(canvas) {
-    this.canvas = canvas;
-    const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
-    if (!gl) throw Error('Your browser requires WebGL2 for the 3D battlefield.');
-    this.gl = gl;
-    const vs = `#version 300 es
- precision highp float;
- layout(location=0) in vec3 aPos;layout(location=1) in vec3 aNormal;
- layout(location=2) in vec3 iPos;layout(location=3) in vec3 iScale;layout(location=4) in vec3 iColor;
- uniform mat4 uVP;out vec3 vColor;out float vLight;out float vFog;
- void main(){vec3 p=aPos*iScale+iPos;gl_Position=uVP*vec4(p,1.);vColor=iColor;
- vec3 n=normalize(aNormal);vLight=.58+.42*max(dot(n,normalize(vec3(-.4,.85,.48))),0.);
- vFog=clamp((length(p.xz)-15.)/145.,0.,.4);}`;
-    const fs = `#version 300 es
- precision mediump float;in vec3 vColor;in float vLight;in float vFog;out vec4 frag;
- void main(){vec3 col=mix(vColor*vLight,vec3(.35,.39,.34),vFog);frag=vec4(pow(col,vec3(.94)),1.);}`;
-    const p = gl.createProgram();
-    const vert = compile(gl, gl.VERTEX_SHADER, vs);
-    const frag = compile(gl, gl.FRAGMENT_SHADER, fs);
-    gl.attachShader(p, vert);
-    gl.attachShader(p, frag);
-    gl.linkProgram(p);
-    gl.deleteShader(vert);
-    gl.deleteShader(frag);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
-      const error = gl.getProgramInfoLog(p);
-      gl.deleteProgram(p);
-      throw Error(error);
-    }
-    gl.useProgram(p);
-    this.program = p;
-    this.loc = gl.getUniformLocation(p, 'uVP');
-    this.buffer = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
-    gl.bufferData(gl.ARRAY_BUFFER, 9 * 4 * 6000, gl.DYNAMIC_DRAW);
-    this.meshes = {};
-    for (const [kind, geom] of Object.entries({ box: boxes(), cone: curvedMesh('cone'), cylinder: curvedMesh('cylinder'), sphere: curvedMesh('sphere') })) {
-      const vao = gl.createVertexArray();
-      gl.bindVertexArray(vao);
-      const vb = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, vb);
-      gl.bufferData(gl.ARRAY_BUFFER, geom.v, gl.STATIC_DRAW);
-      gl.enableVertexAttribArray(0);
-      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
-      gl.enableVertexAttribArray(1);
-      gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
-      const ib = gl.createBuffer();
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
-      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, geom.ind, gl.STATIC_DRAW);
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
-      for (let j = 0; j < 3; j++) {
-        gl.enableVertexAttribArray(2 + j);
-        gl.vertexAttribPointer(2 + j, 3, gl.FLOAT, false, 36, j * 12);
-        gl.vertexAttribDivisor(2 + j, 1);
-      }
-      this.meshes[kind] = { vao, ib, vb, count: geom.ind.length };
-    }
-    gl.enable(gl.DEPTH_TEST);
-    gl.enable(gl.CULL_FACE);
-    gl.cullFace(gl.BACK);
-    gl.clearColor(0.65, 0.70, 0.67, 1);
-  }
-
-  render(instances, camera) {
-    const gl = this.gl, canvas = this.canvas, dpr = Math.min(globalThis.window?.devicePixelRatio || 1, 1.5);
-    const w = Math.max(1, canvas.clientWidth || canvas.width || 900);
-    const h = Math.max(1, canvas.clientHeight || canvas.height || 600);
-    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
-      canvas.width = Math.round(w * dpr);
-      canvas.height = Math.round(h * dpr);
-    }
-    gl.viewport(0, 0, canvas.width, canvas.height);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    const P = perspective(Math.PI / 3, w / h, 0.5, 300);
-    const VP = matMul(P, lookAt(camera.eye, camera.target));
-    gl.useProgram(this.program);
-    gl.uniformMatrix4fv(this.loc, false, VP);
-    const batches = new Map();
-    for (const o of instances) {
-      const kind = o.shape || 'box';
-      if (!batches.has(kind)) batches.set(kind, []);
-      batches.get(kind).push(o);
-    }
-    for (const [kind, objects] of batches) {
-      const mesh = this.meshes[kind] || this.meshes.box;
-      gl.bindVertexArray(mesh.vao);
-      const arr = new Float32Array(objects.length * 9);
-      for (let i = 0; i < objects.length; i++) arr.set(objects[i], i * 9);
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
-      gl.bufferData(gl.ARRAY_BUFFER, arr, gl.DYNAMIC_DRAW);
-      gl.drawElementsInstanced(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0, objects.length);
-    }
-    return VP;
-  }
-
-  dispose() {
-    disposeNativeRenderer(this);
-  }
-}
-
-export class CanvasFallback {
-  // Perspective 3D projection + terrain heightfield grid for browsers without WebGL2.
-  constructor(canvas) {
-    this.canvas = canvas;
-    this.c = canvas.getContext('2d');
-    if (!this.c) throw Error('Neither WebGL2 nor 2D canvas rendering is available.');
-  }
-
-  render(objects, camera, groups, elapsed, terrainMeta = null) {
-    const canvas = this.canvas, c = this.c;
-    const w = canvas.clientWidth || canvas.width || 900;
-    const h = canvas.clientHeight || canvas.height || 600;
-    const dpr = Math.min(globalThis.window?.devicePixelRatio || 1, 1.5);
-    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
-      canvas.width = Math.round(w * dpr);
-      canvas.height = Math.round(h * dpr);
-    }
-    c.setTransform?.(dpr, 0, 0, dpr, 0, 0);
-    c.fillStyle = '#a4b0a8';
-    c.fillRect(0, 0, w, h);
-
-    const forward = norm(sub(camera.target, camera.eye));
-    const right = norm(cross(forward, [0, 1, 0]));
-    const up = cross(right, forward);
-    const scale = h / (2 * Math.tan(Math.PI / 6));
-    const project = p => {
-      const d = sub(p, camera.eye);
-      const depth = dot(d, forward);
-      if (depth <= 0.2) return null;
-      return [w / 2 + dot(d, right) * scale / depth, h / 2 - dot(d, up) * scale / depth, depth];
-    };
-
-    const grid = terrainMeta?.terrainGrid;
-    if (Array.isArray(grid) && grid.length) {
-      const sortedQuads = grid
-        .map(q => ({ q, depth: Math.hypot(q.center[0] - camera.eye[0], q.center[1] - camera.eye[1], q.center[2] - camera.eye[2]) }))
-        .sort((a, b) => b.depth - a.depth);
-      for (const { q } of sortedQuads) {
-        const pts = q.pts.map(project);
-        if (pts.some(p => !p)) continue;
-        c.beginPath();
-        for (let i = 0; i < 4; i++) {
-          const [u, v] = pts[i];
-          if (i) c.lineTo(u, v);
-          else c.moveTo(u, v);
-        }
-        c.closePath();
-        const r = Math.round(clamp(q.color[0] * 255, 0, 255));
-        const g = Math.round(clamp(q.color[1] * 255, 0, 255));
-        const b = Math.round(clamp(q.color[2] * 255, 0, 255));
-        c.fillStyle = `rgb(${r},${g},${b})`;
-        c.fill();
-      }
-    }
-
-    const faces = [
-      { i: [4, 5, 6, 7], n: [0, 1, 0], light: 1.05 },
-      { i: [0, 1, 5, 4], n: [0, 0, 1], light: 0.88 },
-      { i: [1, 2, 6, 5], n: [1, 0, 0], light: 0.70 },
-      { i: [2, 3, 7, 6], n: [0, 0, -1], light: 0.68 },
-      { i: [3, 0, 4, 7], n: [-1, 0, 0], light: 0.80 }
-    ];
-    const filtered = Array.isArray(grid) && grid.length
-      ? objects.filter((o, idx) => !(idx === 0 && o[0] === 0 && o[2] === 0 && o[3] >= 150 && o[5] >= 150))
-      : objects;
-    const ordered = filtered
-      .map((o, i) => ({ o, i, depth: Math.hypot(o[0] - camera.eye[0], o[1] - camera.eye[1], o[2] - camera.eye[2]) }))
-      .sort((a, b) => (a.i === 0 && !grid?.length ? -1 : b.i === 0 && !grid?.length ? 1 : b.depth - a.depth));
-
-    for (const { o } of ordered) {
-      const [x, y, z, sx, sy, sz, r, g, b] = o;
-      const pts = [[-1, -1, 1], [1, -1, 1], [1, -1, -1], [-1, -1, -1], [-1, 1, 1], [1, 1, 1], [1, 1, -1], [-1, 1, -1]]
-        .map(q => [x + q[0] * sx / 2, y + q[1] * sy / 2, z + q[2] * sz / 2]);
-      const projected = pts.map(project);
-      if (projected.every(p => !p)) continue;
-      for (const f of faces) {
-        const cv = dot(f.n, [camera.eye[0] - x, camera.eye[1] - y, camera.eye[2] - z]);
-        if (cv <= 0 || f.i.some(i => !projected[i])) continue;
-        const shade = f.light;
-        c.beginPath();
-        for (let j = 0; j < 4; j++) {
-          const [u, v] = projected[f.i[j]];
-          if (j) c.lineTo(u, v);
-          else c.moveTo(u, v);
-        }
-        c.closePath();
-        const red = Math.round(clamp(r * shade * 255, 0, 255));
-        const green = Math.round(clamp(g * shade * 255, 0, 255));
-        const blue = Math.round(clamp(b * shade * 255, 0, 255));
-        c.fillStyle = `rgb(${red},${green},${blue})`;
-        c.fill();
-      }
-    }
-    c.fillStyle = '#e7d6b5';
-    c.font = '11px monospace';
-    c.fillText('SOFTWARE 3D MODE · WEBGL2 NOT AVAILABLE', 22, h - 170);
-  }
-}
-
-const instance = (out, x, y, z, sx, sy, sz, color, shape = 'box') => {
-  const item = [x, y, z, sx, sy, sz, ...color];
-  item.shape = shape;
-  out.push(item);
-};
-const factionRgb = (hex, light = 1) => hexColor(hex).map(v => clamp(v * light, 0, 1));
-
 function formation(id, side, type, order, start, ratio, color) {
   const count = type === 'cavalry' ? 15 : type === 'archers' ? 24 : 36;
   const x = (order - 2.5) * 10;
@@ -626,28 +208,8 @@ export class BattleGame {
     this.biome = biome;
     this.terrainType = descriptor.terrain || province?.terrain || staticProv?.terrain || (biome === 'desert' ? 'desert' : 'plains');
 
-    this.capitalLayout = isSiege ? homeCapitalLayout(game, descriptor.to) : null;
-    const config = {
-      fortLevel,
-      biome,
-      terrain: this.terrainType,
-      fieldBattle: !!descriptor.fieldBattle,
-      siegeMode: isSiege,
-      graphicsQuality: descriptor.graphicsQuality || (win?.localStorage?.getItem?.('crown-of-nations.gfx-quality') || 'medium'),
-      capitalLayout: this.capitalLayout,
-      seed: 1450 + Math.round(fortLevel * 23),
-      attackerRealm: game?.player,
-      defenderRealm: descriptor.enemy
-    };
-
-    const chosen = (descriptor.bannerView && this.simpleField) || descriptor.bannerView === true ? {canvas,renderer:new BannerRenderer(canvas,this.terrainType),mode:'banner'} : chooseBattleRenderer(canvas, {
-      probe: c => c.getContext?.('webgl2'),
-      three: c => new ThreeBattleScene(c, config),
-      native: c => new Renderer(c),
-      software: c => new CanvasFallback(c),
-      replace: freshBattleCanvas,
-      warn: e => console.warn('Battle renderer fallback:', e)
-    });
+    this.capitalLayout = null;
+    const chosen={canvas,renderer:new BannerRenderer(canvas,this.terrainType),mode:'banner'};
     canvas = chosen.canvas;
     this.canvas = canvas;
     this.ctx = chosen.renderer;
@@ -656,51 +218,8 @@ export class BattleGame {
     this.mobile = coarse;
     this.frameRemainder = 0;
 
-    if (descriptor.fieldBattle && !this.ctx.isBannerRenderer) {
-      const seed = [...String(descriptor.to || 'practice')].reduce((n, c) => (Math.imul(n, 31) + c.charCodeAt(0)) >>> 0, 1450);
-      const compact = coarse || this.ctx instanceof CanvasFallback;
-      const discs = !this.ctx.isThreeBattle;
-      this.fieldLandscape = fieldScenery(seed, this.biome || 'temperate', compact, discs);
-      this.terrainProps = terrainVisualProps(this.terrainType, this.biome || 'temperate', compact, discs);
-      this.terrainGrid = terrainGroundGrid(this.terrainType, this.biome || 'temperate', compact);
-    } else {
-      this.terrainProps = [];
-      this.terrainGrid = null;
-    }
-
-    this.scenery = null;
-    this.sceneryPlacements = [];
-    if (this.ctx instanceof Renderer) {
-      try {
-        this.scenery = new BattleModelArt(this.ctx.gl);
-        const load = (id, ...paths) => {
-          (async () => {
-            for (const path of paths) {
-              const result = await this.scenery?.load(id, new URL(path, import.meta.url));
-              if (result) break;
-            }
-          })();
-        };
-        if (!descriptor.fieldBattle) {
-          load('wall', '../assets/battle/kenney/wall.glb', '../source/low-ruined-wall-section-optimized.glb');
-          load('gate', '../assets/battle/kenney/gate.glb');
-          load('tower', '../assets/battle/kenney/tower-square-base.glb');
-          load('catapult', '../assets/battle/kenney/siege-catapult.glb');
-          for (let j = -3; j <= 3; j++) if (j !== 0) this.sceneryPlacements.push({ id: 'wall', x: j * 9, y: 0, z: -42, size: 8.5 });
-          this.sceneryPlacements.push({ id: 'gate', x: 0, z: -42, size: 6.5 });
-          for (const x of [-31, 31]) this.sceneryPlacements.push({ id: 'tower', x, z: -42, size: 10 });
-          this.sceneryPlacements.push({ id: 'catapult', x: 29, z: 22, size: 7 });
-        }
-        const indianFactions = new Set(['vijayanagara', 'delhi', 'bahmani', 'bengal', 'gujarat', 'malwa', 'jaunpur']);
-        if (indianFactions.has(game?.player) || indianFactions.has(descriptor.enemy)) {
-          load('temple', '../source/south-indian-small-temple-kadamba-style-optimized%20(1).glb');
-          this.sceneryPlacements.push({ id: 'temple', x: 43, y: 0, z: -40, size: 11 });
-        }
-      } catch (e) {
-        console.warn('Optional battle scenery disabled:', e);
-        this.scenery = null;
-      }
-    }
+    this.terrainProps=[];
+    this.terrainGrid=null;
 
     const playerFaction = game?.factions?.[game?.player] || { id: game?.player || 'attacker', name: 'Attacker', color: '#4b98b3' };
     const enemy = game?.factions?.[descriptor.enemy] || { id: descriptor.enemy || 'defender', name: 'Defender', color: '#b86855' };
@@ -1372,7 +891,40 @@ export class BattleGame {
     return true;
   }
 
+  regimentOrder(order) {
+    if(this.done||this.deployment||!this.simpleField)return false;
+    const active=this.groups.filter(g=>!g.routed&&g.life>0);
+    const ours=active.filter(g=>g.side==='attacker');
+    const enemy=active.filter(g=>g.side==='defender'&&!g.reserve);
+    if(!enemy.length)return false;
+    if(order==='commit'){
+      const reserves=ours.filter(g=>g.reserve);
+      if(!reserves.length)return false;
+      for(const g of reserves){
+        g.reserve=false;
+        g.deployFlash=.7;
+        issueFieldOrder(g,'advance');
+      }
+      this.rallyHorn('attacker');
+    }else{
+      const wing=order==='flank';
+      const regiments=ours.filter(g=>!g.reserve&&cardRole(g)===(wing?'mounted':'ranged'));
+      if(!regiments.length)return false;
+      const selected=this.selectedGroup();
+      const priority=g=>wing?Number(cardRole(g)==='ranged'):Number(['pikemen','elephants','pikes'].includes(g.specialistId||g.kind));
+      const target=enemy.find(g=>g.id===selected?.focusTargetId)||enemy.sort((a,b)=>priority(b)-priority(a)||a.life-b.life)[0];
+      for(const g of regiments){
+        if(wing)attachTactics(g,this.game.factions[this.game.player],'flank');
+        issueGroupTargetOrder(g,target);
+      }
+    }
+    this.audio?.play('order');
+    this.report();
+    return true;
+  }
+
   command(index, order, point, all = false) {
+    if(['flank','volley','commit'].includes(order))return this.regimentOrder(order);
     if (!this.descriptor?.fieldBattle || this.done || this.deployment) return false;
     const groups = all ? this.groups.filter(g => g.side === 'attacker') : [this.groups[index]];
     let changed = false;
@@ -1408,6 +960,18 @@ export class BattleGame {
     return true;
   }
 
+  autoResolve() {
+    if(this.done||this.renderLost||!this.simpleField)return false;
+    if(this.deployment&&!this.startAssault())return false;
+    this.fastForward=true;
+    this.battleSpeed=1;
+    // Match live fixed steps, including reserves, siege and morale rules.
+    try {
+      for(let i=0;i<3600&&!this.done;i++)this.update(1/30);
+    } finally {this.fastForward=false;}
+    return this.done;
+  }
+
   _siegeRoll() {
     this._siegeSeed = ((this._siegeSeed ?? 145019) * 1664525 + 1013904223) >>> 0;
     return this._siegeSeed / 4294967296;
@@ -1439,7 +1003,7 @@ export class BattleGame {
           }
         }
         stepField(this, sdt);
-        this.audio?.update(this.groups, this.elapsed, this.camera);
+        if(!this.fastForward)this.audio?.update(this.groups, this.elapsed, this.camera);
         if(this.simpleField){const outcome=cardBattleOutcome(this.groups,this.elapsed,!!this.descriptor.defenseMode,this.siege);if(outcome){this.finishReason=outcome.reason;this.finish(outcome.victory,outcome.attacker,outcome.defender);return;}continue;}
         const activeAttackers = this.groups.some(g => g.side === 'attacker' && !g.routed && (g.life ?? 0) > 0 && (g.troopCount ?? g.maxTroops ?? 1) > 0);
         const activeDefenders = this.groups.some(g => g.side === 'defender' && !g.routed && (g.life ?? 0) > 0 && (g.troopCount ?? g.maxTroops ?? 1) > 0);
@@ -1540,192 +1104,7 @@ export class BattleGame {
   }
 
   render() {
-    if (!this.ctx) return;
-    if(this.ctx.isBannerRenderer){this.ctx.renderBattle(this);return;}
-    const obj = [];
-    const C = {
-      grass: [0.29, 0.36, 0.29], earth: [0.43, 0.40, 0.31], shadow: [0.25, 0.27, 0.23],
-      trunk: [0.36, 0.25, 0.18], leaf: [0.28, 0.37, 0.25], stone: [0.42, 0.43, 0.41],
-      gold: [0.91, 0.74, 0.42], steel: [0.63, 0.70, 0.69], arrow: [0.96, 0.66, 0.35]
-    };
-    const field = !!this.descriptor?.fieldBattle;
-    const terrain = field ? this.terrainType : null;
-
-    if (this.fieldLandscape) {
-      if (!this.ctx.isThreeBattle) obj.push(this.fieldLandscape.ground);
-      if (!(this.ctx.isThreeBattle && this.ctx.envGroup?.visible)) {
-        obj.push(...this.fieldLandscape.items);
-        if (this.terrainProps?.length) obj.push(...this.terrainProps);
-      }
-    } else if (!this.ctx.isThreeBattle) {
-      instance(obj, 0, -0.31, 0, 150, 0.6, 118, C.grass);
-      for (let x = -65; x <= 65; x += 13) {
-        for (let z = -52; z <= 52; z += 13) {
-          const shade = (Math.sin(x * 17 + z * 9) + 1) / 14;
-          instance(obj, x, -0.006, z, 12, 0.016, 12, [0.28 + shade, 0.34 + shade, 0.275 + shade]);
-        }
-      }
-      for (const t of this.terrain) {
-        if (t.type === 'tree') {
-          instance(obj, t.x, 0.8, t.z, 0.8, 1.7, 0.8, C.trunk);
-          instance(obj, t.x, t.h * 0.64, t.z, t.h * 0.88, t.h * 0.95, t.h * 0.88, C.leaf, 'cone');
-        } else {
-          instance(obj, t.x, 0.5, t.z, 1.2 + t.r, 1 + t.r, 1.2 + t.r, C.stone, 'sphere');
-        }
-      }
-      if (!this.descriptor.fieldBattle) {
-        for (let i = -3; i <= 3; i++) {
-          const x = i * 9;
-          instance(obj, x, 1.5, -42, 8, 3, 2.6, C.stone);
-          if (i % 2 === 0) {
-            instance(obj, x, 3.55, -42, 3, 1.5, 3, C.stone);
-            instance(obj, x, 4.4, -42, 3.8, 1.1, 3.8, [0.49, 0.45, 0.38], 'cone');
-          }
-        }
-      }
-    }
-
-    if (this.siege && !(this.ctx?.isThreeBattle && this.ctx?.siegeReady)) {
-      for (const q of this.siege.structures) {
-        const height = q.hp > 0 ? 1 + 3 * q.hp / q.max : 0.35;
-        instance(obj, q.x, height / 2, q.z, q.id === 'gate' ? 9 : 5, height, 3, q.hp > 0 ? C.stone : C.earth);
-      }
-    }
-
-    const selGroup = this.selectedGroup();
-    for (let k = 0; k < this.groups.length; k++) {
-      const g = this.groups[k];
-      const gy = terrain ? terrainHeight(g.x, g.z, terrain) : 0;
-      if (field && !this.ctx.isThreeBattle) {
-        const shadow = battleContactShadow(g, terrain);
-        if (shadow) obj.push(shadow);
-      }
-      if (g.routed && (!field || (g.routAge || 0) >= 3)) continue;
-      const n = field
-        ? visibleSoldierCount(g, Math.round(g.initial * (this.ctx instanceof CanvasFallback ? 0.65 : 1)))
-        : Math.max(3, Math.round(g.initial * g.life / 100 * (this.ctx instanceof CanvasFallback ? 0.65 : 1)));
-      const offsets = field ? formationOffsets(n, g.formationId, g.type) : null;
-      const cols = g.type === 'cavalry' ? 5 : 6;
-      const spacing = g.type === 'cavalry' ? 1.25 : 0.73;
-      const palette = regimentPalette(g.side, g.type);
-      const base = field ? palette.cloth : g.side === 'attacker' ? [0.34, 0.63, 0.73] : g.color?.startsWith('#') ? factionRgb(g.color) : [0.75, 0.34, 0.31];
-      const head = [0.76, 0.64, 0.48];
-      const shield = g.side === 'attacker' ? [0.20, 0.34, 0.43] : [0.43, 0.24, 0.19];
-
-      if (!(this.ctx.isThreeBattle && this.ctx.modelsReady)) {
-        for (let i = 0; i < n; i++) {
-          const col = i % cols, row = Math.floor(i / cols);
-          const ox = (col - (cols - 1) / 2) * spacing;
-          const oz = (row - Math.floor(n / cols) / 2) * spacing;
-          const pose = field ? soldierWorldPose(g, offsets[i], terrain) : null;
-          const px = pose?.x ?? g.x + ox;
-          const pz = pose?.z ?? g.z + oz;
-          const py = pose?.y ?? gy;
-          const walk = (!field || visualMode(g) === 'walk') ? Math.sin(this.elapsed * 7 + i * 0.55) * 0.045 : 0;
-
-          if (g.type === 'cavalry') {
-            instance(obj, px, py + 0.52 + walk, pz, 0.88, 0.65, 1.5, [0.37, 0.32, 0.27], 'sphere');
-            instance(obj, px, py + 1.15 + walk, pz, 0.48, 0.76, 0.43, base, 'cylinder');
-            instance(obj, px, py + 1.68 + walk, pz, 0.31, 0.29, 0.31, head, 'sphere');
-            instance(obj, px, py + 1.87 + walk, pz, 0.40, 0.28, 0.42, C.steel, 'cone');
-          } else {
-            instance(obj, px, py + 0.75 + walk, pz, 0.44, 0.80, 0.38, base, 'cylinder');
-            instance(obj, px, py + 1.30 + walk, pz, 0.29, 0.29, 0.29, head, 'sphere');
-            instance(obj, px, py + 1.52 + walk, pz, 0.36, 0.29, 0.36, C.steel, 'cone');
-            instance(obj, px - 0.15, py + 0.18 + walk, pz, 0.13, 0.40, 0.14, [0.28, 0.26, 0.25], 'cylinder');
-            instance(obj, px + 0.15, py + 0.18 - walk, pz, 0.13, 0.40, 0.14, [0.28, 0.26, 0.25], 'cylinder');
-          }
-          if (g.type === 'infantry') {
-            instance(obj, px + 0.29, py + 0.85 + walk, pz, 0.16, 0.65, 0.38, shield);
-            instance(obj, px - 0.31, py + 1.0 + walk, pz, 0.085, g.kind === 'pikemen' ? 2.2 : 1.5, 0.085, C.steel, 'cylinder');
-          }
-          if (g.type === 'archers') {
-            instance(obj, px + 0.30, py + 0.85 + walk, pz, 0.12, 1.0, 0.1, C.trunk, 'cylinder');
-          }
-        }
-      }
-
-      if (g.routed) continue;
-      // Regiment heraldic banner + directional facing pennant + front shield line
-      const fx = g.facingX ?? 0;
-      const fz = g.facingZ ?? (g.side === 'attacker' ? -1 : 1);
-      const fl = Math.hypot(fx, fz) || 1;
-      const nfx = fx / fl, nfz = fz / fl;
-      const rgtX = nfz, rgtZ = -nfx;
-      const banner = field ? palette.banner : g.side === 'attacker' ? [0.91, 0.77, 0.46] : [0.84, 0.49, 0.37];
-
-      instance(obj, g.x, gy + 2.5, g.z, 0.16, 5, 0.16, C.steel, 'cylinder');
-      instance(obj, g.x + 0.63, gy + 4.4, g.z, 1.35, 0.74, 0.16, banner);
-      // Directional facing vanguard pennant & front-rank shields
-      const pxF = g.x + nfx * 2.2, pzF = g.z + nfz * 2.2;
-      const pyF = terrain ? terrainHeight(pxF, pzF, terrain) : 0;
-      instance(obj, pxF, pyF + 0.9, pzF, 0.09, 1.8, 0.09, C.gold, 'cylinder');
-      instance(obj, pxF + nfx * 0.35, pyF + 1.55, pzF + nfz * 0.35, 0.65, 0.32, 0.14, palette.accent);
-      if (g.type === 'infantry') {
-        for (const sOff of [-1.4, 0, 1.4]) {
-          const sx = g.x + nfx * 1.5 + rgtX * sOff;
-          const sz = g.z + nfz * 1.5 + rgtZ * sOff;
-          const sy = terrain ? terrainHeight(sx, sz, terrain) : 0;
-          instance(obj, sx, sy + 0.65, sz, 0.48, 0.72, 0.18, shield);
-        }
-      }
-
-      if (field) {
-        instance(obj, g.x + 0.63, gy + 4.4, g.z, 1.38, 0.15, 0.18, palette.accent);
-        instance(obj, g.x, gy + 5.05, g.z, 0.29, 0.32, 0.29, C.gold, 'sphere');
-      }
-
-      if (!this.ctx.isThreeBattle) {
-        if (field && k === this.selected && ['move', 'fallback', 'hold'].includes(g.fieldOrder)) {
-          const mx = g.moveX ?? g.anchorX;
-          const mz = g.moveZ ?? g.anchorZ;
-          const my = terrain ? terrainHeight(mx, mz, terrain) : 0;
-          instance(obj, mx, my + 0.09, mz, 2.2, 0.12, 2.2, [0.90, 0.76, 0.30]);
-          for (let i = 1; i <= 5; i++) {
-            const t = i / 6;
-            const wx = mix(g.x, mx, t), wz = mix(g.z, mz, t);
-            const wy = terrain ? terrainHeight(wx, wz, terrain) : 0;
-            instance(obj, wx, wy + 0.06, wz, 0.28, 0.07, 0.28, [0.90, 0.76, 0.30]);
-          }
-        }
-        if (k === this.selected || g === selGroup) {
-          instance(obj, g.x, gy + 0.08, g.z, 5.2, 0.14, 5.2, [0.95, 0.79, 0.42]);
-          instance(obj, g.x, gy + 0.11, g.z, 4.4, 0.15, 4.4, [0.28, 0.35, 0.32]);
-        }
-        if (selGroup?.focusTargetId && g.id === selGroup.focusTargetId) {
-          instance(obj, g.x, gy + 0.10, g.z, 4.6, 0.14, 4.6, [0.88, 0.28, 0.24]);
-        }
-      }
-    }
-
-    for (const p of this.projectiles) {
-      if (this.descriptor.fieldBattle) {
-        for (const q of projectileTrail(p, this.ctx instanceof CanvasFallback, terrain)) {
-          const shot = p.kind === 'shot';
-          const col = shot ? (q.head ? [1.0, 0.56, 0.18] : [0.82, 0.34, 0.12]) : (q.head ? [0.98, 0.83, 0.52] : [0.64, 0.51, 0.29]);
-          instance(obj, q.x, q.y, q.z, q.size, q.size, q.size, col, 'sphere');
-        }
-      } else {
-        const t = p.t;
-        const arcH = 1.0 + Math.sin(t * Math.PI) * 3.8;
-        instance(obj, mix(p.sx, p.tx, t), arcH, mix(p.sz, p.tz, t), 0.14, 0.14, 1.35, C.arrow);
-      }
-    }
-
-    if (this.descriptor.fieldBattle) {
-      for (const effect of this.effects || []) {
-        for (const p of battleImpactParticles(effect, terrain)) {
-          const color = p.kind === 'breach' ? [0.95, 0.45, 0.16] : p.kind === 'dust' ? [0.59, 0.51, 0.36] : p.kind === 'rout' ? [0.80, 0.69, 0.47] : p.kind === 'rally' ? [0.96, 0.84, 0.42] : [1, 0.80, 0.39];
-          instance(obj, p.x, p.y, p.z, p.size, p.size, p.size, color, 'sphere');
-        }
-      }
-    }
-
-    const vp = this.ctx.isThreeBattle
-      ? this.ctx.render(obj, this.getCamera(), this.groups, this.elapsed, this.siege, this.capitalLayout)
-      : this.ctx.render(obj, this.getCamera(), this.groups, this.elapsed, { terrainType: this.terrainType, terrainGrid: this.terrainGrid });
-    if (this.scenery && vp) this.scenery.render(vp, this.sceneryPlacements);
-    this.renderOverlay();
+    this.ctx?.renderBattle(this);
   }
 
   renderOverlay(overlayCanvasArg = null) {
@@ -1929,7 +1308,7 @@ export class BattleGame {
     } else if (!this.paused && !this.done) {
       this.update(Math.min(dt, 0.045));
     }
-    const interval = this.ctx?.isSoftwareGl ? 66 : renderInterval(this.ctx instanceof CanvasFallback, this.mobile);
+    const interval = this.ctx?.isSoftwareGl ? 66 : renderInterval(false, this.mobile);
     if (this.lastRenderAt == null || now - this.lastRenderAt >= interval - 2) {
       this.render();
       this.lastRenderAt = now;
@@ -2045,7 +1424,6 @@ export class BattleGame {
       octx?.clearRect?.(0, 0, this.overlayCanvas.width || 0, this.overlayCanvas.height || 0);
     }
 
-    this.scenery?.dispose();
     const gl = this.ctx?.gl;
     this.ctx?.dispose?.();
     try { gl?.getExtension?.('WEBGL_lose_context')?.loseContext(); } catch {}
