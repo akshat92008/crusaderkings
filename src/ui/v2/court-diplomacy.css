@@ -1026,3 +1026,25 @@ body.ui-v2 #tab-content .illustrated-family-member{display:flex;flex-direction:c
 body.ui-v2 #tab-content .illustrated-regiment-icon{position:relative;display:inline-grid;place-items:center;width:48px;height:48px;flex:0 0 48px;overflow:hidden;border:1px solid #a68b53;border-radius:5px;background:#14181d;}
 body.ui-v2 #tab-content .illustrated-regiment-icon .regiment-sprite-thumb{position:absolute;inset:0;background-size:cover;background-position:center;}
 body.ui-v2 #tab-content .illustrated-regiment-icon svg{position:absolute;width:16px;height:16px;bottom:1px;right:1px;background:#121820b0;border-radius:3px;color:#f5d79b;}
+
+/* Selected picture-first navigation and character-card styles. */
+body.ui-v2 #tab-content .picture-workspace-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:76px;padding:9px 5px;text-align:center;white-space:normal;line-height:1.25;background:radial-gradient(ellipse at 50% 20%,#3b3429,#171c21);border:1px solid #7c6b48;border-radius:4px;color:#eee0c1}
+body.ui-v2 #tab-content .picture-workspace-tile:hover:not(:disabled){border-color:#edcf89;background:radial-gradient(ellipse at 50% 20%,#54422e,#22252a)}
+body.ui-v2 #tab-content .picture-workspace-tile .campaign-tile-icon{display:block;width:38px;height:38px;margin:0;object-fit:contain}
+body.ui-v2 #tab-content .directory-list,body.ui-v2 #tab-content .family-generation{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,126px),1fr));gap:8px;align-items:stretch}
+body.ui-v2 #tab-content .family-generation > small{grid-column:1/-1}
+body.ui-v2 #tab-content :is(.directory-list,.family-generation) .picture-person-card{display:flex;flex-direction:column;align-items:center;min-width:0;gap:7px;padding:10px 7px;border:1px solid #756247;border-radius:4px;text-align:center;background:linear-gradient(155deg,#2c2b2b,#161b20)}
+body.ui-v2 #tab-content :is(.directory-list,.family-generation) .picture-person-card .portrait-mark{width:min(100%,94px);height:auto;aspect-ratio:3/4;flex:0 0 auto;border-radius:3px}
+body.ui-v2 #tab-content .picture-person-info{min-width:0;overflow-wrap:anywhere}
+body.ui-v2 #tab-content .picture-person-info small{display:block;line-height:1.4}
+body.ui-v2 #tab-content .succession-picture-list{display:grid;gap:5px}
+body.ui-v2 #tab-content .succession-picture-entry{display:flex;align-items:center;gap:8px;border-bottom:1px solid #a68b5333;padding:5px}
+body.ui-v2 #tab-content .succession-position{display:grid;place-items:center;flex:0 0 26px;height:26px;border:1px solid #9a8051;border-radius:50%;color:#ead5a2;font-weight:700}
+body.ui-v2 #tab-content .succession-picture-entry .portrait-mark{width:52px;height:66px;flex:0 0 52px;border:1px solid #bda46a;border-radius:3px}
+body.ui-v2 #tab-content .picture-workspace-tile:focus-visible,body.ui-v2 #tab-content .illustrated-decision:focus-visible,body.ui-v2 #hometown-screen button:focus-visible{outline:2px solid #f2d591;outline-offset:2px}
+body.ui-v2 #hometown-screen .ht-tabs button{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:58px;white-space:normal}
+body.ui-v2 #hometown-screen .ht-tabs .ht-picture-icon{width:30px;height:30px;object-fit:contain;flex:0 0 auto}
+body.ui-v2 #hometown-screen .ht-illustrated-card :is(h3,h4,b){overflow-wrap:anywhere}
+body.ui-v2 #hometown-screen .ht-illustrated-card .ht-picture-icon{width:34px;height:34px;vertical-align:middle;margin-right:7px;object-fit:contain}
+body.ui-v2 #hometown-screen .ht-province-picture{overflow:hidden}
+body.ui-v2 #hometown-screen .ht-province-art{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border:1px solid #8b7652;border-radius:4px;margin-bottom:9px}
