@@ -20,9 +20,9 @@ import {
 } from './dynastic-ties.js';
 import {authorityAction,authorityModifiers,politicalEstates} from './realm-authority.js';
 import {courtAction,initRoyalCourt,tickRoyalCourt} from './royal-court.js';
-import {partitionInheritance,isImprisoned,regionalLoyalty,syncTitles,addClaim,claimantCandidates} from './feudal-systems.js';
+import {capturePrisoner,partitionInheritance,isImprisoned,regionalLoyalty,syncTitles,addClaim,claimantCandidates} from './feudal-systems.js';
 import {personalOpinion,changeOpinion,recordRulerEpitaph,recordStoryFlag} from './chronicle-systems.js';
-import {councilPermission} from './political-conflict.js';
+import {councilPermission,pressCrownChallenge} from './political-conflict.js';
 import {
  ensureCharacterGenetics,setChildhoodFocus,completeChildEducation,
  obligationLawModifiers,revertViceroyaltiesOnDeath,inheritBloodlines,
@@ -405,8 +405,57 @@ function marry(g,a,b,contract='paternal'){
 export function negotiatedMarriage(g,realm,a,b){if(!marriageCandidates(g,realm).some(x=>x.a===a&&x.b===b))return {ok:false,msg:'The proposed pair is no longer eligible.'};return marry(g,g.politics.people[a],g.politics.people[b]);}
 export function marryRealm(g,other){const option=marriageCandidates(g,g.player).find(x=>x.realm===other);if(!option)return {ok:false,msg:'No eligible adult royal relatives in these houses.'};return marry(g,g.politics.people[option.a],g.politics.people[option.b]);}
 
+// A compact binds two named people to a specific succession, never a slot.
+export function compactCandidates(g,realm=g.player){
+ const s=g.politics.realms[realm],r=g.politics.people[s.ruler],heir=successionPreview(g,realm);
+ if(!r?.alive||!heir||!humanControlsRealm(g,realm))return [];
+ return Object.values(g.politics.people).filter(k=>k.alive&&k.realm===realm&&k.house===r.house&&
+  k.id!==r.id&&k.id!==heir.id&&k.age>=18&&!isImprisoned(g,k.id)&&!crownExcluded(k,realm)&&!k.bastard)
+  .sort((a,b)=>Number(b.traits?.includes('ambitious')||false)-Number(a.traits?.includes('ambitious')||false)||b.age-a.age||a.id.localeCompare(b.id));
+}
+
+function signCompact(g,id,expectedHeir,prepaid){
+ const realm=g.player,s=g.politics.realms[realm],r=g.politics.people[s.ruler],f=g.factions[realm];
+ const heir=successionPreview(g,realm),kin=compactCandidates(g,realm).find(k=>k.id===id);
+ if(!kin||heir?.id!==expectedHeir||s.compact?.ruler===r.id&&g.politics.people[s.compact.kin]?.alive)
+  return {ok:false,msg:'The succession or family agreement has changed. Review the dynasty.'};
+ if(prepaid&&f.treasury<120)return {ok:false,msg:'The settlement requires 120 gold.'};
+ if(prepaid){f.treasury-=120;kin.wealth=(kin.wealth??0)+120;}
+ s.compact={ruler:r.id,heir:heir.id,kin:id,prepaid,turn:g.turn};
+ const msg=kin.name+' pledged support for '+heir.name+(prepaid?' in return for 120 gold.':' in exchange for 180 gold at accession.');
+ recordLifeEvent(g,kin,'succession',heir,msg);
+ log(g,msg);
+ return {ok:true,msg};
+}
+
+function inheritCompact(g,realm,s,c,h){
+ const pact=s.compact;
+ delete s.compact;
+ delete s.crownPeace;
+ if(!pact||pact.ruler!==c.id)return null;
+ const kin=g.politics.people[pact.kin],f=g.factions[realm];
+ if(!kin?.alive||kin.realm!==realm||isImprisoned(g,pact.kin)||h.id!==pact.heir)
+  return 'The agreement with '+(kin?.name||'a relative')+' lapsed when the line of succession or court changed.';
+ const paid=pact.prepaid||f.treasury>=180;
+ if(paid){
+  if(!pact.prepaid){f.treasury-=180;kin.wealth=(kin.wealth??0)+180;}
+  s.crownPeace={[kin.id]:{ruler:h.id,until:g.turn+24}};
+  changeOpinion(g,kin.id,h.id,25);
+ }else{
+  addClaim(g,kin.id,realm,{titleId:'k:'+realm,strength:'strong',from:c.id,heritable:false});
+  recordGrievance(g,kin.id,h.id,'unpaid succession compact',40);
+ }
+ f.legitimacy=clamp(f.legitimacy+(paid?8:-12),0,100);
+ const msg=paid?kin.name+' recognized '+h.name+' after receiving '+(pact.prepaid?'120 gold before accession':'180 gold at accession')+'. Crown claims suspended for two years.':
+  h.name+' could not pay '+kin.name+' the promised 180 gold. The broken promise cost 12 legitimacy and provoked a strong crown claim.';
+ recordLifeEvent(g,kin,'succession',h,msg);
+ if(realm===g.player)log(g,msg);
+ return msg;
+}
+
 export function politicsAction(g,world,action,id,extra){
  const p=initPolitics(g,world),s=p.realms[g.player],f=g.factions[g.player],v=p.holdings[id],r=p.people[s.ruler];
+ if(action==='compact-now'||action==='compact-later')return signCompact(g,id,extra,action==='compact-now');
  if(action.startsWith('union-'))return personalUnionAction(g,action,id);
  if(['personal-gift','personal-patronage','personal-rebuke'].includes(action))return characterInteraction(g,g.player,id,action);
  if(action.startsWith('regency-'))return regencyAction(g,g.player,action,extra||id);
@@ -513,16 +562,22 @@ function succeedRealmCrown(g,world,p,c,realm,estateHeir){
  g.kingdom.courts[realm].successions++;
  g.factions[realm].legitimacy=clamp(g.factions[realm].legitimacy-12,0,100);
  for(const v of Object.values(p.holdings))if(v.realm===realm)v.loyalty=clamp(v.loyalty-12,0,100);
+ const promised=s.compact?.kin;
+ const compactResult=inheritCompact(g,realm,s,c,h);
+ if(p.pendingPartitionEvent?.realm===realm)delete p.pendingPartitionEvent;
+ if(p.pendingSuccessionWar?.realm===realm)delete p.pendingSuccessionWar;
  // Post-succession claimant crisis / dispute flags.
  s.successionTurn=g.turn;
  if(h.age<18||g.factions[realm].legitimacy<55){
-  const closePretenders=Object.values(p.people).filter(k=>k.alive&&k.realm===realm&&k.id!==h.id&&k.id!==c.id&&k.age>=18&&!isImprisoned(g,k.id)&&(k.house===h.house||c.parents?.some(pid=>k.parents?.includes(pid)))&&((k.traits||[]).includes('ambitious')||(k.personality?.boldness??0)>=50||(k.personality?.greed??0)>=50));
+  const closePretenders=Object.values(p.people).filter(k=>k.alive&&k.realm===realm&&k.id!==h.id&&k.id!==c.id&&!s.crownPeace?.[k.id]&&k.age>=18&&!isImprisoned(g,k.id)&&(k.house===h.house||c.parents?.some(pid=>k.parents?.includes(pid)))&&((k.traits||[]).includes('ambitious')||(k.personality?.boldness??0)>=50||(k.personality?.greed??0)>=50));
   for(const k of closePretenders){
    addClaim(g,k.id,realm,{titleId:'k:'+realm,strength:'weak',from:c.id,heritable:false});
    changeOpinion(g,k.id,h.id,-18);
   }
  }
- const claimants=claimantCandidates(g,realm);
+ // Minors retain their rights, but cannot personally lead a court conspiracy.
+ const claimants=claimantCandidates(g,realm).filter(x=>p.people[x.person]?.age>=18)
+  .sort((a,b)=>Number(b.person===promised)-Number(a.person===promised)||Number(b.strength==='strong')-Number(a.strength==='strong'));
  const crisisReasons=[];
  if(h.age<18)crisisReasons.push('minority');
  if(g.factions[realm].legitimacy<55)crisisReasons.push('low_legitimacy');
@@ -540,7 +595,9 @@ function succeedRealmCrown(g,world,p,c,realm,estateHeir){
  }else{
   delete s.claimantCrisis;
  }
+ const transition=runSuccessionTransition(g,world,realm,c,h);
  const epitaph=recordRulerEpitaph(g,c,realm,h);
+ if(epitaph&&compactResult)epitaph.compactResult=compactResult;
  if(epitaph&&partitionInfo)epitaph.partition=partitionInfo;
  if(epitaph&&crisisReasons.length)epitaph.crisisReasons=crisisReasons;
  if(realm===g.player){
@@ -563,34 +620,44 @@ function succeedRealmCrown(g,world,p,c,realm,estateHeir){
     desc:`Upon the death of ${c.name}, the crown's holdings have been partitioned under ${partitionInfo.law||'Partition Law'}: ${shares}. How will ${h.name} respond to the division of the realm?`,
     choices:[
      {id:'honor_partition',label:'Honor the Partition Compact (+10 Vassal Loyalty, +6 Legitimacy)'},
-     {id:'assert_claims',label:'Proclaim Unified Crown Claims (+10 Prestige, +15 Rival Tension, Forge Reunification Claims)'},
-     {id:'buy_back',label:'Compensate Junior Heirs to Consolidate (-180g, +8 Stability, +6 Loyalty)',cost:180}
+     {id:'assert_claims',label:'Challenge the partition (+10 Prestige, −15 opinion with junior heirs)'},
+     {id:'buy_back',label:'Compensate junior heirs (−180 gold, +8 Stability, +6 Loyalty)',cost:180}
     ]
    };
    recordStoryFlag(g,{key:'partition_split',realm,title:`Partition of ${c.name}'s Realm`,summary:`${c.name}'s domains were split among ${groupedArr.length} heirs.`,delayYears:15});
   }
-  if(crisisReasons.includes('pretenders')||(crisisReasons.includes('low_legitimacy')&&claimants.length)){
+  if(claimants.length){
    const topClaimantId=claimants[0]?.person;
    const topClaimant=topClaimantId?p.people[topClaimantId]:null;
-   const foreignRival=Object.keys(g.factions||{}).filter(id=>id!==realm&&id!=='independent'&&(g.factions[realm]?.relations?.[id]||0)<15).sort()[0]||null;
+   const neighbors=new Set((world?.provinces||[]).filter(v=>g.provinces[v.id]?.owner===realm)
+    .flatMap(v=>v.neighbors||[]).map(id=>g.provinces[id]?.owner));
+   const relations=g.factions[realm].relations||{};
+   const foreignRival=transition?.foreignBacker?.realmId||[...neighbors].filter(id=>id&&id!==realm&&id!=='independent'&&g.factions[id]?.treasury>=180&&(relations[id]??0)<15)
+    .sort((a,b)=>(relations[a]??0)-(relations[b]??0)||g.factions[b].treasury-g.factions[a].treasury||a.localeCompare(b))[0]||null;
    if(topClaimant){
     g.politics.pendingSuccessionWar={
      id:`swar_${topClaimant.id}_${g.turn}`,realm,turn:g.turn,stage:1,
-     claimantId:topClaimant.id,claimantName:topClaimant.name,
-     foreignBacker:foreignRival,foreignBackerName:foreignRival?(g.factions[foreignRival]?.name||foreignRival):'Foreign Opportunists',
+     heirId:h.id,claimantId:topClaimant.id,claimantName:topClaimant.name,
+     funded:!!transition?.foreignBacker,foreignBacker:foreignRival,foreignBackerName:foreignRival?(g.factions[foreignRival]?.name||foreignRival):'Foreign Opportunists',
      title:`Contested Succession — ${topClaimant.name} Claims the Throne (Stage 1/2)`,
      desc:`${topClaimant.name} challenges ${h.name}'s accession and has sent envoys to ${foreignRival?(g.factions[foreignRival]?.name||foreignRival):'neighboring courts'} seeking swords and gold to press their claim.`,
      choices:[
       {id:'bribe_claimant',label:`Offer Royal Appanage & Gold (-160g, +12 Legitimacy, Pacify ${topClaimant.name})`,cost:160},
-      {id:'confront_foreign',label:'Confront the Foreign Backer & Rally Loyalists (Proceed to Stage 2/2)'},
-      {id:'arrest_claimant',label:'Seize the Claimant Immediately (-6 Stability, +10 Prestige, Risk Uprising)'}
+      {id:'confront_foreign',label:foreignRival?'Confront the foreign backer (Stage 2/2)':'Summon the rival lords (Stage 2/2)'},
+      {id:'arrest_claimant',label:'Imprison the claimant (−6 Stability, +10 Prestige)'}
      ]
     };
    }
   }
   log(g,c.name+' ('+(c.deathReason||'passed at court')+') died. '+h.name+' inherited the crown.');
  }
- runSuccessionTransition(g,world,realm,c,h);
+ if(realm===g.player){
+  const history=s.crownHistory??=[];
+  history.unshift({turn:g.turn,year:g.year,from:c.name,to:h.name,heirId:h.id,law:transition?.law||s.law,
+   legitimacy:g.factions[realm].legitimacy,outcome:transition?.outcome,reasons:crisisReasons,compactResult,
+   backer:transition?.foreignBacker?.realmName});
+  history.length=Math.min(history.length,12);
+ }
  return nextEstateHeir;
 }
 
@@ -602,13 +669,24 @@ export function resolvePartitionEvent(g,choiceId){
  const ev=currentPartitionEvent(g);
  if(!ev)return {ok:false,msg:'No active partition event.'};
  const f=g.factions?.[ev.realm];
+ if(g.politics.realms[ev.realm].ruler!==ev.heirId){
+  delete g.politics.pendingPartitionEvent;
+  return {ok:true,msg:'The previous partition has lapsed.'};
+ }
+ if(!ev.choices?.some(c=>c.id===choiceId))return {ok:false,msg:'Review the current partition.'};
  if(choiceId==='honor_partition'){
   for(const h of Object.values(g.politics?.holdings||{}))if(h.realm===ev.realm)h.loyalty=clamp(h.loyalty+10,0,100);
-  if(f)f.legitimacy=clamp((f.legitimacy||50)+6,0,100);
+  if(f)f.legitimacy=clamp((f.legitimacy??50)+6,0,100);
   log(g,`${ev.heirName} honored the realm partition compact, soothing noble houses.`);
  }else if(choiceId==='buy_back'){
+  const recipients=[...new Set(ev.distributed.map(d=>d.heirId))].filter(id=>id!==ev.heirId&&g.politics.people[id]?.alive);
+  if(!recipients.length)return {ok:false,msg:'No living junior heirs remain. Choose another response.'};
   if(f&&(f.treasury||0)<180)return {ok:false,msg:'Requires 180 gold to compensate junior heirs.'};
-  if(f){f.treasury-=180;f.stability=clamp((f.stability||50)+8,0,100);}
+  for(const [i,id] of recipients.entries()){
+   const person=g.politics.people[id];
+   person.wealth=(person.wealth??0)+Math.floor(180/recipients.length)+Number(i<180%recipients.length);
+  }
+  if(f){f.treasury-=180;f.stability=clamp((f.stability??50)+8,0,100);}
   for(const h of Object.values(g.politics?.holdings||{}))if(h.realm===ev.realm)h.loyalty=clamp(h.loyalty+6,0,100);
   log(g,`${ev.heirName} compensated junior heirs from the treasury to preserve crown cohesion.`);
  }else{
@@ -618,6 +696,8 @@ export function resolvePartitionEvent(g,choiceId){
   }
   log(g,`${ev.heirName} proclaimed sovereign claims over every partitioned domain.`);
  }
+ const entry=g.politics.realms[ev.realm].crownHistory?.[0];
+ if(entry?.heirId===ev.heirId)entry.partition=choiceId;
  delete g.politics.pendingPartitionEvent;
  return {ok:true,msg:'Succession partition response enacted.'};
 }
@@ -629,43 +709,73 @@ export function resolveSuccessionWarEvent(g,world,choiceId){
  const ev=currentSuccessionWarEvent(g);
  if(!ev)return {ok:false,msg:'No active contested succession event.'};
  const f=g.factions?.[ev.realm];
+ const s=g.politics.realms[ev.realm],claimant=g.politics.people[ev.claimantId];
+ if(!ev.choices?.some(c=>c.id===choiceId))return {ok:false,msg:'That response is unavailable at this stage.'};
+ if(!claimant?.alive||claimant.realm!==ev.realm||isImprisoned(g,ev.claimantId)||s.ruler===ev.claimantId||ev.heirId&&s.ruler!==ev.heirId){
+  delete g.politics.pendingSuccessionWar;
+  return {ok:true,msg:'The original challenge has lapsed.'};
+ }
+ const entry=s.crownHistory?.[0];
  if(ev.stage===1&&choiceId==='confront_foreign'){
   ev.stage=2;
   ev.title=`Foreign Intervention — ${ev.foreignBackerName} Backs ${ev.claimantName} (Stage 2/2)`;
   ev.desc=`Envoys confirm that ${ev.foreignBackerName} is arming ${ev.claimantName}'s faction along the frontier. Settle the succession crisis decisively.`;
+  if(ev.foreignBacker&&!ev.funded){
+   ev.title='The rival embassy (Stage 2/2)';
+   ev.desc=ev.claimantName+' approached '+ev.foreignBackerName+' for support. No foreign funding has been confirmed. Negotiate or face the local opposition.';
+  }
+  if(!ev.foreignBacker){
+   ev.title='The divided court (Stage 2/2)';
+   ev.desc=ev.claimantName+' seeks the support of local lords. Negotiate a settlement or face those who rally to the claim.';
+  }
   ev.choices=[
-   {id:'diplomatic_deterrence',label:`Pay War Indemnity & Sign Frontier Pact (-140g, +10 Legitimacy, End Crisis)`,cost:140},
-   {id:'crush_claimant',label:'Mobilize Loyal Banners & Crush the Pretender (-8 Stability, +18 Prestige, +8 Legitimacy)'}
+   {id:'diplomatic_deterrence',label:`Negotiate a Settlement (-140g, +10 Legitimacy, End Crisis)`,cost:140},
+   {id:'crush_claimant',label:'Reject the claim (−8 Stability, disloyal lords may join a civil war)'}
   ];
-  return {ok:true,msg:`${ev.foreignBackerName}'s involvement exposed — finalize your response (Stage 2/2).`};
+  return {ok:true,msg:!ev.funded?'The lords await your response.':`${ev.foreignBackerName}'s involvement exposed — finalize your response (Stage 2/2).`};
  }
  if(choiceId==='bribe_claimant'){
   if(f&&(f.treasury||0)<160)return {ok:false,msg:'Requires 160 gold to grant an appanage.'};
-  if(f){f.treasury-=160;f.legitimacy=clamp((f.legitimacy||50)+12,0,100);}
+  if(f){f.treasury-=160;f.legitimacy=clamp((f.legitimacy??50)+12,0,100);}
+  claimant.wealth=(claimant.wealth??0)+160;
+  if(claimant.grievances)claimant.grievances=claimant.grievances.filter(x=>x.against!==s.ruler||x.reason!=='unpaid succession compact');
+  changeOpinion(g,claimant.id,s.ruler,20);
+  (s.crownPeace??={})[claimant.id]={ruler:s.ruler,until:g.turn+24};
   delete g.politics.realms[ev.realm]?.claimantCrisis;
   log(g,`${ev.claimantName} accepted a royal appanage, averting a succession war.`);
  }else if(choiceId==='diplomatic_deterrence'){
   if(f&&(f.treasury||0)<140)return {ok:false,msg:'Requires 140 gold for frontier settlement.'};
-  if(f){f.treasury-=140;f.legitimacy=clamp((f.legitimacy||50)+10,0,100);}
+  if(f){f.treasury-=140;f.legitimacy=clamp((f.legitimacy??50)+10,0,100);}
   if(ev.foreignBacker&&f?.relations)f.relations[ev.foreignBacker]=clamp((f.relations[ev.foreignBacker]||0)+12,-100,100);
   delete g.politics.realms[ev.realm]?.claimantCrisis;
-  log(g,`Diplomatic compact neutralized ${ev.foreignBackerName}'s backing of ${ev.claimantName}.`);
+  (s.crownPeace??={})[claimant.id]={ruler:s.ruler,until:g.turn+24};
+  log(g,`A negotiated settlement suspended ${ev.claimantName}'s challenge for two years.`);
  }else if(choiceId==='arrest_claimant'){
-  if(f){f.stability=clamp((f.stability||50)-6,0,100);f.prestige=(f.prestige||0)+10;}
-  const claimant=g.politics?.people?.[ev.claimantId];
-  if(claimant)claimant.imprisoned={by:ev.realm,since:g.turn,reason:'Contested succession conspiracy'};
-  delete g.politics.realms[ev.realm]?.claimantCrisis;
-  log(g,`Royal guards arrested ${ev.claimantName} before the pretender could raise banners.`);
+  if(!capturePrisoner(g,ev.realm,claimant.id,'Contested succession conspiracy'))return {ok:false,msg:'This claimant cannot be imprisoned.'};
+  f.stability=clamp(f.stability-6,0,100);f.prestige=(f.prestige??0)+10;
+  delete s.claimantCrisis;
+  log(g,claimant.name+' was imprisoned over the disputed succession.');
  }else{
-  if(f){f.stability=clamp((f.stability||50)-8,0,100);f.prestige=(f.prestige||0)+18;f.legitimacy=clamp((f.legitimacy||50)+8,0,100);}
-  if(ev.foreignBacker&&f?.relations)f.relations[ev.foreignBacker]=clamp((f.relations[ev.foreignBacker]||0)-25,-100,100);
-  for(const h of Object.values(g.politics?.holdings||{}))if(h.realm===ev.realm&&h.loyalty<55)h.loyalty=clamp(h.loyalty-10,0,100);
-  delete g.politics.realms[ev.realm]?.claimantCrisis;
-  recordStoryFlag(g,{key:'succession_war_won',realm:ev.realm,title:`Succession Crisis of ${ev.claimantName}`,summary:`Defeated ${ev.claimantName}'s foreign-backed bid for the crown.`,delayYears:18});
-  log(g,`Loyalist banners routed ${ev.claimantName}'s succession rising and defied ${ev.foreignBackerName}.`);
+  const members=Object.entries(g.politics.holdings).filter(([id,v])=>v.realm===ev.realm&&g.provinces[id]?.owner===ev.realm&&
+   !g.campaignWar?.occupations?.[id]&&v.lord!==s.ruler&&(v.lord===claimant.id||v.loyalty<45)&&
+   g.politics.people[v.lord]?.alive&&!isImprisoned(g,v.lord)).map(([id])=>id);
+  const rising=pressCrownChallenge(g,world,ev.realm,claimant.id,members);
+  f.stability=clamp(f.stability-8,0,100);
+  if(ev.foreignBacker&&f.relations)f.relations[ev.foreignBacker]=clamp((f.relations[ev.foreignBacker]??0)-25,-100,100);
+  if(rising){
+   // A broken compact that leads to war is remembered by the claimant's heir.
+   const grievance=claimant.grievances?.find(x=>x.against===s.ruler&&x.reason==='unpaid succession compact');
+   if(grievance){grievance.permanent=true;grievance.severity=Math.max(60,grievance.severity);}
+   if(entry)entry.faction=rising.id;
+   log(g,claimant.name+' raised a claimant revolt. The crown remains contested.');
+  }else{
+   delete s.claimantCrisis;
+   log(g,claimant.name+' found no available lords willing to rise.');
+  }
  }
+ if(entry?.heirId===s.ruler){entry.response=choiceId;entry.rival=claimant.name;}
  delete g.politics.pendingSuccessionWar;
- return {ok:true,msg:'Contested succession crisis resolved.'};
+ return {ok:true,msg:entry?.faction?'A civil war has begun. Open Intrigue to respond.':'Contested succession response enacted.'};
 }
 
 function death(g,world,c){

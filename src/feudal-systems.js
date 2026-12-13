@@ -2,7 +2,7 @@ import {humanControlsRealm} from './player-career.js';
 import {amendEstateCharter,tickEstateCharters,estateLaw} from './estate-succession.js';
 import {partitionRepresentatives} from './succession-systems.js';
 import {councilPermission,triggerTitleRevolt} from './political-conflict.js';
-import {regencyView} from './regency-systems.js';
+import {reconcileRegency,regencyView} from './regency-systems.js';
 import {removePoliticalCharacter} from './dynastic-politics.js';
 import {recordGrievance,rememberBereavement,actAgainstNatureStress} from './character-agency.js';
 import {changeOpinion,recordStoryFlag} from './chronicle-systems.js';
@@ -312,7 +312,12 @@ export function addClaim(g,personId,realm,opts={}){
  return rec;
 }
 
+export function crownPeaceActive(g,realm,person){
+ const s=g.politics?.realms?.[realm],peace=s?.crownPeace?.[person];
+ return !!peace&&peace.ruler===s.ruler&&peace.until>g.turn;
+}
 export function canEnforceClaim(g,realm,claim){
+ if(claim?.titleId==='k:'+realm&&crownPeaceActive(g,realm,claim.person))return false;
  if(!claim)return false;
  const strength=claim.strength||'strong';
  if(strength==='strong')return true;
@@ -382,7 +387,7 @@ export function partitionInheritance(g,realm,deceased,primary){
 export function claimantCandidates(g,realm){
  const r=ruler(g,realm);
  return Object.values(g.feudal?.claimants||{}).filter(x=>
-  x.realm===realm&&x.person!==r?.id&&live(g,x.person)?.realm===realm&&
+  x.realm===realm&&x.person!==r?.id&&!crownPeaceActive(g,realm,x.person)&&live(g,x.person)?.realm===realm&&
   !isImprisoned(g,x.person)&&g.turn-x.created<180&&canEnforceClaim(g,realm,x)
  );
 }
@@ -392,11 +397,24 @@ export function installClaimant(g,realm,id){
  if(!c||!next||!s)return false;
  const old=ruler(g,realm);
  s.ruler=id;
+ if(realm===g.player){
+  const history=s.crownHistory??=[];
+  history.unshift({turn:g.turn,year:g.year,from:old.name,to:next.name,heirId:id,law:s.law,
+   legitimacy:g.factions[realm].legitimacy,outcome:'claimant_installation'});
+  history.length=Math.min(history.length,12);
+ }
+ delete s.compact;
+ delete s.crownPeace;
+ delete s.claimantCrisis;
+ if(g.successionPipeline?.activeBargain)delete g.successionPipeline.activeBargain[realm];
+ if(g.politics.pendingPartitionEvent?.realm===realm)delete g.politics.pendingPartitionEvent;
+ if(g.politics.pendingSuccessionWar?.realm===realm)delete g.politics.pendingSuccessionWar;
  delete g.feudal.claimants[realm+':'+id];
  delete g.feudal.claimants['k:'+realm+':'+id];
  addClaim(g,old.id,realm,{titleId:'k:'+realm,from:id,strength:'strong',heritable:true});
  for(const [role,person] of Object.entries(s.council))if(person===id)s.council[role]=old.id;
  s.regent=next.age<18?(s.council.chancellor||null):null;
+ reconcileRegency(g,realm);
  if(g.kingdom?.courts?.[realm]){
   g.kingdom.courts[realm].successions++;
   g.kingdom.courts[realm].dynasty=next.house;

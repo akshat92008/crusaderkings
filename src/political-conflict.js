@@ -246,6 +246,8 @@ function cleanupCivilWarEntities(g,x){
 function settleFaction(g,x,result,world){
  const c=initConflict(g),f=g.factions[x.realm],p=g.politics;
  x.status=result;x.ended=g.turn;x.settledTurn=g.turn;
+ const accession=p?.realms?.[x.realm]?.crownHistory?.find(entry=>entry.faction===x.id);
+ if(accession)accession.verdict=result;
  if(x.kind==='independence'&&['concessions','rebel victory'].includes(result)){
   if(!foundBreakaway(g,world,x)){x.kind='liberty';}
  }
@@ -389,6 +391,22 @@ function campaignRound(g,x,boost=0,world){
  if(x.warId&&c.wars[x.warId])c.wars[x.warId].score=cap(-x.score,-100,100);
  if(x.score>=75||(x.rebels<=10&&rebelArmies.every(a=>size(a)<=10)&&x.months>=2))settleFaction(g,x,'royal victory',world);
  else if(x.score<=-60||x.months>=18)settleFaction(g,x,x.score>0?'royal victory':'rebel victory',world);
+}
+
+// Use an existing coalition when its claimant openly rejects the succession.
+export function pressCrownChallenge(g,world,realm,person,members){
+ const c=initConflict(g);
+ const existing=Object.values(c.factions).find(x=>x.realm===realm&&x.kind==='claimant'&&
+  x.claimant===person&&ACTIVE_FACTION_STATUSES.includes(x.status));
+ if(existing?.status==='civil war')return existing;
+ const supporters=[...new Set([...(existing?.members||[]),...members])]
+  .filter(id=>g.provinces[id]?.owner===realm&&!g.campaignWar?.occupations?.[id]);
+ if(!supporters.length)return null;
+ const x=existing||createFaction(g,world,realm,'claimant',supporters,{leader:person,claimant:person,pressure:100});
+ if(!x)return null;
+ x.members=supporters;
+ beginCivilWar(g,x,world);
+ return x;
 }
 
 export function triggerTitleRevolt(g,world,realm,leaderId,members,kind='liberty'){

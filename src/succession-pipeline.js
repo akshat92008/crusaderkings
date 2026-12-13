@@ -1,3 +1,4 @@
+import {crownPeaceActive,isImprisoned} from './feudal-systems.js';
 /**
  * Reign 1450 — Full Succession Transition Pipeline & Coronation Bargaining Engine.
  * Pipeline:
@@ -56,7 +57,7 @@ function rankClaimants(g, realm, deceased, heir) {
   const lawRank = new Map(lawList.map((p, idx) => [p.id, idx]));
 
   for (const person of people) {
-    if (person.id === deceased?.id) continue;
+    if (person.id === deceased?.id || isImprisoned(g,person.id) || crownPeaceActive(g,realm,person.id)) continue;
     const isHeir = person.id === heir?.id;
     const isSameHouse = person.house && (person.house === heir?.house || person.house === deceased?.house);
     const isBastard = (person.traits || []).includes('bastard') || person.bastard;
@@ -135,6 +136,8 @@ export function runSuccessionTransition(g, world, realm, deceased, heir) {
   const rEcon = ce?.realms?.[realm];
   const law = g.feudal?.titleLaws?.['k:' + realm]?.successionLaw || g.politics?.realms?.[realm]?.law || 'primogeniture';
 
+  // A second accession supersedes any unresolved bargain of the previous reign.
+  delete sp.activeBargain[realm];
   // 1. Claimant ranking
   const claimants = rankClaimants(g, realm, deceased, heir);
   const topPretender = claimants.find(c => !c.isHeir) || null;
@@ -282,7 +285,7 @@ export function resolveSuccessionBargain(g, world, realm, bargainId) {
   const sp = initSuccessionPipeline(g);
   const active = sp?.activeBargain?.[realm];
   const f = g?.factions?.[realm];
-  const def = CORONATION_BARGAINS[bargainId];
+  const def = Object.hasOwn(CORONATION_BARGAINS,bargainId) ? CORONATION_BARGAINS[bargainId] : null;
   if (!active || !f || !def) return { ok: false, msg: 'No active coronation bargain to resolve.' };
 
   const rPol = initCausalPolitics(g, world)?.realms?.[realm];
@@ -336,6 +339,8 @@ export function resolveSuccessionBargain(g, world, realm, bargainId) {
 
   active.resolved = true;
   active.chosenBargain = bargainId;
+  const entry=g.politics?.realms?.[realm]?.crownHistory?.[0];
+  if(entry&&entry.heirId===active.heirId&&entry.turn===active.turn)entry.bargain=def.name;
   delete sp.activeBargain[realm];
   if (g.politics?.realms?.[realm]?.claimantCrisis && bargainId !== 'assert_absolutism') {
     delete g.politics.realms[realm].claimantCrisis;
