@@ -83,6 +83,8 @@ function rankClaimants(g, realm, deceased, heir) {
       name: person.name,
       age: num(person.age || 20),
       isHeir,
+      commandsArmy: isCommander,
+      holdsClaim,
       isBastard: !!isBastard,
       isAmbitious: !!isAmbitious,
       claimScore: Math.round(score),
@@ -92,6 +94,14 @@ function rankClaimants(g, realm, deceased, heir) {
 
   candidates.sort((a, b) => b.claimScore - a.claimScore || a.id.localeCompare(b.id));
   return candidates.slice(0, 5);
+}
+
+export function successionOutlook(g, realm, heir) {
+  const court = g.politics?.realms?.[realm];
+  const ruler = g.politics?.people?.[court?.ruler];
+  if (!ruler || !heir) return null;
+  const rival = rankClaimants(g, realm, ruler, heir).find(candidate => !candidate.isHeir);
+  return { heir, rival, law: g.feudal?.titleLaws?.['k:' + realm]?.successionLaw || court.law };
 }
 
 function evaluateForeignOpportunist(g, world, realm, heirLegitimacy, topPretender) {
@@ -258,10 +268,6 @@ export function runSuccessionTransition(g, world, realm, deceased, heir) {
       tags: ['succession', outcome, 'crisis']
     });
 
-    // AI realms immediately resolve using the exact same rules as the player
-    if (realm !== g.player) {
-      aiResolveSuccessionBargain(g, world, realm);
-    }
   }
 
   sp.history.unshift({
@@ -275,6 +281,9 @@ export function runSuccessionTransition(g, world, realm, deceased, heir) {
   });
   if (sp.history.length > 50) sp.history.length = 50;
 
+  if (!transition.resolved && realm !== g.player) {
+    aiResolveSuccessionBargain(g, world, realm);
+  }
   return transition;
 }
 
@@ -339,6 +348,8 @@ export function resolveSuccessionBargain(g, world, realm, bargainId) {
 
   active.resolved = true;
   active.chosenBargain = bargainId;
+  const record = sp.history.find(h => h.realm === realm && h.turn === active.turn && h.heirName === active.heirName);
+  if (record) record.settlement = def.name;
   const entry=g.politics?.realms?.[realm]?.crownHistory?.[0];
   if(entry&&entry.heirId===active.heirId&&entry.turn===active.turn)entry.bargain=def.name;
   delete sp.activeBargain[realm];
