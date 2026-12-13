@@ -66,7 +66,7 @@ function capital(g,world,r){const list=Object.values(g.provinces||{}).filter(p=>
 export function openHometown(g,world){if(!humanControlsRealm(g,g.player))return no('Only the sovereign can manage crown construction.');const r=g.player,p=capital(g,world,r);if(!p)return no('A controlled homeland is required.');
  const root=g.hometown??={version:1,realms:{},buildings:{},lastTick:-1};root.realms??={};root.buildings??={};if(!root.realms[r]){const level=clamp(Math.max(Math.ceil((g.provinces[p].development||1)/3),...Object.values(g.provinces[p].buildings||{}).map(v=>integer(v))),1,10);root.realms[r]={level,capital:p,stock:{wood:250,stone:180,iron:100},research:{},queue:[],positions:{},next:1,workers:null,knowledge:0,founded:[]};}
  const h=root.realms[r];h.stock??={wood:250,stone:180,iron:100};h.research??={};h.positions??={};h.queue??=[];h.next??=1;if(!h.infrastructureMigrated){for(const army of Object.values(g.armies||{})){if(army.owner!==r||!permitted(g,army.province,r))continue;const row=root.buildings[army.province]??={};if(army.archers>0)row.archery=Math.max(1,integer(row.archery));if(army.cavalry>0)row.stable=Math.max(1,integer(row.stable));}h.infrastructureMigrated=true;}return ok('Hometown opened.');}
-export function homeCapital(g,world,r=g.player){const h=homeRealm(g,r);return h&&g.provinces[h.capital]?.owner===r&&controller(g,h.capital)===r?h.capital:capital(g,world,r);}
+export function homeCapital(g,world,r=g.player){const h=homeRealm(g,r);return h&&g.provinces[h.capital]?.owner===r?(permitted(g,h.capital,r)?h.capital:null):capital(g,world,r);}
 function permitted(g,p,r){return g.provinces?.[p]?.owner===r&&controller(g,p)===r;}
 export function homeMax(g,r=g.player){return homeRealm(g,r)?.level||3;}
 function active(g,r){return homeRealm(g,r);}
@@ -356,26 +356,135 @@ export function homeProjectQuote(g,world,realm,type,key,p,knownTotals=null){cons
  const price={gold:Math.max(1,Math.round(cost*(1-Math.min(.2,t.research*.004)))),wood:Math.ceil(cost*.22),stone:Math.ceil(cost*.14),iron:Math.ceil(cost*.07),food:Math.ceil(cost*.03)};
  const affordable=(f.treasury||0)>=price.gold&&(f.food||0)>=price.food&&materials.every(k=>h.stock[k]>=price[k]);
  return {ok:affordable,msg:affordable?'Available':'Insufficient resources.',type,key,province:p,target,name,price,months};}
-function changeFunds(g,r,q,sign){const h=active(g,r),f=g.factions[r];f.treasury+=sign*q.price.gold;f.food+=sign*q.price.food;for(const k of materials)h.stock[k]+=sign*q.price[k];}
+function changeFunds(g,r,q,sign){const h=active(g,r),f=g.factions[r];f.treasury+=sign*q.price.gold;f.food+=sign*q.price.food;for(const k of materials)h.stock[k]+=sign*q.price[k];
+ capitalEntry(g,r,(sign>0?'Refund · ':'Queued · ')+q.name+' '+q.target+(q.location?' · '+q.location:'')+' · '+amounts(q.price,sign));
+}
 export function queueHome(g,world,type,key,p){
  if(!humanControlsRealm(g,g.player))return no('Open Hometown as sovereign first.');
  return queueHomeProject(g,world,g.player,type,key,p);
 }
-export function queueHomeProject(g,world,r,type,key,p){const h=active(g,r),q=homeProjectQuote(g,world,r,type,key,p);if(!q.ok)return no(q.msg);changeFunds(g,r,q,-1);h.queue.push({...q,id:h.next++,remaining:q.months,started:false});return ok(q.name+' level '+q.target+' queued.');}
+export function queueHomeProject(g,world,r,type,key,p){const h=active(g,r),q=homeProjectQuote(g,world,r,type,key,p);if(!q.ok)return no(q.msg);if(r===g.player)q.location=world?.provinces?.find(p=>p.id===q.province)?.name;changeFunds(g,r,q,-1);h.queue.push({...q,id:h.next++,remaining:q.months,started:false});return ok(q.name+' level '+q.target+' queued.');}
 export function bulkHomePreview(g,world,key){const h=active(g,g.player),f=g.factions[g.player],sum={gold:0,food:0,wood:0,stone:0,iron:0};if(!h||!f||!HOME_BUILDINGS[key])return {count:0,skipped:0,sum};let count=0,skipped=0;const funds={gold:f.treasury,food:f.food,...h.stock};for(const p of Object.values(g.provinces).filter(p=>p.owner===g.player).sort((a,b)=>a.id.localeCompare(b.id))){const q=homeQuote(g,world,'building',key,p.id);if(!q.ok||count+h.queue.length>=500||Object.keys(sum).some(k=>sum[k]+q.price[k]>funds[k])){skipped++;continue;}count++;for(const k of Object.keys(sum))sum[k]+=q.price[k];}return {count,skipped,sum};}
 export function bulkHome(g,world,key){const h=active(g,g.player);if(!h||!humanControlsRealm(g,g.player)||!HOME_BUILDINGS[key])return no('Invalid bulk construction.');let count=0,skipped=0;for(const p of Object.values(g.provinces).filter(p=>p.owner===g.player).sort((a,b)=>a.id.localeCompare(b.id))){const result=queueHome(g,world,'building',key,p.id);if(result.ok)count++;else skipped++;}return count?ok(count+' provinces queued; '+skipped+' skipped (cost, control, prerequisites or existing project).'):no('No eligible affordable provinces.');}
 export function cancelHome(g,id){const h=active(g,g.player);if(!h||!humanControlsRealm(g,g.player))return no('Not authorized.');const i=h.queue.findIndex(q=>q.id===Number(id));if(i<0)return no('Project not found.');const q=h.queue[i];if(q.started)return no('Construction has started; cannot cancel.');changeFunds(g,g.player,q,1);h.queue.splice(i,1);return ok('Queued project cancelled and refunded.');}
 export const CAPITAL_KEYS=['farm','house','granary','market','barracks','iron','forge','chapel','archery','stable','fort','tradehall','university','foundry','palace'];
 // Use the old landscape coordinates so terrain and roads stay aligned.
 export const CAPITAL_SITES=[0,2,4,6,16,18,20,22,32,34,36,38,48,50,52,54,10];
+export const STEWARD_PLANS={
+ balanced:{label:'Balanced',gold:300,food:50,first:[]},
+ harvest:{label:'Harvest',gold:200,food:100,first:['farm','granary']},
+ trade:{label:'Commerce',gold:400,food:50,first:['market','tradehall']},
+ watch:{label:'Defence',gold:300,food:120,first:['fort','barracks']}
+};
+export function stewardPlan(h){
+ return Object.hasOwn(STEWARD_PLANS,h?.plan)?STEWARD_PLANS[h.plan]:STEWARD_PLANS.balanced;
+}
+export function setStewardPlan(g,key){
+ const h=homeRealm(g);
+ if(!h||!humanControlsRealm(g,g.player)||!Object.hasOwn(STEWARD_PLANS,key))return no('Unknown construction policy.');
+ h.plan=key;
+ return ok('Steward priority set to '+stewardPlan(h).label+'.');
+}
+function capitalEntry(g,r,text){
+ const h=homeRealm(g,r);
+ if(!h||r!==g.player)return;
+ h.accounts=[{date:g.year+' / '+(g.month+1),text},...(h.accounts||[]).slice(0,23)];
+}
+function amounts(price,sign=1){
+ return Object.entries(price).filter(([,v])=>v).map(([k,v])=>(sign*v>0?'+':'')+sign*v+' '+k).join(', ');
+}
+export const DISTRICT_ORDERS={
+ granary:'Open the grain stores',market:'Charter a seasonal fair',
+ barracks:'Rest and resupply',palace:'Hear public petitions'
+};
+function wearyArmy(g,cap){
+ return Object.values(g.armies||{}).filter(a=>a.owner===g.player&&a.province===cap&&a.morale<100)
+  .sort((a,b)=>a.morale-b.morale)[0];
+}
+export function districtQuote(g,key){
+ const r=g.player,h=homeRealm(g,r),f=g.factions[r],cap=h?.capital,p=g.provinces[cap];
+ if(!Object.hasOwn(DISTRICT_ORDERS,key)||!h||!f||!humanControlsRealm(g,r))return no('Only the sovereign may issue orders.');
+ if(!permitted(g,cap,r))return no('Recover the capital first.');
+ const lv=homeLevel(g,cap,key);
+ if(!lv)return no('Build '+HOME_BUILDINGS[key].name+' first.');
+ if(h.damagedBuildings?.[key]>0)return no('Repair '+HOME_BUILDINGS[key].name+' first.');
+ const wait=(h.nextOrder??0)-g.turn;
+ if(wait>0)return no('Council reconvenes in '+wait+' mo.');
+ let cost,gain,msg;
+ switch(key){
+  case 'granary':
+   gain=Math.min(p.unrest||0,6+lv*2);
+   if(gain<=0)return no('No local unrest.');
+   cost={food:45};
+   msg='−'+gain+' local unrest';
+   break;
+  case 'market':
+   cost={wood:30,gold:20};
+   gain=14+2*lv;
+   msg='+'+gain+' gold monthly for 3 months. Occupation or damage ends the fair.';
+   break;
+  case 'barracks': {
+   const army=wearyArmy(g,cap);
+   if(!army)return no('Station a weary army here.');
+   cost={food:25,iron:10};
+   gain=Math.min(100-army.morale,10+2*lv);
+   msg='+'+gain+' morale for '+(army.commander||army.id);
+   break;
+  }
+  case 'palace':
+   gain=Math.min(100-(f.legitimacy??50),3+lv);
+   if(gain<=0)return no('Legitimacy is at its maximum.');
+   cost={gold:50};
+   msg='+'+gain+' legitimacy';
+   break;
+ }
+ const funds={...h.stock,food:f.food,gold:f.treasury};
+ const missing=Object.keys(cost).filter(k=>!(funds[k]>=cost[k]));
+ return {ok:!missing.length,cost,gain,msg:amounts(cost,-1)+' · '+msg+(missing.length?' Need more '+missing.join(' and ')+'.':'')};
+}
+export function issueDistrictOrder(g,key){
+ const q=districtQuote(g,key);
+ if(!q.ok)return q;
+ const h=homeRealm(g),cap=h.capital,f=g.factions[g.player];
+ for(const [k,v] of Object.entries(q.cost)){
+  if(k==='gold')f.treasury-=v;
+  else if(k==='food')f.food-=v;
+  else h.stock[k]-=v;
+ }
+ if(key==='market')h.fair={cap,start:g.turn,income:q.gain};
+ if(key==='granary')g.provinces[cap].unrest-=q.gain;
+ if(key==='barracks')wearyArmy(g,cap).morale+=q.gain;
+ if(key==='palace')f.legitimacy=(f.legitimacy??50)+q.gain;
+ h.nextOrder=g.turn+3;
+ const text=DISTRICT_ORDERS[key]+' · '+q.msg;
+ capitalEntry(g,g.player,text);
+ recordCapitalMilestone(g,g.player,text);
+ return ok(text);
+}
+function tickFair(g,r,h){
+ const fair=h.fair;
+ if(!fair)return;
+ const age=g.turn-fair.start;
+ if(h.capital!==fair.cap||!permitted(g,fair.cap,r)||h.damagedBuildings?.market>0||!homeLevel(g,fair.cap,'market')){
+  capitalEntry(g,r,'Seasonal fair closed early. The market is unavailable.');
+  delete h.fair;
+  return;
+ }
+ if(age>0&&age<=3){
+  g.factions[r].treasury+=fair.income;
+  capitalEntry(g,r,'Fair tolls '+age+'/3 · +'+fair.income+' gold');
+ }
+ if(age>=3)delete h.fair;
+}
 function stewardBuild(g,w,h,cap){
  if(h.queue.length||!h.autoBuild||!humanControlsRealm(g,g.player))return;
  const f=g.factions[g.player];
- const keys=CAPITAL_KEYS.slice().sort((a,b)=>homeLevel(g,cap,a)-homeLevel(g,cap,b));
+ const plan=stewardPlan(h);
+ const keys=CAPITAL_KEYS.slice().sort((a,b)=>Number(plan.first.includes(b))-Number(plan.first.includes(a))||homeLevel(g,cap,a)-homeLevel(g,cap,b));
  for(const key of [...keys,'town']){
   const type=key==='town'?'town':'building';
   const q=homeProjectQuote(g,w,g.player,type,key,cap);
-  if(!q.ok||f.treasury-q.price.gold<300||f.food-q.price.food<50)continue;
+  if(!q.ok||f.treasury-q.price.gold<plan.gold||f.food-q.price.food<plan.food)continue;
   queueHomeProject(g,w,g.player,type,key,cap);
   return;
  }
@@ -428,14 +537,22 @@ function tickAiHometown(g,world,root){
 }
  export function tickHometown(g,world){const root=g.hometown??={version:1,realms:{},buildings:{},workforce:{},founded:[],notables:{},capitalEvents:{},damaged:{},lastTick:-1};if(root.lastTick===g.turn)return;root.lastTick=g.turn;
  tickAiHometown(g,world,root);
- for(const [r,h] of Object.entries(root.realms)){const f=g.factions[r];if(!f)continue;const cap=homeCapital(g,world,r);if(!cap){for(const q of h.queue)if(!q.started)changeFunds(g,r,q,1);h.queue=[];continue;}if(h.capital!==cap){h.positions={};h.capital=cap;}const prod=homeProduction(g,r),t=totals(g,r),wf=workforceProfile(g,r);for(const k of materials)h.stock[k]=Math.min(1000+h.level*700+t.storage*100,integer(h.stock[k])+prod[k]);
+ for(const [r,h] of Object.entries(root.realms)){const f=g.factions[r];if(!f)continue;
+ tickFair(g,r,h);
+ const event=root.pendingEvent;
+ if(event?.realm===r&&!permitted(g,event.capital,r))delete root.pendingEvent;
+ const occupied=g.provinces[h.capital]?.owner===r&&!permitted(g,h.capital,r);
+ const cap=occupied?h.capital:homeCapital(g,world,r);if(!cap){for(const q of h.queue)if(!q.started)changeFunds(g,r,q,1);h.queue=[];continue;}if(h.capital!==cap){h.positions={};h.capital=cap;}const prod=homeProduction(g,r),t=totals(g,r),wf=workforceProfile(g,r);for(const k of materials)h.stock[k]=Math.min(1000+h.level*700+t.storage*100,integer(h.stock[k])+prod[k]);
  h.knowledge=Number(((h.knowledge||0)+(2+t.research*.35)*wf.mult.knowledge).toFixed(1));
  const builderBoost=wf.mult.build>=1.25&&g.turn%2===0?1:0;
  let slots=Math.min(4,1+Math.floor(h.level/3)),researchSlot=1;const finished=new Set();
- for(const q of h.queue){if(!permitted(g,q.province,r)||(q.type!=='building'&&q.province!==cap)){if(!q.started)changeFunds(g,r,q,1);finished.add(q.id);continue;}if(q.type==='research'){if(!researchSlot)continue;researchSlot--;}else{if(!slots)continue;slots--;}q.started=true;q.remaining-=(q.type==='research'?(wf.mult.knowledge>=1.35&&g.turn%3===0?2:1):(1+builderBoost));if(q.remaining>0)continue;
+ for(const q of h.queue){
+  if(g.provinces[q.province]?.owner===r&&!permitted(g,q.province,r))continue;
+  if(!permitted(g,q.province,r)||(q.type!=='building'&&q.province!==cap)){if(!q.started)changeFunds(g,r,q,1);finished.add(q.id);continue;}if(q.type==='research'){if(!researchSlot)continue;researchSlot--;}else{if(!slots)continue;slots--;}q.started=true;q.remaining-=(q.type==='research'?(wf.mult.knowledge>=1.35&&g.turn%3===0?2:1):(1+builderBoost));if(q.remaining>0)continue;
   if(q.type==='town'){h.level=Math.max(h.level,q.target);recordCapitalMilestone(g,r,'Chartered '+TOWN_NAMES[h.level-1]+' (Town Hall '+h.level+')');}else if(q.type==='research'){h.research[q.key]=Math.max(researchLevel(h,q.key),q.target);if(q.target>=5)recordCapitalMilestone(g,r,'Scholarly breakthrough: '+q.name+' '+q.target);}else {const p=g.provinces[q.province];if(LEGACY.has(q.key)){p.buildings[q.key]=Math.max(homeLevel(g,q.province,q.key),q.target);p.development=Math.min(20,(p.development||1)+1);if(q.key==='farm')p.unrest=Math.max(0,(p.unrest||0)-3);if(q.key==='fort')p.unrest=Math.max(0,(p.unrest||0)-2);}else{const row=root.buildings[q.province]??={};row[q.key]=Math.max(homeLevel(g,q.province,q.key),q.target);}if(['cathedral','citadel','palace','mint','observatory'].includes(q.key)&&q.target===1)recordCapitalMilestone(g,r,'Raised '+q.name);}
+  capitalEntry(g,r,'Completed · '+q.name+' '+q.target+(q.location?' · '+q.location:''));
   finished.add(q.id);if(r===g.player&&g.log){g.log.unshift({date:g.year+' · month '+(g.month+1),text:q.name+' level '+q.target+' completed.'});g.log=g.log.slice(0,45);}
- }h.queue=h.queue.filter(q=>!finished.has(q.id));if(r===g.player)stewardBuild(g,world,h,cap);
+ }h.queue=h.queue.filter(q=>!finished.has(q.id));if(!occupied&&r===g.player)stewardBuild(g,world,h,cap);
  }}
 const unlocks={pikes:['infantry',2],guard:['infantry',4],longbow:['archery',2],crossbow:['archery',2],handgun:['gunpowder',1],lancers:['cavalry',2],horsebow:['cavalry',2],elephants:['cavalry',3],ram:['siege',1],catapult:['siege',2],bombard:['gunpowder',2]};
 export function homeMilitaryUnlocked(g,r,k){const h=active(g,r),d=unlocks[k];return !h||!d||researchLevel(h,d[0])>=d[1];}
@@ -467,7 +584,7 @@ export function homeCapitalLayout(g,provinceId){
    name:HOME_BUILDINGS[key]?.name||key,
    effect:HOME_BUILDINGS[key]?.effect||'civic',
    level:lv,
-   damaged:Boolean(h.damaged?.[key]),
+   damaged:Boolean(h.damagedBuildings?.[key]||h.damaged?.[key]),
    slot,
    row,
    col,
@@ -665,6 +782,7 @@ export function applyCapitalSiegeDamage(g,world,provinceId,result={}){
 export function repairCapitalBuilding(g,world,buildingKey){
  const r=g.player,h=active(g,r),f=g.factions?.[r];
  if(!h||!f||!humanControlsRealm(g,r))return no('Open Hometown as sovereign first.');
+ if(!permitted(g,h.capital,r))return no('Recover the capital first.');
  const dmg=h.damagedBuildings?.[buildingKey]||0;
  if(dmg<=0)return no('This structure does not require repair.');
  const goldCost=Math.max(25,Math.round(dmg*0.8));
@@ -677,6 +795,7 @@ export function repairCapitalBuilding(g,world,buildingKey){
  h.stock.wood-=woodCost;
  h.stock.stone-=stoneCost;
  delete h.damagedBuildings[buildingKey];
+ capitalEntry(g,r,'Repair '+buildingKey+' · '+amounts({gold:goldCost,wood:woodCost,stone:stoneCost},-1));
  const label=buildingKey==='town'?'Town Hall':(HOME_BUILDINGS[buildingKey]?.name||buildingKey);
  recordCapitalMilestone(g,r,`Repaired siege damage to ${label}`);
  return ok(`${label} repaired and restored to full strength.`);
@@ -712,7 +831,7 @@ export const CAPITAL_BUILDING_EVENTS=[
   text:'Master merchants in your capital market demand a royal monopoly on cloth and spice brokerage, promising higher customs revenue while smaller artisans protest.',
   choices:[
    {id:'grant_charter',label:'Grant Guild Charter (+110g, -4 Stability)',effects:{gold:110,stability:-4}},
-   {id:'open_market',label:'Defend Free Craftmen (+5 Stability, +40g, +5 Legitimacy)',effects:{gold:40,stability:5,legitimacy:5}},
+   {id:'open_market',label:'Defend Free Craftsmen (+5 Stability, +40g, +5 Legitimacy)',effects:{gold:40,stability:5,legitimacy:5}},
    {id:'royal_brokerage',label:'Establish Crown Brokerage (+65g, +5 Prestige)',effects:{gold:65,prestige:5}}
   ]
  },
@@ -734,7 +853,7 @@ export function tickCapitalEvents(g,world){
  if(!h||!humanControlsRealm(g,r))return;
  ensureCapitalNotables(g,r);
  const cap=homeCapital(g,world,r);
- if(!cap)return;
+ if(!cap||cap!==h.capital)return;
  if(g.hometown.pendingEvent)return;
  const lastTurn=h.lastCapitalEventTurn??-12;
  if(g.turn<6||(g.turn-lastTurn)<9)return;
@@ -762,15 +881,18 @@ export function resolveCapitalEvent(g,choiceId){
  const ev=currentCapitalEvent(g);
  if(!ev)return no('No active capital event.');
  const def=CAPITAL_BUILDING_EVENTS.find(e=>e.id===ev.id);
- const ch=def?.choices.find(c=>c.id===choiceId)||def?.choices[0];
+ const ch=def?.choices.find(c=>c.id===choiceId);
  if(!ch)return no('Invalid choice.');
  const f=g.factions?.[g.player],h=active(g,g.player);
+ if(!f||!h||!humanControlsRealm(g,g.player)||h.capital!==ev.capital||!permitted(g,ev.capital,g.player))return no('Capital unavailable.');
  const ef=ch.effects||{};
+ if(ef.gold<0&&!(f.treasury>=-ef.gold))return no('Insufficient gold for this choice.');
+ capitalEntry(g,g.player,ev.title+' · '+amounts(ef));
  if(f){
-  if(ef.gold)f.treasury=Math.round((f.treasury||0)+ef.gold);
+  if(ef.gold)f.treasury=(f.treasury??0)+ef.gold;
   if(ef.prestige)f.prestige=Math.max(0,(f.prestige||0)+ef.prestige);
-  if(ef.stability)f.stability=clamp((f.stability||50)+ef.stability,0,100);
-  if(ef.legitimacy)f.legitimacy=clamp((f.legitimacy||50)+ef.legitimacy,0,100);
+  if(ef.stability)f.stability=clamp((f.stability??50)+ef.stability,0,100);
+  if(ef.legitimacy)f.legitimacy=clamp((f.legitimacy??50)+ef.legitimacy,0,100);
  }
  if(h){
   if(ef.knowledge)h.knowledge=Number(((h.knowledge||0)+ef.knowledge).toFixed(1));

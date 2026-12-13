@@ -1,3 +1,4 @@
+import {capitalAccounts} from './capital-accounts.js';
 import {artIcon, eventArt} from '../game-art.js';
 import {GOODS, economicLedgerBreakdown, exportOffers, localPrice} from '../economy-systems.js';
 import {renderEconomy, renderTrade} from '../kingdom-ui.js';
@@ -128,7 +129,7 @@ function treasury(g, stats, esc) {
      ['Reserve losses', -sum.reserve_leakage]
     ].filter(([, value]) => Number.isFinite(value) && value !== 0)
   : [['Provincial taxes',stats.taxIncome],['Treaty revenue',stats.trade],['Trade posts and local commerce',stats.tradePosts],['Army and navy upkeep',-stats.upkeep]];
- return '<div class="royal-cash"><span>Royal treasury</span><strong>'+fmt(g.factions[g.player].treasury)+' <small>gold</small></strong><span>'+signed(stats.balance)+'g monthly operating balance</span></div>'+receipt(g,esc)+(sum?outlook(g,stats):'')+
+ return '<div class="royal-cash"><span>Royal treasury</span><strong>'+fmt(g.factions[g.player].treasury)+' <small>gold</small></strong><span>'+signed(stats.balance)+'g monthly operating balance</span></div>'+receipt(g,esc)+(sum?outlook(g,stats):'')+capitalAccounts(g.hometown?.realms?.[g.player],esc)+
  '<label class="royal-tax">Tax policy <select class="policy-select" data-policy="tax">'+POLICY.tax.map((name,i)=>'<option value="'+i+'"'+(g.factions[g.player].policies.tax===i?' selected':'')+'>'+name+'</option>').join('')+'</select></label>'+
  '<details class="fiscal-book"><summary>Provincial relief · '+(g.factions[g.player].earlyRelief?'Early funding':'Standard')+'</summary>'+
  '<label><input id="early-relief" type="checkbox" '+(g.factions[g.player].earlyRelief?'checked':'')+'> Fund relief before reserves fill</label>'+
