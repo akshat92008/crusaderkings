@@ -31,3 +31,25 @@ test('an autonomous court sends separate armies toward two reachable war fronts'
  assert.deepEqual(new Set([g.armies.frontA.province,g.armies.frontB.province]),new Set([west.id,east.id]));
  assert.equal(strategicPlan(g,realm).fronts.length,2);
 });
+
+
+test('new and ended wars invalidate strategic plans before their scheduled review, including after reload',()=>{
+ const g=start(),f=g.factions.england;
+ f.food=-50;
+ g.turn=3;tickStrategy(g,world);
+ const plan=strategicPlan(g,'england');
+ assert.equal(plan.goal,'recover');
+ // Force an unexpired review to exercise invalidation rather than the periodic refresh.
+ plan.review=g.turn+24;
+ const province=Object.values(g.provinces).find(p=>p.owner==='england').id;
+ g.conflict.wars.urgent={id:'urgent',attacker:'france',defender:'england',status:'active',goal:province,started:4};
+ g.turn=6;tickStrategy(g,world);
+ assert.equal(strategicPlan(g,'england').goal,'defend');
+ assert.equal(strategicPlan(g,'england').target,'france');
+ strategicPlan(g,'england').review=g.turn+24;
+ const copy=restoreGame(snapshot(g),world);
+ if(copy.conflict.wars.urgent)copy.conflict.wars.urgent.status='ended';
+ copy.factions.england.food=-50;copy.turn=9;tickStrategy(copy,world);
+ assert.equal(strategicPlan(copy,'england').goal,'recover');
+ assert.equal(strategicPlan(copy,'england').target,null);
+});

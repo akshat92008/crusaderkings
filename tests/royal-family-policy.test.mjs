@@ -103,6 +103,14 @@ test('diplomatic AI courts reserve a willing foreign match for an heir',()=>{
  const he=children(g,'england').find(p=>p.sex==='male'),she=children(g,'france').find(p=>p.sex==='female');
  he.age=16;
  she.age=15;
+ // Explicitly establish the intended succession order in both synthetic courts.
+ // The generated French prince starts younger than the adjusted princess;
+ // without this setup, she may be the protected heir, not a willing spare.
+ children(g,'england').filter(p=>p.id!==he.id).forEach(p=>{p.age=13;});
+ const frenchHeir=children(g,'france').find(p=>p.sex==='male');
+ frenchHeir.age=17;
+ assert.equal(successionPreview(g,'england')?.id,he.id);
+ assert.equal(successionPreview(g,'france')?.id,frenchHeir.id);
  g.factions.england.treasury=1000;
  g.factions.england.relations.france=75;
  g.factions.france.relations.england=75;
