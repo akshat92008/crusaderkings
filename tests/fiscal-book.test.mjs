@@ -86,3 +86,29 @@ test('early relief trades surplus for order, pauses in deficit and persists',()=
  g.factions[g.player].treasury=-2;
  assert.equal(empireStats(g,g.player).ledger.summary.relief,0);
 });
+
+
+test('shared district offices reduce fixed costs, retain a floor and stop scaling at full staffing',()=>{
+ const ledger=population=>buildMonthlyLedger({population,provinces:8,taxIncome:22,militaryPay:22});
+ const empty=ledger(0),sparse=ledger(52),dense=ledger(160);
+ assert.equal(empty.staffing.staffed,2);
+ assert.equal(sparse.staffing.staffed,3.95);
+ assert.equal(dense.staffing.staffed,8);
+ assert.equal(ledger(500).staffing.staffed,8);
+ assert.ok(sparse.administration<dense.administration&&sparse.court<dense.court);
+ assert.equal(sparse.balance,-29);
+ assert.equal(sparse.entries.reduce((n,e)=>n+e.amount,0),sparse.balance);
+ assert.equal(buildMonthlyLedger({landed:false,provinces:0}).upkeep,0);
+});
+
+test('oversight charges only excess receipts and is included once in the ledger',()=>{
+ const book=(taxIncome,stewardship=0)=>buildMonthlyLedger({taxIncome,stewardship,provinces:30,population:600});
+ const base=book(600),larger=book(700);
+ assert.equal(base.staffing.fee,0);
+ assert.equal(larger.staffing.fee,40);
+ assert.equal(larger.administration-base.administration,40);
+ assert.equal(larger.balance-base.balance,44);
+ assert.ok(book(700,5).staffing.fee<40);
+ const g=start();
+ assert.match(renderRoyalEconomy(g,world,String,empireStats(g,g.player)),/How administration is funded/);
+});

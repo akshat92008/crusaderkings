@@ -557,6 +557,30 @@ function openNeighborMarket(g,realm,land,provsByOwner,provMap,reserve){
   return;
  }
 }
+// Before raising taxes or expanding a peacetime army, compare first-level
+// markets using actual local output, decree rates and construction prices.
+function recoverTaxBase(g,world,realm,land,flow,plan){
+ const f=g.factions[realm],home=homeRealm(g,realm);
+ if(!flow||flow.balance>=0||!flow.taxRate||home?.queue.length)return false;
+ const floor=Math.max(plan?.readiness?.reserve||0,120-flow.balance*6);
+ if(f.treasury<floor+180)return false;
+ const options=[];
+ for(const p of land){
+  if(p.buildings.market||p.unrest>=65)continue;
+  const quote=home?homeProjectQuote(g,world,realm,'building','market',p.id):null;
+  if(quote&&!quote.ok)continue;
+  const cost=quote?.price.gold??Math.round(BUILDINGS.market.cost*civicModifiers(g,realm).build*economyModifiers(g,realm).cost);
+  if(f.treasury-cost<floor)continue;
+  const improved={...p,development:Math.min(20,p.development+1),buildings:{...p.buildings,market:1}};
+  const gain=(provinceTaxBase(g,improved)-provinceTaxBase(g,p))*flow.taxRate*.84;
+  if(gain*36>=cost)options.push({p,cost,gain});
+ }
+ const order=options.sort((a,b)=>b.gain/b.cost-a.gain/a.cost||a.p.id.localeCompare(b.p.id))[0];
+ if(!order||!developProvince(g,realm,order.p.id,'market',world).ok)return false;
+ if(plan)plan.spending={order:'Market Hall',turn:g.turn,cost:order.cost,monthlyGold:Math.round(order.gain),monthlyFood:0};
+ return true;
+}
+
 function aiMonthly(g,world,fiscal){
  const provsByOwner=new Map(),armiesByOwner=new Map(),provMap=new Map(world.provinces.map(p=>[p.id,p]));
  for(const p of Object.values(g.provinces)){
@@ -634,6 +658,7 @@ function aiMonthly(g,world,fiscal){
    }
    continue;
   }
+  if(!urgent&&!depleted&&recoverTaxBase(g,world,realm,land,fiscal?.get(realm),plan))continue;
   if(!quarterly){
    if(depleted||atWar||land.length>=8||nearby.has(realm)||['france','ming','ottomans','vijayanagara'].includes(realm)){
     const flow=fiscal?.get(realm)??{balance:0,foodDelta:0};

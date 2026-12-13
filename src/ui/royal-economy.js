@@ -108,6 +108,10 @@ function outlook(g,stats){
 
 function treasury(g, stats, esc) {
  const sum = stats.ledger?.summary;
+ const offices = stats.ledger?.staffing;
+ const staffing = offices ? '<details class="fiscal-book"><summary>How administration is funded</summary>'+
+  '<p class="smallnote">Shared offices cover '+fmt(stats.provinces)+' provinces at the cost of '+fmt(offices.staffed)+' fully staffed districts. Each district retains at least a quarter of its staff. Full staffing begins at an average population of 20.</p>'+
+  '<p class="smallnote">Revenue above '+fmt(offices.threshold)+'g per month costs 40% of the excess to collect before efficiency savings. This month’s administration charge includes '+fmt(offices.fee)+'g for collection.</p></details>' : '';
  const lines = sum
   ? [
      ['Provincial taxes', sum.taxes],
@@ -129,7 +133,7 @@ function treasury(g, stats, esc) {
  '<details class="fiscal-book"><summary>Provincial relief · '+(g.factions[g.player].earlyRelief?'Early funding':'Standard')+'</summary>'+
  '<label><input id="early-relief" type="checkbox" '+(g.factions[g.player].earlyRelief?'checked':'')+'> Fund relief before reserves fill</label>'+
  '<p class="smallnote">While unrest persists, commit up to a quarter of the monthly surplus, capped at 12g per province. Early funding pauses in debt and counts toward normal relief.</p></details>'+
- '<h3>Monthly accounts</h3><dl class="royal-accounts">'+lines.map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+signed(value)+'g</dd></div>').join('')+'</dl><p class="smallnote">Above the protected reserve, part of the surplus funds relief, reducing unrest by up to 1 per province each month. Purchases and shipments settle immediately.</p>'+historyChart(g)+
+ '<h3>Monthly accounts</h3><dl class="royal-accounts">'+lines.map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+signed(value)+'g</dd></div>').join('')+'</dl>'+staffing+'<p class="smallnote">Above the protected reserve, part of the surplus funds relief, reducing unrest by up to 1 per province each month. Purchases and shipments settle immediately.</p>'+historyChart(g)+
  '<button type="button" class="rowbtn" data-economy-page="markets">Open 8 Strategic Goods Market &amp; Fiscal Crisis Levers →</button>';
 }
 

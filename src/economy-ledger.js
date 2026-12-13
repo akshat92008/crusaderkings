@@ -83,11 +83,18 @@ export function buildMonthlyLedger({
  const navalCost = Math.max(0, Math.round(navalUpkeep));
 
  const bureauCapacity = Math.min(0.42, Math.max(0, stewardship) * 0.035 + Math.max(0, tech - 1) * 0.02);
- const rawAdmin = (Math.pow(Math.max(1, provinces), 1.24) * 2.35) + (Math.max(0, population) * 0.044);
+ // Sparse districts share staff. Each keeps a quarter of a full office
+ // even if depopulated. At 20 population per province all are fully staffed.
+ const staffed = provinces * .25 + Math.min(provinces,Math.max(0,population)/20) * .75;
+ // Collection and oversight costs rise on exceptional receipts. Only
+ // marginal income above the threshold pays the surcharge.
+ const threshold = Math.max(400,20*provinces);
+ const oversight = Math.max(0,income-threshold) * .4;
+ const rawAdmin = Math.pow(Math.max(1, staffed), 1.24) * 2.35 + Math.max(0,population)*.044 + oversight;
  const administration = Math.max(2, Math.round(rawAdmin * (1 - bureauCapacity)));
 
  // Standing court patronage, palace administration & garrison overhead scales with realm prosperity and footprint.
- const court = Math.max(4, Math.round(income * 0.16 + provinces * 2.6));
+ const court = Math.max(4, Math.round(income * 0.16 + staffed * 2.6));
 
  const annualIncome = Math.max(240, income * 12);
  const baseReserve = Math.max(7500, Math.round(annualIncome * 1.3));
@@ -150,6 +157,8 @@ export function buildMonthlyLedger({
   },
   income,
   administration,
+  // Informational components only. The fee is included in administration.
+  staffing:{staffed,threshold,fee:administration-Math.max(2,Math.round((rawAdmin-oversight)*(1-bureauCapacity)))},
   court,
   reserveLeakage,
   upkeep,

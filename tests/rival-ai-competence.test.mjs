@@ -286,3 +286,37 @@ test('rival romance takes the free branch when the next campaign needs the cash'
  assert.equal(court.active.id,'emergent_court_romance_spurned');
  assert.equal(g.factions.france.treasury,170);
 });
+
+test('deficit recovery uses a real provincial market, respects reserves and leaves the player in control',()=>{
+ for(const cash of [250,1200]){
+  const {g,world,france,england}=neighbors();
+  for(const id of ['france','england']){
+   g.factions[id].treasury=cash;
+   const a=Object.values(g.armies).find(a=>a.owner===id);
+   Object.assign(a,{infantry:200,archers:0,cavalry:0});
+  }
+  const province=g.provinces[france.id];
+  Object.assign(province,{population:6,development:4,unrest:0});
+  province.buildings.market=0;
+  const original=g.provinces[england.id].buildings.market;
+  advanceMonth(g,world);
+  assert.equal(g.provinces[england.id].buildings.market,original);
+  assert.equal(province.buildings.market,cash===1200?1:0);
+  if(cash===1200)assert.ok(g.factions.france.treasury<1000);
+ }
+});
+
+test('recovery avoids unrest and poor returns even with cash available',()=>{
+ for(const [tax,unrest] of [[0,25],[1,75]]){
+  const {g,world,france}=neighbors();
+  const f=g.factions.france;
+  f.policies.tax=tax;
+  const army=Object.values(g.armies).find(a=>a.owner==='france');
+  Object.assign(army,{infantry:200,archers:0,cavalry:0});
+  const p=g.provinces[france.id];
+  Object.assign(p,{population:6,development:4,unrest});
+  p.buildings.market=0;
+  advanceMonth(g,world);
+  assert.equal(p.buildings.market,0);
+ }
+});
