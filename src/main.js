@@ -985,6 +985,11 @@ document.addEventListener('click',e=>{const unit=e.target.closest('[data-unit]')
  if(action==='show-diplomacy'){if(btn.dataset.target==='independent'){selected=btn.dataset.province||selected;renderInspector();setDrawer('province');const conn=el('province-panel').querySelector('[data-section="connections"]');if(conn)conn.open=true;message('Independent polity actions opened in Province drawer.');return;}diplomaticTarget=btn.dataset.target;navigateTab('diplomacy');}
 });
 document.addEventListener('change',async e=>{
+ if(e.target.matches?.('select[data-wedding-preview]')){
+  const preview=e.target.nextElementSibling;
+  if(preview)preview.textContent=e.target.selectedOptions[0]?.dataset.terms||'';
+  return;
+ }
  if(e.target?.id==='mod-file-input'&&e.target.files?.[0]&&game){
   try{
    const text=await e.target.files[0].text();

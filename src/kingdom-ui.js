@@ -196,6 +196,30 @@ export function renderLegacy(g,esc){
  return html;
 }
 
+// Use the same acceptance checks as the wedding action. The parent named
+// by the contract determines both the child's house and its home court.
+function marriageOptions(g,opts,esc,field){
+ const rows=opts.map(m=>{
+  const a=g.politics.people[m.a],b=g.politics.people[m.b];
+  const terms=marriageTerms(g,a,b);
+  const paid=!terms.accepted&&marriageTerms(g,a,b,'paternal_settlement').accepted;
+  const father=a.sex==='male'?a:b,mother=father===a?b:a;
+  const status=terms.accepted?'Willing':paid?'Settlement required (280g)':'Declined';
+  const parent=p=>p.house+' in '+(g.factions[p.realm]?.name||p.realm);
+  const details=[status,...terms.reasons,'Paternal line → '+parent(father),'Maternal line → '+parent(mother)];
+  if(terms.accepted||paid){
+   const balance=g.factions[a.realm].treasury-(paid?280:180);
+   details.push(balance<0?'Short by '+Math.ceil(-balance)+' gold':'After minimum cost '+Math.floor(balance)+' gold');
+   if(a.realm!==b.realm)details.push('Both courts gain 20 relations');
+  }
+  return {rank:terms.accepted?0:paid?1:2,details:details.join(' · '),
+   label:b.name+' ('+(g.factions[b.realm]?.name||b.realm)+') · '+status,id:b.id};
+ }).sort((a,b)=>a.rank-b.rank);
+ return '<select class="select" data-wedding-preview aria-label="Proposed spouse" id="'+esc(field)+'">'+
+  rows.map(x=>'<option value="'+esc(x.id)+'" data-terms="'+esc(x.details)+'">'+esc(x.label)+'</option>').join('')+
+  '</select><p class="smallnote" aria-live="polite">'+esc(rows[0].details)+'</p>';
+}
+
 function renderPolitics(g,esc){
  const p=g.politics;if(!p)return '';const s=p.realms[g.player],r=p.people[s.ruler],vassals=Object.entries(p.holdings).filter(([id,v])=>v.realm===g.player&&g.provinces[id]?.owner===g.player&&v.lord!==r.id);
  const button=(action,id,label,extra='',input='')=>'<button class="rowbtn" data-action="politics" data-type="'+esc(action)+'" data-id="'+esc(id)+'" data-extra="'+esc(extra)+'" data-input="'+esc(input)+'">'+esc(label)+'</button>';
@@ -204,8 +228,8 @@ function renderPolitics(g,esc){
  const dispatch=politicalDispatch(g);if(dispatch)html+=section('POLITICAL DISPATCH')+'<div class="rule"><h3>'+esc(dispatch.title)+'</h3><p class="paragraph">'+esc(dispatch.description)+'</p>'+dispatch.choices.map((x,i)=>button('dispatch',i,x.label+(x.cost?' ('+x.cost+'g)':''))).join('')+'</div>';
  html+=section('SUCCESSION LAW')+'<div class="rule"><b>'+esc(SUCCESSION_LAWS[s.law]||s.law)+'</b><p class="paragraph">Reform costs 250 gold, requires 65 legitimacy, and is limited to once per decade. House seniority, Tanistry, Patrician Elective, and Open succession enforce distinct heir rules.</p>'+governmentSuccessionProfile(g,g.player).allowed.filter(l=>l!==s.law&&!['primogeniture','ultimogeniture','gavelkind'].includes(l)).map(l=>button('law',l,'Adopt '+(SUCCESSION_LAWS[l]||l))).join('')+'</div>';
  const policy=crownPolicy(g,g.player);html+='<details class="rule"><summary>Crown eligibility · '+esc(GENDER_LAWS[policy.gender])+' · '+esc(FAITH_LAWS[policy.faith])+'</summary><p class="paragraph">Optional alternate-history crown laws. Preference orders hereditary branches; exclusive laws and faith requirements also restrict electoral candidates. Each reform costs 150 gold, requires 65 legitimacy and has a ten-year shared cooldown.</p>'+Object.entries(GENDER_LAWS).filter(([id])=>id!==policy.gender).map(([id,name])=>button('gender-law',id,name)).join('')+Object.entries(FAITH_LAWS).filter(([id])=>id!==policy.faith).map(([id,name])=>button('faith-law',id,name)).join('')+'</details>';
- html+=section('DYNASTIC MARRIAGES')+'<p class="paragraph">Weddings cost 180 gold; an optional 100 gold settlement is paid to the selected spouse’s personal estate. Foreign matches require +20 relations.</p><details class="rule"><summary>Marriage charter · '+esc(MARRIAGE_POLICIES[marriagePolicy(g,g.player)])+'</summary><p class="smallnote">Optional court policies, not historical faith defaults. Reform costs 150 gold and requires council approval.</p>'+Object.entries(MARRIAGE_POLICIES).filter(([id])=>id!==marriagePolicy(g,g.player)).map(([id,name])=>button('marriage-policy',id,name)).join('')+'</details>';
- const matches=marriageCandidates(g,g.player);if(matches.length){const groups=Object.groupBy?Object.groupBy(matches,x=>x.a):matches.reduce((a,x)=>((a[x.a]??=[]).push(x),a),{});for(const [id,opts] of Object.entries(groups)){const field='spouse-'+id;html+='<div class="rule"><b>'+show(person(id))+'</b><select class="select" id="'+esc(field)+'">'+opts.map(x=>'<option value="'+esc(x.b)+'">'+esc(x.label)+'</option>').join('')+'</select>'+button('marry',id,'Celebrate marriage (180g)','',field)+button('marry-maternal',id,'Maternal-house wedding (180g)','',field)+'<details><summary>Marriage settlements</summary>'+button('marry-settlement',id,'Paternal house + settlement (280g)','',field)+button('marry-maternal-settlement',id,'Maternal house + settlement (280g)','',field)+'</details>'+'</div>';}}else html+='<p class="paragraph">No eligible foreign matches at present.</p>';
+ html+=section('DYNASTIC MARRIAGES')+'<p class="paragraph">A wedding costs 180 gold. At +10 to +19 relations, a foreign court with a nonnegative opinion can accept a 100 gold settlement paid to the spouse. The usual threshold is +20.</p><details class="rule"><summary>Marriage charter · '+esc(MARRIAGE_POLICIES[marriagePolicy(g,g.player)])+'</summary><p class="smallnote">Optional court policies, not historical faith defaults. Reform costs 150 gold and requires council approval.</p>'+Object.entries(MARRIAGE_POLICIES).filter(([id])=>id!==marriagePolicy(g,g.player)).map(([id,name])=>button('marriage-policy',id,name)).join('')+'</details>';
+ const matches=marriageCandidates(g,g.player);if(matches.length){const groups=Object.groupBy?Object.groupBy(matches,x=>x.a):matches.reduce((a,x)=>((a[x.a]??=[]).push(x),a),{});for(const [id,opts] of Object.entries(groups)){const field='spouse-'+id;html+='<div class="rule"><b>'+show(person(id))+'</b>'+marriageOptions(g,opts,esc,field)+button('marry',id,'Celebrate marriage (180g)','',field)+button('marry-maternal',id,'Maternal-house wedding (180g)','',field)+'<details><summary>Marriage settlements</summary>'+button('marry-settlement',id,'Paternal house + settlement (280g)','',field)+button('marry-maternal-settlement',id,'Maternal house + settlement (280g)','',field)+'</details>'+'</div>';}}else html+='<p class="paragraph">No eligible foreign matches at present.</p>';
  html+=section('ROYAL COUNCIL');const candidates=Object.values(p.people).filter(c=>c.alive&&c.realm===g.player&&c.age>=18&&c.id!==r.id&&!Object.values(s.council).includes(c.id)&&!Object.values(g.royalCourt?.realms[g.player]?.offices||{}).some(o=>o.person===c.id));
  for(const [role,id] of Object.entries(s.council)){const field='office-'+role;html+='<div class="rule"><b>'+esc(role)+'</b><div class="smallnote">'+show(person(id))+'</div>'+ (candidates.length?'<select class="select" id="'+field+'">'+candidates.map(c=>'<option value="'+esc(c.id)+'">'+option(c)+'</option>').join('')+'</select>'+button('appoint',role,'Appoint (80g)','',field):'')+'</div>';}
  const life=courtLifeView(g,g.player);if(life){html+=section('COURT GRANDEUR AND REPUTATION')+'<div class="rule"><b>'+esc(life.tradition)+'</b><div class="statlist">'+stat('Grandeur',life.grandeur+'/100')+stat('Reputation',life.reputation+'/100')+stat('Upkeep',life.upkeep+'g per quarter')+'</div><details><summary>Grandeur calculation</summary>'+life.components.map(x=>'<p class="smallnote">'+esc(x.name)+' · +'+x.value+'</p>').join('')+'</details>'+Object.entries(COURT_STANDARDS).filter(([id])=>id!==life.standard).map(([id,d])=>button('court-standard',id,d.name+' ('+d.cost+'g/quarter)')).join('')+'</div>';
@@ -910,10 +934,10 @@ export function renderCharacter(g,world,id,esc){const x=characterContext(g,id);i
  }else if(x.own&&p.age<18&&p.alive){
   const options=betrothalCandidates(g,g.player,id);
   if(options.length){
-   const field='profile-betrothal',willing=options.filter(o=>o.accepted);
+   const field='profile-betrothal',willing=options.filter(o=>o.accepted||marriageTerms(g,p,g.politics.people[o.id],'paternal_settlement').accepted);
    h+='<details class="rule"><summary>Arrange betrothal</summary><p class="smallnote">The promise reserves this match. A diplomatic marriage tie begins at the wedding.</p>'
     +(willing.length?'<label for="'+field+'" class="smallnote">Choose a royal match</label><select class="select" id="'+field+'">'
-      +willing.map(o=>'<option value="'+esc(o.id)+'">'+esc(g.politics.people[o.id].name)+' · '+esc(g.factions[o.realm].name)+'</option>').join('')
+      +willing.map(o=>'<option value="'+esc(o.id)+'">'+esc(g.politics.people[o.id].name)+' · '+esc(g.factions[o.realm].name)+(o.accepted?'':' · Settlement required (280g at wedding)')+'</option>').join('')
       +'</select>'+btn('politics','betroth',id,'Arrange betrothal (60g)','',field)+btn('politics','betroth-maternal',id,'Maternal-house betrothal (60g)','',field)+'<details><summary>Betrothal with wedding settlement</summary>'+btn('politics','betroth-settlement',id,'Paternal house + settlement (60g now)','',field)+btn('politics','betroth-maternal-settlement',id,'Maternal house + settlement (60g now)','',field)+'</details>'
      :'<p class="smallnote">No eligible court currently accepts the match.</p>')+'</details>';
   }
@@ -943,7 +967,7 @@ export function renderCharacter(g,world,id,esc){const x=characterContext(g,id);i
  if(!x.own){h+=section('FOREIGN RELATIONS')+'<button class="rowbtn" data-action="show-diplomacy" data-target="'+esc(p.realm)+'">Open diplomacy with '+esc(g.factions[p.realm]?.name||p.realm)+'</button>';return h;}
  if(!x.canServe)return h;
  h+=section('AVAILABLE ACTIONS');
- if(!p.spouse&&!promise){const opts=marriageCandidates(g,g.player).filter(m=>m.a===p.id),field='profile-spouse';h+='<details class="rule" open><summary>Arrange marriage</summary>'+(opts.length?'<select class="select" id="'+field+'">'+opts.map(m=>'<option value="'+esc(m.b)+'">'+esc(m.label)+(m.realm!==g.player?' · '+(marriageTerms(g,p,g.politics.people[m.b]).accepted?'willing':'not willing'):'')+'</option>').join('')+'</select>'+btn('politics','marry',id,'Celebrate wedding (180g)','',field)+btn('politics','marry-maternal',id,'Maternal-house wedding (180g)','',field)+'<details><summary>Marriage settlements</summary>'+btn('politics','marry-settlement',id,'Paternal house + settlement (280g)','',field)+btn('politics','marry-maternal-settlement',id,'Maternal house + settlement (280g)','',field)+'</details>':'<p class="paragraph">No eligible royal match.</p>')+'</details>';}
+ if(!p.spouse&&!promise){const opts=marriageCandidates(g,g.player).filter(m=>m.a===p.id),field='profile-spouse';h+='<details class="rule" open><summary>Arrange marriage</summary>'+(opts.length?marriageOptions(g,opts,esc,field)+btn('politics','marry',id,'Celebrate wedding (180g)','',field)+btn('politics','marry-maternal',id,'Maternal-house wedding (180g)','',field)+'<details><summary>Marriage settlements</summary>'+btn('politics','marry-settlement',id,'Paternal house + settlement (280g)','',field)+btn('politics','marry-maternal-settlement',id,'Maternal house + settlement (280g)','',field)+'</details>':'<p class="paragraph">No eligible royal match.</p>')+'</details>';}
  const poly=polygamyProfile(g,g.player);
  if(poly.mode==='polygamy'&&allSpouses(g,p).length<poly.maxSpouses){const pOpts=Object.values(g.politics.people).filter(q=>q.alive&&q.realm===g.player&&q.age>=18&&q.id!==p.id&&q.sex!==p.sex&&!q.spouse);if(pOpts.length)h+='<details class="rule"><summary>Secondary spouse ('+allSpouses(g,p).length+'/'+poly.maxSpouses+')</summary><select class="select" id="profile-sec-spouse">'+pOpts.map(q=>'<option value="'+esc(q.id)+'">'+esc(q.name)+'</option>').join('')+'</select>'+btn('politics','add-spouse',id,'Take secondary spouse (100g)','','profile-sec-spouse')+'</details>';}
  if(poly.mode==='concubinage'&&(p.concubines||[]).filter(cid=>g.politics.people[cid]?.alive).length<poly.maxConcubines){const cOpts=Object.values(g.politics.people).filter(q=>q.alive&&q.realm===g.player&&q.age>=18&&q.id!==p.id&&q.sex!==p.sex&&!q.spouse&&!q.concubineOf);if(cOpts.length)h+='<details class="rule"><summary>Concubinage ('+(p.concubines||[]).length+'/'+poly.maxConcubines+')</summary><select class="select" id="profile-concubine">'+cOpts.map(q=>'<option value="'+esc(q.id)+'">'+esc(q.name)+'</option>').join('')+'</select>'+btn('politics','add-concubine',id,'Take concubine','','profile-concubine')+'</details>';}
@@ -1070,6 +1094,16 @@ export function renderDiplomacyFacing(game, target, esc, allianceTermsObj, nonAg
   ${royalPortrait(person?{...person,_isRuler:true}:null,realmObj?.name||sideLabel,esc)}
   ${realmObj===theirs?'<small>'+rulerStyle(temperament(game,target).profile)+'</small>':''}
  </div>`;
+ const state=game.politics?.realms?.[target],pact=state?.compact,last=state?.lastFamilySettlement;
+ const events=[];
+ if(pact&&pact.ruler===rB?.id&&people[pact.kin]?.alive&&people[pact.heir]?.alive){
+  const expected=successionPreview(game,target);
+  events.push(people[pact.kin].name+' pledged support for '+people[pact.heir].name+
+   (expected?.id!==pact.heir?' · Succession has changed':pact.prepaid?' · 120 gold paid':' · 180 gold due at accession'));
+ }
+ if(last&&last.heir===rB?.id)events.push(last.year+' · '+last.msg);
+ const report=events.length?'<details class="rule"><summary>Succession at '+esc(theirs.name)+'</summary>'+
+  events.map(text=>'<p class="smallnote">'+esc(text)+'</p>').join('')+'</details>':'';
  const hint=[];
  if(allianceTermsObj)hint.push('Alliance: '+(allianceTermsObj.accepted?'Likely':'Unlikely')+' ('+allianceTermsObj.score+'/'+allianceTermsObj.threshold+')');
  if(nonAggressionTermsObj)hint.push('Pact: '+(nonAggressionTermsObj.accepted?'Likely':'Unlikely'));
@@ -1077,7 +1111,7 @@ export function renderDiplomacyFacing(game, target, esc, allianceTermsObj, nonAg
   ${sideCard(ours,rA,'Your Sovereign')}
   <div class="v2-diplo-mid"><span class="v2-stance-pill">${esc(stance)}</span><strong>${rel>0?'+':''}${rel}</strong><div class="v2-meter"><i style="width:${meterPct}%;background:${rel>=0?'#6eb568':'#c7534a'}"></i></div>${hint.length?`<small>${esc(hint.join(' · '))}</small>`:''}</div>
   ${sideCard(theirs,rB,'Foreign Ruler')}
- </section>`;
+ </section>`+report;
 }
 
 export function renderDiplomacyHeader(game, target, esc) {

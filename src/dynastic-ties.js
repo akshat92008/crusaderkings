@@ -1,3 +1,4 @@
+import {civicModifiers} from './civic-systems.js';
 // Dynastic ties, polygamy/concubinage cultural profiles, and inherited territorial claims.
 import {capitalDistrict} from './historical-world.js';
 
@@ -45,18 +46,34 @@ export function divorceTerms(g,id){
  const forbidden=[p.realm,q.realm].some(r=>marriagePolicy(g,r)==='indissoluble');
  return {contract,spouse:q.id,cost:120,prestige:15,legitimacy:5,reason:forbidden?'A marriage charter forbids dissolution.':''};
 }
-export function marriageTerms(g,a,b){
+export function diplomaticGift(g,realm,other){
+ const f=g.factions[realm],o=g.factions[other];
+ if(!f||!o||realm===other||f.treasury<250)return false;
+ const cap=n=>Math.max(-100,Math.min(100,n));
+ f.treasury-=250;o.treasury+=250;
+ f.relations[other]=cap(num(f.relations[other])+20+(civicModifiers(g,realm).diplomacy||0));
+ o.relations[realm]=cap(num(o.relations[realm])+20);
+ return true;
+}
+
+export function marriageTerms(g,a,b,contract='paternal'){
+ if(!Object.hasOwn(WEDDING_CONTRACTS,contract))return {accepted:false,score:0,reasons:['Unknown marriage contract']};
  if(!a||!b)return {accepted:false,score:0,reasons:['Missing character']};
  if(!faithPermitsMarriage(g,a,b))return {accepted:false,score:0,reasons:['A court marriage charter requires the same faith']};
  if(a.realm===b.realm)return {accepted:true,score:100,reasons:['Domestic marriage']};
  const f=g.factions[a.realm],o=g.factions[b.realm];
  if(!f||!o||!land(g,a.realm)||!land(g,b.realm))return {accepted:false,score:0,reasons:['Both realms must have land']};
  const forward=num(f.relations?.[b.realm]),reverse=num(o.relations?.[a.realm]),faith=a.civic?.faith&&a.civic.faith===b.civic?.faith,score=Math.round(35+forward*.55+reverse*.30+(faith?8:0)+(a.traits?.includes('generous')?3:0));
+ const fighting=war(g,a.realm,b.realm);
  const reasons=['Relations '+forward+' / '+reverse];
- if(war(g,a.realm,b.realm))reasons.push('Active war');
- if(forward<20)reasons.push('Requires at least +20 relations');
+ // A settlement can win over a neutral court, never a hostile or warring one.
+ const concession=WEDDING_CONTRACTS[contract].settlement>0&&reverse>=0&&forward>=10&&forward<20&&!fighting;
+ if(fighting)reasons.push('Active war');
+ if(concession)reasons.push('100 gold settlement requested');
+ else if(forward<20)reasons.push('Requires at least +20 relations');
  if(reverse<-30)reasons.push('Foreign court hostile');
- return {accepted:!war(g,a.realm,b.realm)&&forward>=20&&reverse>=-30&&score>=35,score,reasons};
+ const total=score+(concession?10:0);
+ return {accepted:!fighting&&(forward>=20||concession)&&reverse>=-30&&total>=35,score:total,reasons,concession};
 }
 export function activeMarriageLinks(g,a,b){
  const out=[];

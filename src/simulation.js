@@ -1,3 +1,4 @@
+import {diplomaticGift} from './dynastic-ties.js';
 import {advanceDeccan} from './deccan.js';
 import {groupBy} from './group-by.js';
 import {homeRealm,queueHomeProject,tickHometown,hometownModifiers,homeFoodOutput,homeRecruitmentRequirement,applyCapitalSiegeDamage} from './hometown.js';
@@ -443,7 +444,7 @@ export function negotiate(g,other,action,world={factions:[]}){
  if(action==='trade'||action==='marriage')return royalDiplomacy(g,world,other,action);
  const f=g.factions[g.player],o=g.factions[other];const relation=f.relations[other]||0;
  if(action==='gift'){
-  if(f.treasury<250)return {ok:false,msg:'Need 250 gold'};f.treasury-=250;o.treasury+=250;f.relations[other]=clamp(relation+20+(civicModifiers(g,g.player).diplomacy||0),-100,100);o.relations[g.player]=clamp((o.relations[g.player]||0)+20,-100,100);
+  if(!diplomaticGift(g,g.player,other))return {ok:false,msg:'Need 250 gold'};
   makeLog(g,`Envoys delivered a 250-gold gift to ${o.name}.`);return {ok:true,msg:'Relations improved'};
  }
  if(action==='alliance'){if(activeWar(g,g.player,other))return {ok:false,msg:'Negotiate peace before seeking an alliance.'};

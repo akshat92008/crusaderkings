@@ -15,7 +15,7 @@ import {feudalHierarchy,obligationProfile,creditEstateIncome,estateExemptionActi
 import {estateDisputeAction} from './estate-conflicts.js';
 import {resolveVassalPetition} from './vassal-courts.js';
 import {
- marriageTerms,reconcileMarriageTreaties,inheritedClaims,WEDDING_CONTRACTS,MARRIAGE_POLICIES,
+ diplomaticGift,marriageTerms,reconcileMarriageTreaties,inheritedClaims,WEDDING_CONTRACTS,MARRIAGE_POLICIES,
  marriagePolicy,marriageContract,divorceTerms,faithPermitsMarriage,polygamyProfile,allSpouses
 } from './dynastic-ties.js';
 import {authorityAction,authorityModifiers,politicalEstates} from './realm-authority.js';
@@ -213,11 +213,11 @@ export function marriageCandidates(g,realm){
  });
 }
 const betrothalAge=p=>p?.age>=12&&p.age<18;
-export function betrothalCandidates(g,realm,id){
+export function betrothalCandidates(g,realm,id,contract='paternal'){
  const p=g.politics,r=p?.people[p.realms[realm]?.ruler],a=p?.people[id];
  if(!r||!a?.alive||a.realm!==realm||!betrothalAge(a)||!royalFamily(p,r).includes(a)||a.spouse||activeBetrothal(g,id)||isImprisoned(g,id))return [];
  const reserved=reservedMatches(g);
- return Object.values(p.realms).flatMap(s=>royalFamily(p,p.people[s.ruler])).filter(b=>betrothalAge(b)&&!reserved.has(b.id)&&compatible(g,a,b)).map(b=>({id:b.id,realm:b.realm,...marriageTerms(g,a,b)}));
+ return Object.values(p.realms).flatMap(s=>royalFamily(p,p.people[s.ruler])).filter(b=>betrothalAge(b)&&!reserved.has(b.id)&&compatible(g,a,b)).map(b=>({id:b.id,realm:b.realm,...marriageTerms(g,a,b,contract)}));
 }
 function betrothalAction(g,action,id,other){
  const p=g.politics,realm=g.player,a=p.people[id];
@@ -234,9 +234,10 @@ function betrothalAction(g,action,id,other){
   log(g,'The betrothal of '+a.name+' was broken.');
   return {ok:true,msg:'Betrothal broken.'};
  }
- const candidate=betrothalCandidates(g,realm,id).find(b=>b.id===other);
+ const contract=action==='betroth-maternal'?'maternal':action==='betroth-settlement'?'paternal_settlement':action==='betroth-maternal-settlement'?'maternal_settlement':'paternal';
+ const candidate=betrothalCandidates(g,realm,id,contract).find(b=>b.id===other);
  if(!candidate?.accepted)return {ok:false,msg:candidate?.reasons.join(' · ')||'Select an eligible royal match.'};
- return arrangeBetrothal(g,realm,a,candidate,action==='betroth-maternal'?'maternal':action==='betroth-settlement'?'paternal_settlement':action==='betroth-maternal-settlement'?'maternal_settlement':'paternal');
+ return arrangeBetrothal(g,realm,a,candidate,contract);
 }
 function arrangeBetrothal(g,realm,a,candidate,contract='paternal'){
  const p=g.politics,f=g.factions[realm];
@@ -246,7 +247,7 @@ function arrangeBetrothal(g,realm,a,candidate,contract='paternal'){
  if(realm===g.player||candidate.realm===g.player)log(g,a.name+' was betrothed to '+p.people[candidate.id].name+'.');
  return {ok:true,msg:'Betrothal recorded. The wedding costs '+(180+WEDDING_CONTRACTS[contract].settlement)+' gold when both reach adulthood.'};
 }
-function arrangeAiBetrothals(g){
+function arrangeAiBetrothals(g,heirs){
  const p=g.politics;
  for(const [realm,state] of Object.entries(p.realms)){
   const faction=g.factions[realm],plan=g.strategy?.plans?.[realm];
@@ -254,8 +255,9 @@ function arrangeAiBetrothals(g){
   if(Object.values(p.betrothals||{}).some(x=>x.sponsor===realm&&validBetrothal(g,x)))continue;
   const heir=children(p,p.people[state.ruler]).filter(betrothalAge).sort((a,b)=>b.age-a.age||a.id.localeCompare(b.id))[0];
   if(!heir)continue;
-  const best=betrothalCandidates(g,realm,heir.id).filter(x=>x.realm!==realm&&!humanControlsRealm(g,x.realm)&&x.accepted&&x.score>=60).sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id))[0];
-  if(best)arrangeBetrothal(g,realm,heir,best);
+  if(humanControlsCharacter(g,heir.id))continue;
+  const best=betrothalCandidates(g,realm,heir.id).filter(x=>x.realm!==realm&&!humanControlsRealm(g,x.realm)&&!humanControlsCharacter(g,x.id)&&x.id!==heirs.get(x.realm)&&x.id!==p.realms[x.realm]?.ruler&&x.accepted&&x.score>=60).sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id))[0];
+  if(best&&rivalCanSpend(g,realm,240))arrangeBetrothal(g,realm,heir,best,heir.sex==='female'?'maternal':'paternal');
  }
 }
 function settleBetrothals(g){
@@ -378,13 +380,14 @@ export function personalMarriage(g,aId,bId){
 }
 
 function marry(g,a,b,contract='paternal'){
- const p=g.politics,agreement=WEDDING_CONTRACTS[contract];
+ const p=g.politics,agreement=Object.hasOwn(WEDDING_CONTRACTS,contract)&&WEDDING_CONTRACTS[contract];
  if(!agreement)return {ok:false,msg:'Unknown marriage contract.'};
  const {lineage,settlement}=agreement;
  if(!adults(a,b)||!compatible(g,a,b))return {ok:false,msg:'Marriage candidates are no longer eligible.'};
  const f=g.factions[a.realm],o=g.factions[b.realm];
  if(f.treasury<180+settlement)return {ok:false,msg:'Need '+(180+settlement)+' gold for this wedding.'};
- const terms=marriageTerms(g,a,b);
+ if(!humanControlsRealm(g,a.realm)&&!rivalCanSpend(g,a.realm,180+settlement))return {ok:false,msg:'Wedding postponed to protect campaign reserves.'};
+ const terms=marriageTerms(g,a,b,contract);
  if(!terms.accepted)return {ok:false,msg:terms.reasons.join(' · ')};
  f.treaties??={};o.treaties??={};f.treasury-=180+settlement;
  if(settlement)b.wealth=(Number(b.wealth)||0)+settlement;
@@ -398,7 +401,7 @@ function marry(g,a,b,contract='paternal'){
   if(!f.treaties[b.realm]&&!o.treaties[a.realm]){f.treaties[b.realm]='marriage';o.treaties[a.realm]='marriage';}
  }
  f.legitimacy=clamp(f.legitimacy+6,0,100);f.prestige+=4;
- log(g,a.name+' married '+b.name+'.');
+ if([a.realm,b.realm].includes(g.player))log(g,a.name+' married '+b.name+'.');
  return {ok:true,msg:'Dynastic marriage celebrated.'};
 }
 
@@ -406,17 +409,21 @@ export function negotiatedMarriage(g,realm,a,b){if(!marriageCandidates(g,realm).
 export function marryRealm(g,other){const option=marriageCandidates(g,g.player).find(x=>x.realm===other);if(!option)return {ok:false,msg:'No eligible adult royal relatives in these houses.'};return marry(g,g.politics.people[option.a],g.politics.people[option.b]);}
 
 // A compact binds two named people to a specific succession, never a slot.
-export function compactCandidates(g,realm=g.player){
+function eligibleKin(g,realm){
  const s=g.politics.realms[realm],r=g.politics.people[s.ruler],heir=successionPreview(g,realm);
- if(!r?.alive||!heir||!humanControlsRealm(g,realm))return [];
+ if(!r?.alive||!heir)return [];
  return Object.values(g.politics.people).filter(k=>k.alive&&k.realm===realm&&k.house===r.house&&
   k.id!==r.id&&k.id!==heir.id&&k.age>=18&&!isImprisoned(g,k.id)&&!crownExcluded(k,realm)&&!k.bastard)
   .sort((a,b)=>Number(b.traits?.includes('ambitious')||false)-Number(a.traits?.includes('ambitious')||false)||b.age-a.age||a.id.localeCompare(b.id));
 }
 
-function signCompact(g,id,expectedHeir,prepaid){
- const realm=g.player,s=g.politics.realms[realm],r=g.politics.people[s.ruler],f=g.factions[realm];
- const heir=successionPreview(g,realm),kin=compactCandidates(g,realm).find(k=>k.id===id);
+export function compactCandidates(g,realm=g.player){
+ return humanControlsRealm(g,realm)?eligibleKin(g,realm):[];
+}
+
+function signCompact(g,realm,id,expectedHeir,prepaid){
+ const s=g.politics.realms[realm],r=g.politics.people[s.ruler],f=g.factions[realm];
+ const heir=successionPreview(g,realm),kin=eligibleKin(g,realm).find(k=>k.id===id);
  if(!kin||heir?.id!==expectedHeir||s.compact?.ruler===r.id&&g.politics.people[s.compact.kin]?.alive)
   return {ok:false,msg:'The succession or family agreement has changed. Review the dynasty.'};
  if(prepaid&&f.treasury<120)return {ok:false,msg:'The settlement requires 120 gold.'};
@@ -424,8 +431,30 @@ function signCompact(g,id,expectedHeir,prepaid){
  s.compact={ruler:r.id,heir:heir.id,kin:id,prepaid,turn:g.turn};
  const msg=kin.name+' pledged support for '+heir.name+(prepaid?' in return for 120 gold.':' in exchange for 180 gold at accession.');
  recordLifeEvent(g,kin,'succession',heir,msg);
- log(g,msg);
+ if(realm===g.player)log(g,msg);
  return {ok:true,msg};
+}
+
+// Review only vulnerable successions. Rivals never finance a pledge with debt.
+export function reviewFamilyCompact(g,realm){
+ const p=g.politics,s=p.realms[realm],r=p.people[s?.ruler],f=g.factions[realm];
+ if(!s||!r?.alive||r.realm!==realm||!f||humanControlsRealm(g,realm)||humanControlsCharacter(g,r.id)||
+    r.age<18||isImprisoned(g,r.id)||s.compact?.ruler===r.id||s.claimantCrisis?.active)return false;
+ if(!Object.values(g.provinces).some(v=>v.owner===realm)||Object.values(g.conflict?.wars||{}).some(w=>w.status==='active'&&[w.attacker,w.defender].includes(realm)))return false;
+ const heir=successionPreview(g,realm);
+ if(!heir||humanControlsCharacter(g,heir.id)||r.age<55&&heir.age>=18&&f.legitimacy>=60)return false;
+ const reserve=Math.max(300,g.strategy?.plans?.[realm]?.readiness?.reserve??0);
+ const promised=Object.values(p.betrothals||{}).filter(b=>b.sponsor===realm&&validBetrothal(g,b))
+  .reduce((sum,b)=>sum+180+(WEDDING_CONTRACTS[b.contract]?.settlement||0),0);
+ if(f.treasury<reserve+120+promised||g.causalEconomy?.realms?.[realm]?.debt>0||
+    Object.values(g.economy?.loans||{}).some(l=>l.realm===realm&&['active','defaulted'].includes(l.status)))return false;
+ const claims=new Set(claimantCandidates(g,realm).map(c=>c.person));
+ const lords=new Set(Object.values(p.holdings).filter(v=>v.realm===realm).map(v=>v.lord));
+ const score=k=>Number(claims.has(k.id))*50+Number(k.traits?.includes('ambitious')||false)*25+
+  Number(lords.has(k.id))*15+Number(s.council.marshal===k.id)*15-personalOpinion(g,k.id,heir.id);
+ const kin=eligibleKin(g,realm).filter(k=>!humanControlsCharacter(g,k.id)&&score(k)>=25)
+  .sort((a,b)=>score(b)-score(a)||a.id.localeCompare(b.id))[0];
+ return !!kin&&signCompact(g,realm,kin.id,heir.id,true).ok;
 }
 
 function inheritCompact(g,realm,s,c,h){
@@ -449,13 +478,14 @@ function inheritCompact(g,realm,s,c,h){
  const msg=paid?kin.name+' recognized '+h.name+' after receiving '+(pact.prepaid?'120 gold before accession':'180 gold at accession')+'. Crown claims suspended for two years.':
   h.name+' could not pay '+kin.name+' the promised 180 gold. The broken promise cost 12 legitimacy and provoked a strong crown claim.';
  recordLifeEvent(g,kin,'succession',h,msg);
+ s.lastFamilySettlement={turn:g.turn,year:g.year,heir:h.id,kin:kin.id,msg};
  if(realm===g.player)log(g,msg);
  return msg;
 }
 
 export function politicsAction(g,world,action,id,extra){
  const p=initPolitics(g,world),s=p.realms[g.player],f=g.factions[g.player],v=p.holdings[id],r=p.people[s.ruler];
- if(action==='compact-now'||action==='compact-later')return signCompact(g,id,extra,action==='compact-now');
+ if(action==='compact-now'||action==='compact-later')return humanControlsRealm(g,g.player)?signCompact(g,g.player,id,extra,action==='compact-now'):{ok:false,msg:'Only the sovereign can sign.'};
  if(action.startsWith('union-'))return personalUnionAction(g,action,id);
  if(['personal-gift','personal-patronage','personal-rebuke'].includes(action))return characterInteraction(g,g.player,id,action);
  if(action.startsWith('regency-'))return regencyAction(g,g.player,action,extra||id);
@@ -960,18 +990,29 @@ export function tickPolitics(g,world){
  }
  settleBetrothals(g);
  if(g.turn%12===0){
-  arrangeAiBetrothals(g);
   const provCount=new Map();for(const pr of Object.values(g.provinces||{}))provCount.set(pr.owner,(provCount.get(pr.owner)||0)+1);
   const warPairs=new Set();for(const w of Object.values(g.conflict?.wars||{}))if(w.status==='active'){warPairs.add(w.attacker+'|'+w.defender);warPairs.add(w.defender+'|'+w.attacker);}
   const realmIds=Object.keys(p.realms);
-  const allCand=marriageCandidates(g,null); // check per-realm safely via existing call below
+  const adjacent=new Set();
+  for(const v of world?.provinces||[]){
+   const owner=g.provinces[v.id]?.owner;
+   for(const n of v.neighbors||[])adjacent.add(owner+'|'+g.provinces[n]?.owner);
+  }
+  const heirs=new Map(realmIds.map(id=>[id,successionPreview(g,id)?.id]));
+  arrangeAiBetrothals(g,heirs);
   for(const [realm,s] of Object.entries(p.realms)){
    const r=p.people[s.ruler];
-   if(humanControlsRealm(g,realm)||humanControlsCharacter(g,r.id))continue;
-   const candsForRealm=marriageCandidates(g,realm);
+   if(!r?.alive||r.realm!==realm||humanControlsRealm(g,realm)||humanControlsCharacter(g,r.id))continue;
+   reviewFamilyCompact(g,realm);
+   const candsForRealm=rivalCanSpend(g,realm,180)?marriageCandidates(g,realm):[];
+   const successorId=heirs.get(realm);
+   const f=g.factions[realm];
+   const safeGift=!g.causalEconomy?.realms?.[realm]?.debt&&
+    !Object.values(g.economy?.loans||{}).some(l=>l.realm===realm&&['active','defaulted'].includes(l.status))&&
+    !Object.values(g.conflict?.wars||{}).some(w=>w.status==='active'&&[w.attacker,w.defender].includes(realm));
    const realmRel=g.factions[realm]?.relations||{};
    for(const a of [r,...children(p,r)]){
-    if(a.realm!==realm||a.age<18||a.spouse||isImprisoned(g,a.id)||activeBetrothal(g,a.id)||roll(p)>.45)continue;
+    if(humanControlsCharacter(g,a.id)||a.realm!==realm||a.age<18||a.spouse||isImprisoned(g,a.id)||activeBetrothal(g,a.id)||roll(p)>.45)continue;
     const geoScore=cand=>{
      const base=cand.terms.score;
      const allyProvinces=provCount.get(cand.realm)||0;
@@ -979,9 +1020,37 @@ export function tickPolitics(g,world){
      const sharedHostile=realmIds.some(riv=>riv!==realm&&riv!==cand.realm&&((realmRel[riv]??0)<=-25||warPairs.has(realm+'|'+riv))&&((candRel[riv]??0)<=-15));
      return base+Math.min(20,allyProvinces*3)+(sharedHostile?25:0);
     };
-    const match=candsForRealm.filter(x=>x.a===a.id&&!humanControlsRealm(g,x.realm)&&x.realm!==realm).map(x=>({...x,terms:marriageTerms(g,a,p.people[x.b])})).filter(x=>x.terms.accepted).sort((x,y)=>geoScore(y)-geoScore(x)||y.terms.score-x.terms.score||x.b.localeCompare(y.b))[0];
-    if(match&&marry(g,a,p.people[match.b]).ok){}
-    else{const b=person(g,realm,Math.max(18,Math.min(35,a.age)),{sex:a.sex==='male'?'female':'male',house:allocateHouseName(g,{realm,seed:`consort:${a.id}:${g.turn}`})});link(a,b);}
+    const lineage=a.sex==='female'&&(a.id===successorId||a.id===r.id)?'maternal':'paternal';
+    const canGift=safeGift&&f.treasury>=800&&rivalCanSpend(g,realm,430)&&g.turn-(s.lastWeddingGift??-60)>=60;
+    const offers=[];
+    for(const x of candsForRealm){
+     const b=p.people[x.b];
+     if(x.a!==a.id||x.realm===realm||humanControlsRealm(g,x.realm)||humanControlsCharacter(g,x.b)||!compatible(g,a,b))continue;
+     // Do not marry another court's successor out of their own dynasty.
+     if((x.b===heirs.get(x.realm)||x.b===p.realms[x.realm]?.ruler)&&
+        (lineage==='maternal'?b.sex!=='female':b.sex!=='male'))continue;
+     const terms=marriageTerms(g,a,b,lineage);
+     if(terms.accepted)offers.push({...x,terms,contract:lineage});
+     else if(realmRel[x.realm]>=10&&realmRel[x.realm]<20&&rivalCanSpend(g,realm,280)){
+      const contract=lineage+'_settlement',paid=marriageTerms(g,a,b,contract);
+      if(paid.accepted)offers.push({...x,terms:paid,contract});
+     }else if(canGift&&adjacent.has(realm+'|'+x.realm)&&
+      (realmRel[x.realm]??0)>=0&&(realmRel[x.realm]??0)<10&&(g.factions[x.realm].relations?.[realm]??0)>=0&&
+      faithPermitsMarriage(g,a,b)&&provCount.get(x.realm)>0&&provCount.get(realm)>0){
+      offers.push({...x,terms,contract:lineage,gift:true});
+     }
+    }
+    const value=x=>geoScore(x)-(x.gift?30:x.terms.concession?15:0);
+    const match=offers.sort((x,y)=>value(y)-value(x)||x.b.localeCompare(y.b))[0];
+    if(match?.gift&&diplomaticGift(g,realm,match.realm))s.lastWeddingGift=g.turn;
+    if(match&&marry(g,a,p.people[match.b],match.contract).ok){
+     if(match.gift)p.marriages.at(-1).diplomaticGift=250;
+     continue;
+    }
+    const b=person(g,realm,Math.max(18,Math.min(35,a.age)),{sex:a.sex==='male'?'female':'male',house:allocateHouseName(g,{realm,seed:'consort:'+a.id+':'+g.turn})});
+    link(a,b);
+    a.marriageLineage=b.marriageLineage=lineage;
+    p.marriages.push({a:a.id,b:b.id,year:g.year,turn:g.turn,lineage,settlement:0,contract:lineage,domestic:true});
    }
   }
  }
