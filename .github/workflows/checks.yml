@@ -32,3 +32,30 @@ jobs:
             data/runtime-asset-manifest.json
             verification/
             docs/RELEASE_EVIDENCE.md
+
+  deccan-preview:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            src
+            data
+            scripts
+            preview
+            tests
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: node --test tests/living-reign.test.mjs tests/deccan-continuity.test.mjs
+      - run: node scripts/build-deccan.mjs
+      - run: python3 -m pip install playwright
+      - run: python3 scripts/deccan_preview_smoke.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deccan-private-playtest
+          path: dist/Reign-1450-Deccan.html
+          if-no-files-found: error

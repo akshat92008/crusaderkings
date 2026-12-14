@@ -78,6 +78,7 @@ export function run0adObligationsAudit() {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
  const rep = run0adObligationsAudit();
- console.log(`0 A.D. Obligations Audit: ${rep.ok ? 'PASS' : 'FAIL'} (${rep.total0adGlbs} GLBs verified against provenance & CC BY-SA 3.0 notices).`);
+ if (!rep.ok) console.error(JSON.stringify(rep, null, 2));
+ console.log(`0 A.D. Obligations Audit: ${rep.ok ? 'PASS' : 'FAIL'} (${rep.total0adGlbs} GLBs checked against provenance & CC BY-SA 3.0 notices).`);
  if (!rep.ok) process.exit(1);
 }

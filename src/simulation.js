@@ -1,6 +1,6 @@
 import {advanceReign,highGroundObjection} from './living-reign.js';
 import {diplomaticGift} from './dynastic-ties.js';
-import {advanceDeccan} from './deccan.js';
+import {advanceDeccan,recordDeccanBattle} from './deccan.js';
 import {groupBy} from './group-by.js';
 import {homeRealm,queueHomeProject,tickHometown,hometownModifiers,homeFoodOutput,homeRecruitmentRequirement,applyCapitalSiegeDamage} from './hometown.js';
 import {invasionReserved} from './invasion-reservations.js';
@@ -256,13 +256,13 @@ export function recruitmentQuote(g,provinceId,type='infantry',realm=g.player,rat
  if(g.factions[realm].food<foodCost)reason ||= 'Insufficient provisions for new recruits.';
  const fundingOnly=!reason&&g.factions[realm].treasury<cost;
  if(fundingOnly)reason ||= 'Need '+cost+' gold to recruit '+count+' '+type+'.';
- return {available:!reason,fundingOnly,reason,cost,count,foodCost,manpower,doctrine:terms.doctrine};
+ return {provinceId,realm,type,turn:g.turn,sequence:p.musterSequence||0,available:!reason,fundingOnly,reason,cost,count,foodCost,manpower,doctrine:terms.doctrine};
 }
 export function recruit(g,provinceId,type='infantry',expected=null){
  if(!humanControlsRealm(g,g.player))return {ok:false,msg:'This is a sovereign action, unavailable during a vassal career.'};
  if(expected&&typeof expected==='object'){
   const current=recruitmentQuote(g,provinceId,type);
-  if(!current||['cost','count','foodCost','manpower'].some(key=>expected[key]!==current[key]))
+  if(!current||['provinceId','realm','type','turn','sequence'].some(key=>key in expected&&expected[key]!==current[key])||['cost','count','foodCost','manpower'].some(key=>expected[key]!==current[key]))
    return {ok:false,msg:'Recruitment terms changed. Review the updated order.'};
  }
  return raiseRealmLevy(g,g.player,provinceId,type);
@@ -279,6 +279,7 @@ export function raiseRealmLevy(g,realm,provinceId,type,armyId=undefined){
  let a=armyId===undefined?local[0]:local.find(unit=>unit.id===armyId);
  if(armyId&&!a)return {ok:false,msg:'Select a friendly army at the recruiting province.'};
  f.treasury-=cost;f.food-=quote.foodCost;
+ p.musterSequence=(p.musterSequence||0)+1;
  p.conscripted=(p.conscripted||0)+recruited;
  p.unrest=clamp(p.unrest+(f.policies.levy===2?7:2),0,100);
  if((p.population||0)>5)p.population=Math.max(5,Number((p.population-recruited/2000).toFixed(2)));
@@ -419,10 +420,7 @@ export function concludeBattle(g,battle,result,world=null){
  const provMeta=world?.provinces?.find(p=>p.id===battle.to);
  const attCasualties=Math.max(0,oldsize-forces.reduce((n,a)=>n+armySize(a),0));
  const defCasualties=Math.max(0,enemyStartSize-defenders.reduce((n,a)=>n+armySize(a),0));
- if(g.player==='vijayanagara'&&was==='bahmani'&&g.deccan&&!g.deccan.battle){
-  g.deccan.battle={victory:result.victory,losses:attCasualties,turn:g.turn};
-  g.deccan.lines.push({year:g.year,text:(result.victory?'Victory':'Defeat')+' against the Bahmani court. '+attCasualties+' of our troops lost.'});
- }
+ recordDeccanBattle(g,was,battle.to,result.victory,attCasualties);
  const contract=createBattleContract(g,{
   attackerRealm:g.player,
   defenderRealm:was,

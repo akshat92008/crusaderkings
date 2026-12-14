@@ -331,6 +331,12 @@ function tickSuccession(g,world){
   if(faction.id===g.player||rand(g)<.05)log(g,c.dynasty+': '+before.name+' died. '+c.ruler.name+' now rules '+faction.name+'.');
  }
 }
+export function investmentSlots(surplus,income,landCount){
+ if(surplus<180||landCount<1)return 0;
+ if(income<=0)return 1;
+ return Math.min(4,landCount,1+Math.floor(surplus/1800),1+Math.floor(income/30));
+}
+
 function investInProvince(g,world,realm,plan,holdings,reserve,forecast,provMap){
  const f=g.factions[realm],goal=plan?.goal;
  const upkeep=f.treasury-reserve;
@@ -400,6 +406,8 @@ function recruitForCampaign(g,realm,holdings,armies,plan,reserve,forecast,urgent
    for(const [i,type] of types.entries()){
     const q=recruitmentQuote(g,p.id,type,realm,rates);
     if(!q?.available||f.treasury-q.cost<reserve)continue;
+    // Budget provisions across the whole muster, including earlier orders this turn.
+    if(filled>=70 && f.food-q.foodCost+Math.min(0,forecast.foodDelta*4)<35)continue;
     const futureUpkeep=q.count*.08*4;
     if(armySize>=70&&f.treasury-q.cost+Math.min(0,forecast.balance*4)-futureUpkeep<100)continue;
     const gap=role.mix[i]*Math.max(1,filled+q.count)-totalByType[i];
@@ -620,7 +628,7 @@ function aiMonthly(g,world,fiscal){
    const prolonged=g.turn-nation.disarmedSince>=3;
    const rates=levyRates(g,realm);
    const offers=land.filter(p=>!native.some(a=>a.province===p.id&&invasionReserved(g,a.id)))
-    .map(p=>({p,q:recruitmentQuote(g,p.id,'infantry',realm,rates)}))
+    .flatMap(p=>['infantry','archers','cavalry'].map(type=>({p,type,q:recruitmentQuote(g,p.id,type,realm,rates)})))
     .filter(({q})=>q&&(q.available||q.fundingOnly)&&q.count<=q.manpower&&q.foodCost<=nation.food)
     .sort((a,b)=>a.q.cost-b.q.cost||a.p.unrest-b.p.unrest);
    const offer=offers[0],last=nation.lastReliefLoan??-24;
@@ -649,10 +657,10 @@ function aiMonthly(g,world,fiscal){
     }
    }
    if(offer&&nation.treasury>=offer.q.cost){
-    const raised=raiseRealmLevy(g,realm,offer.p.id,'infantry',null);
+    const raised=raiseRealmLevy(g,realm,offer.p.id,offer.type,null);
     if(raised.ok){
      delete nation.disarmedSince;
-     nation.lastMuster={turn:g.turn,count:raised.count,cost:raised.cost};
+     nation.lastMuster={turn:g.turn,type:offer.type,province:offer.p.id,count:raised.count,cost:raised.cost};
      if(plan)plan.lastMuster=nation.lastMuster;
     }
    }
@@ -704,7 +712,7 @@ function aiMonthly(g,world,fiscal){
    }
   }else{
    recruitForCampaign(g,realm,land,all,plan,reserve,forecast,urgent);
-   const projects=nation.treasury>5000 && forecast.balance>100 ? Math.min(4,Math.ceil(land.length/10)) : 1;
+   const projects=investmentSlots(nation.treasury-reserve,forecast.balance,land.length);
    for(let i=0;i<projects;i++){
     const before=nation.treasury;
     investInProvince(g,world,realm,plan,land,reserve,forecast,provMap);

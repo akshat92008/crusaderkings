@@ -1,6 +1,8 @@
 // This optional court chapter follows real assignments and capital construction.
-import {assignCouncilTask,councilTaskTargets} from './council-tasks.js';
-import {homeCapital,homeLevel,homeProjectQuote,openHometown,queueHomeProject} from './hometown.js';
+import {changeOpinion} from './chronicle-systems.js';
+import {recordGrievance} from './character-agency.js';
+import {assignCouncilTask,councilTaskTargets,COUNCIL_TASKS} from './council-tasks.js';
+import {recordCapitalMilestone,homeCapital,homeLevel,homeProjectQuote,openHometown,queueHomeProject} from './hometown.js';
 import {humanControlsRealm} from './player-career.js';
 
 const realm='vijayanagara';
@@ -15,6 +17,7 @@ function eligible(g){
 }
 function remember(g,chapter,text){
  chapter.lines.push({year:g.year,text});
+ if(chapter.lines.length>24)chapter.lines.shift();
  g.log.unshift({date:String(g.year),text});
  g.log.length=Math.min(30,g.log.length);
 }
@@ -27,15 +30,42 @@ export function deccanOrder(g,world,action){
   const route=routes[action];
   const target=action==='treaty'?'bahmani':councilTaskTargets(g,realm,'marshal','train')[0];
   if(!target)return fail('Bring a field army home to train.');
+  const capital=homeCapital(g,world);
+  const baseline=capital?homeLevel(g,capital,route.building):0;
   const result=assignCouncilTask(g,realm,route.role,route.kind,target);
   if(!result.ok)return result;
   const task=g.councilTasks.realms[realm][route.role];
   const name=g.politics.people[task.person].name;
-  g.deccan={route:action,name,person:task.person,stage:'working',ruler:court.ruler,lines:[]};
+  g.deccan={capital,baseline,route:action,name,person:task.person,stage:'working',ruler:court.ruler,lines:[]};
   remember(g,g.deccan,name+' accepted the commission for '+route.cost+' gold.');
   return result;
  }
  const route=routes[chapter.route];
+ const report=chapter.battle;
+ if(report?.pending && ['relief','levies'].includes(action)){
+  const cost=report.cost;
+  if(action==='relief'&&f.treasury<cost)return fail('Insufficient gold for the families.');
+  const home=g.provinces[homeCapital(g,world)];
+  if(!home||home.owner!==realm)return fail('Regain control of the capital first.');
+  const minister=g.politics.people[chapter.person];
+  if(action==='relief'){
+   f.treasury-=cost;
+   home.unrest=Math.max(0,home.unrest-6);
+   if(minister?.alive)changeOpinion(g,minister.id,court.ruler,10);
+  }else{
+   home.unrest=Math.min(100,home.unrest+6);
+   if(minister?.alive&&minister.realm===realm&&minister.id!==court.ruler){
+    changeOpinion(g,minister.id,court.ruler,-15);
+    if(!report.victory)recordGrievance(g,minister.id,court.ruler,'abandoned families after defeat',45);
+   }
+  }
+  report.pending=false;
+  report.decision=action;
+  const msg=action==='relief'?'The crown paid '+cost+' gold to bereaved families.':'The court left the families of the fallen without relief.';
+  remember(g,chapter,msg);
+  recordCapitalMilestone(g,realm,msg);
+  return ok(msg);
+ }
  if(!route||chapter.stage==='closed')return fail('This chapter has ended.');
  if(action==='review'&&chapter.stage==='build')return openHometown(g,world);
  if(action==='build'&&chapter.stage==='build'){
@@ -55,6 +85,7 @@ export function deccanOrder(g,world,action){
   if(f.treasury<100)return fail('The pension requires 100 gold.');
   if(!person?.alive||person.realm!==realm)return fail('The original minister is unavailable. Issue a public charter.');
   f.treasury-=100;
+  changeOpinion(g,person.id,court.ruler,25);
   person.wealth=(person.wealth||0)+100;
   f.legitimacy=Math.min(100,f.legitimacy+5);
   remember(g,chapter,chapter.name+' received 100 gold. The court endorsed the crown.');
@@ -63,6 +94,8 @@ export function deccanOrder(g,world,action){
   f.prestige=Math.max(0,f.prestige-3);
   remember(g,chapter,'A public charter strengthened local order at the cost of court prestige.');
  }
+ chapter.ruler=court.ruler;
+ recordCapitalMilestone(g,realm,chapter.lines.at(-1).text);
  chapter.stage='closed';
  chapter.verdict=action;
  return ok('The petition has been recorded for your heir.');
@@ -73,12 +106,20 @@ export function advanceDeccan(g){
  if(!c||!eligible(g)||!Object.hasOwn(routes,c.route))return;
  const route=routes[c.route],court=g.politics.realms[realm];
  if(c.stage==='working'&&g.councilTasks.realms[realm]?.[route.role]?.person!==c.person){
+  g.log.unshift({date:String(g.year),text:c.name+' could not complete the commission. Choose a new assignment in the Deccan court.'});
   delete g.deccan;
   return;
  }
  if(c.stage==='build'){
   const home=g.hometown?.realms?.[realm];
-  if(home&&g.provinces[home.capital]?.owner===realm&&homeLevel(g,home.capital,route.building)>=10){
+  const id=home?.capital;
+  const level=id?homeLevel(g,id,route.building):0;
+  if(id&&g.provinces[id]?.owner===realm&&id===c.capital&&level>c.baseline){
+   c.stage='petition';
+   remember(g,c,'The '+route.building+' was upgraded through Living Capital. The minister asks for recognition.');
+  }else if(id&&home.queue.some(q=>q.type==='building'&&q.key===route.building&&q.province===id)){
+   Object.assign(c,{stage:'building',id,level});
+  }else if(home&&g.provinces[home.capital]?.owner===realm&&level>=10){
    c.stage='petition';
    remember(g,c,'The capital already has a fully upgraded '+route.building+'. The council requests recognition.');
   }
@@ -103,6 +144,22 @@ export function advanceDeccan(g){
  }
 }
 
+export function recordDeccanBattle(g,enemy,province,victory,losses){
+ const c=g.deccan;
+ if(!c||!eligible(g)||!g.factions[enemy]||enemy===realm)return;
+ const name=g.factions[enemy].name||enemy;
+ const event={enemy,province,victory,losses,turn:g.turn};
+ (c.campaigns??=[]).unshift(event);
+ c.campaigns.length=Math.min(12,c.campaigns.length);
+ remember(g,c,(victory?'Victory':'Defeat')+' against '+(enemy==='bahmani'?'the Bahmani court':name)+'. '+losses+' of our troops lost.');
+ // Further battles add to the outstanding claim instead of erasing unpaid casualties.
+ if(c.battle?.pending){
+  c.battle.losses+=losses;
+  c.battle.victory&&=victory;
+ }else c.battle={...event,pending:losses>0};
+ c.battle.cost=Math.ceil(c.battle.losses/2);
+}
+
 export function deccanPanel(g,world,esc){
  if(!eligible(g))return '';
  const c=g.deccan;
@@ -110,12 +167,23 @@ export function deccanPanel(g,world,esc){
  let body='';
  if(!c){
   body='<p>The Bahmani court is watching. Invest in diplomatic ties or prepare your army. Both paths call for a capital project.</p>';
-  for(const [key,r] of Object.entries(routes))body+=button(key,r.label+' · '+r.cost+' gold → '+r.building);
+  for(const [key,r] of Object.entries(routes)){
+   const advisor=g.politics.people[g.politics.realms[realm].council[r.role]];
+   const task=COUNCIL_TASKS[r.role][r.kind];
+   body+=button(key,(advisor?.name||'Vacant office')+' · '+r.label+' · '+task.cost+' gold → '+r.building);
+  }
+  body+='<p>After assigning a minister, advance time. Return here to commission the building and decide who gets credit.</p>';
  }else{
   if(!Object.hasOwn(routes,c.route))return '';
   const route=routes[c.route];
   body=c.lines.map(line=>'<p>'+esc(String(line.year)+' · '+line.text)+'</p>').join('');
-  if(c.stage==='working')body+='<p>Advance time to finish the council assignment.</p>';
+  if(c.battle?.pending)body+='<h4>Families of the fallen</h4><p>'+c.battle.losses+' casualties await a ruling.</p>'+
+   button('relief','Pay '+c.battle.cost+' gold · capital unrest −6, minister opinion +10')+
+   button('levies','Withhold relief · unrest +6, minister opinion −15'+(c.battle.victory?'':' and a grievance'));
+  if(c.stage==='working'){
+   const task=g.councilTasks.realms[realm]?.[route.role];
+   body+='<p>Advance time to finish the council assignment. '+(task?task.progress+' / '+task.required+' progress.':'')+'</p>';
+  }
   if(c.stage==='build'){
    const id=homeCapital(g,world);
    const quote=g.hometown?.realms?.[realm]&&id?homeProjectQuote(g,world,realm,'building',route.building,id):null;
@@ -123,7 +191,8 @@ export function deccanPanel(g,world,esc){
     '<p>'+esc(quote?.msg||'Open your Living Capital to review construction costs.')+'</p>';
   }
   if(c.stage==='building')body+='<p>Advance time while the capital project is built.</p>';
-  if(c.stage==='petition')body+=button('honour','Honour the minister · −100 gold, +5 legitimacy. Retain them for succession support.')+button('charter','Grant a public charter · +5 stability, −3 prestige. The charter survives succession.');
+  if(c.stage==='petition')body+=button('honour','Honour the minister · −100 gold, +5 legitimacy, +25 opinion. Retain them for succession support.')+button('charter','Grant a public charter · +5 stability, −3 prestige. The charter survives succession.');
  }
+ body+='<details><summary>How to fight a border battle</summary>Select a field army’s province and march to a connected hostile province. During deployment choose Begin Attack to command the battle or Auto-resolve to finish it automatically. Select a regiment and use Move to point to reposition it. Return here after casualties to review relief.</details>';
  return '<section class="realm-overview deccan"><h3>The Deccan court</h3>'+body+'</section>';
 }
