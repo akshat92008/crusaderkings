@@ -1,3 +1,4 @@
+import {crownCharges,fiscalCrisisAction} from '../src/causal-economy.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
@@ -319,4 +320,39 @@ test('recovery avoids unrest and poor returns even with cash available',()=>{
   advanceMonth(g,world);
   assert.equal(p.buildings.market,0);
  }
+});
+
+test('a small emergency levy uses the remaining district manpower at proportional cost',()=>{
+ const {g,world,france}=neighbors(), f=g.factions.france, province=g.provinces[france.id];
+ for(const a of Object.values(g.armies))if(a.owner==='france')delete g.armies[a.id];
+ province.population=40;
+ province.conscripted=103;
+ assert.equal(recruitmentQuote(g,province.id,'cavalry','france').available,false);
+ advanceMonth(g,world);
+ const muster=f.lastMuster;
+ assert.ok(muster);
+ const normal=recruitmentQuote(g,province.id,muster.type,'france');
+ assert.equal(muster.count,20);
+ assert.ok(muster.cost<normal.cost);
+ assert.equal(province.conscripted,120);
+});
+
+test('a prolonged disarmed court restructures arrears without creating reserves or erasing the debt',()=>{
+ const {g,world,france}=neighbors(), f=g.factions.france;
+ for(const a of Object.values(g.armies))if(a.owner==='france')delete g.armies[a.id];
+ Object.assign(f,{treasury:-850,disarmedSince:0});
+ g.turn=36;
+ const economy=g.causalEconomy.realms.france;
+ economy.debt=1400;
+ advanceMonth(g,world);
+ assert.equal(economy.debtWorkout,true);
+ assert.ok(economy.debt>1400);
+ assert.equal(crownCharges(g,'france').debtService,0);
+ assert.ok(f.treasury<80);
+ assert.equal(fiscalCrisisAction(g,'france','merchant_loan').ok,false);
+ assert.equal(fiscalCrisisAction(g,'france','restructure_arrears').ok,false);
+ const saved=restoreGame(snapshot(g),world);
+ assert.equal(saved.causalEconomy.realms.france.debtWorkout,true);
+ for(let i=0;i<24&&!f.lastMuster;i++)advanceMonth(g,world);
+ assert.ok(f.lastMuster?.count>0);
 });

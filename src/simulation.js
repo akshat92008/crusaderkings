@@ -261,14 +261,16 @@ export function localManpower(p){
  const capacity=Math.max(120,Math.floor((p.population||0)*3));
  return Math.max(0,capacity-(p.conscripted||0));
 }
-export function recruitmentQuote(g,provinceId,type='infantry',realm=g.player,rates=null){
+export function recruitmentQuote(g,provinceId,type='infantry',realm=g.player,rates=null,rankLimit=Infinity){
  const p=g.provinces[provinceId],prices={infantry:110,archers:150,cavalry:240};
  if(!p||!Object.hasOwn(prices,type))return null;
  const terms=rates??levyRates(g,realm);
  if(!terms)return null;
  let reason=homeRecruitmentRequirement(g,provinceId,type);
- const cost=Math.round(prices[type]*(type===terms.primary?.82:1)*Math.max(.4,1-(p.buildings.barracks*.06))*terms.cost);
- const count=Math.max(1,Math.round((type==='cavalry'?25:50)*terms.manpower));
+ const fullCost=Math.round(prices[type]*(type===terms.primary?.82:1)*Math.max(.4,1-(p.buildings.barracks*.06))*terms.cost);
+ const fullCount=Math.max(1,Math.round((type==='cavalry'?25:50)*terms.manpower));
+ const count=Math.max(1,Math.min(fullCount,Math.floor(rankLimit)));
+ const cost=Math.ceil(fullCost*count/fullCount);
  const foodCost=Math.ceil(count*.08);
  const manpower=localManpower(p);
  if(p.owner!==realm||controller(g,p.id)!==realm)reason='Recruit in a province you own and control.';
@@ -287,10 +289,10 @@ export function recruit(g,provinceId,type='infantry',expected=null){
  }
  return raiseRealmLevy(g,g.player,provinceId,type);
 }
-export function raiseRealmLevy(g,realm,provinceId,type,armyId=undefined){
+export function raiseRealmLevy(g,realm,provinceId,type,armyId=undefined,rankLimit=Infinity){
  const p=g.provinces[provinceId],f=g.factions[realm];
  if(!p||p.owner!==realm||controller(g,p.id)!==realm)return {ok:false,msg:'Select your own province'};
- const quote=recruitmentQuote(g,provinceId,type,realm);
+ const quote=recruitmentQuote(g,provinceId,type,realm,null,rankLimit);
  if(!quote)return {ok:false,msg:'Unknown troop type'};
  const {cost,doctrine,count:recruited}=quote;
  if(!quote.available)return {ok:false,msg:quote.reason};

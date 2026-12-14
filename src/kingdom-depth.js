@@ -13,7 +13,7 @@ import {assignCouncilTask,initCouncilTasks,tickCouncilTasks} from './council-tas
 import {aiRecruitmentBudget,nearestOwnedRoute} from './campaign-balance.js';
 import {chooseCompetitiveOrder} from './competitive-economy.js';
 import {armyTerrainFactor} from './border-battle.js';
-import {BUILDINGS,developProvince,enactRealmPolicy,levyRates,provinceTaxBase,recruitmentQuote,raiseRealmLevy} from './simulation.js';
+import {BUILDINGS,developProvince,enactRealmPolicy,levyRates,localManpower,provinceTaxBase,recruitmentQuote,raiseRealmLevy} from './simulation.js';
 import {initRoyalCourt} from './royal-court.js';
 import {initExpanded,tickExpanded} from './expanded-content.js';
 import {initLiving,tickLiving} from './living-systems.js';
@@ -627,17 +627,29 @@ function aiMonthly(g,world,fiscal){
    nation.disarmedSince??=g.turn;
    const prolonged=g.turn-nation.disarmedSince>=3;
    const rates=levyRates(g,realm);
-   const offers=land.filter(p=>!native.some(a=>a.province===p.id&&invasionReserved(g,a.id)))
-    .flatMap(p=>['infantry','archers','cavalry'].map(type=>({p,type,q:recruitmentQuote(g,p.id,type,realm,rates)})))
-    .filter(({q})=>q&&(q.available||q.fundingOnly)&&q.count<=q.manpower&&q.foodCost<=nation.food)
+   const recruitmentLand=land.filter(p=>!native.some(a=>a.province===p.id&&invasionReserved(g,a.id)));
+   const viableMusters=rankLimit=>recruitmentLand
+    .flatMap(p=>['infantry','archers','cavalry'].map(type=>{
+     const limit=rankLimit(p);
+     return {p,type,limit,q:recruitmentQuote(g,p.id,type,realm,rates,limit)};
+    }))
+    .filter(({limit,q})=>limit>0&&q&&(q.available||q.fundingOnly))
     .sort((a,b)=>a.q.cost-b.q.cost||a.p.unrest-b.p.unrest);
-   const offer=offers[0],last=nation.lastReliefLoan??-24;
+   let offer=viableMusters(()=>Infinity)[0];
+   const disarmedMonths=g.turn-nation.disarmedSince;
+   if(!offer)offer=viableMusters(p=>localManpower(p)>=20?localManpower(p):0)[0];
+   const last=nation.lastReliefLoan??-24;
+   const forecast=fiscal?.get(realm);
+   if(offer&&disarmedMonths>=36&&nation.treasury<=-450&&forecast&&
+      forecast.balance+(forecast.charges?.debtService||0)>0){
+    if(fiscalCrisisAction(g,realm,'restructure_arrears').ok)continue;
+   }
    // Never incur a fiscal penalty for a levy that cannot actually be raised.
    if(offer&&offer.q.cost>nation.treasury&&g.turn-last>=24){
     const book=g.causalEconomy?.realms?.[realm];
     const gap=offer.q.cost-nation.treasury;
     const options=[];
-    if(book&&book.debt<350)options.push(['merchant_loan',220]);
+    if(book&&!book.debtWorkout&&book.debt<350)options.push(['merchant_loan',220]);
     if(nation.stability>=55&&land.every(p=>p.unrest<45))options.push(['emergency_tax',160]);
     if(book&&(nation.legitimacy>=45||prolonged)&&book.inflation<.3)options.push(['debase_coin',180]);
     // A permanent concession is a last resort for a disarmed court at war.
@@ -646,7 +658,7 @@ function aiMonthly(g,world,fiscal){
     for(const [i,x] of options.entries())for(const y of options.slice(i+1))packages.push([x,y]);
     // After a prolonged collapse a court may accept a second, more expensive
     // credit tier. The ordinary syndicate ceiling and interest still apply.
-    if(prolonged&&book&&book.debt>=350&&book.debt<=720){
+    if(prolonged&&book&&!book.debtWorkout&&book.debt>=350&&book.debt<=720){
      const credit=['merchant_loan',220];
      packages.push([credit],...options.map(x=>[x,credit]));
     }
@@ -657,7 +669,7 @@ function aiMonthly(g,world,fiscal){
     }
    }
    if(offer&&nation.treasury>=offer.q.cost){
-    const raised=raiseRealmLevy(g,realm,offer.p.id,offer.type,null);
+    const raised=raiseRealmLevy(g,realm,offer.p.id,offer.type,null,offer.limit);
     if(raised.ok){
      delete nation.disarmedSince;
      nation.lastMuster={turn:g.turn,type:offer.type,province:offer.p.id,count:raised.count,cost:raised.cost};

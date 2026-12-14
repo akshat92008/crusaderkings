@@ -148,7 +148,8 @@ function terrainGoodBonus(terrain) {
 }
 
 export function crownCharges(g, realm, cap = capitalCausalProfile(g, realm)) {
-  const debt = g.causalEconomy?.realms?.[realm]?.debt || 0;
+  const account = g.causalEconomy?.realms?.[realm];
+  const debt = account?.debtWorkout ? 0 : account?.debt || 0;
   const rate = g.crossroads?.realms?.[realm]?.adopted?.includes('chartered_finance') ? 0.01 : 0.015;
   return {debtService: debt > 0 ? Math.max(1, Math.round(debt * rate)) : 0, palace: cap.palaceUpkeep};
 }
@@ -422,7 +423,25 @@ export function fiscalCrisisAction(g, realmId, type) {
     }
   };
 
+  if (type === 'restructure_arrears') {
+    if (r.debtWorkout || f.treasury > -450) return { ok: false, msg: 'Restructuring requires at least 450 gold in unrestructured treasury arrears.' };
+    const arrears = Math.ceil(-f.treasury);
+    r.debt += arrears;
+    r.debtWorkout = true;
+    f.treasury = 0;
+    f.legitimacy = clamp(f.legitimacy - 12, 0, 100);
+    if (polRealm?.blocs?.merchants) {
+      polRealm.blocs.merchants.approval = clamp(polRealm.blocs.merchants.approval - 25, -100, 100);
+    }
+    const message = f.name + ' converted ' + arrears + ' gold in arrears into guild debt. Interest and new guild loans are suspended until repayment.';
+    logEntry(message);
+    recordCausalEvent(g, {realmId, category:'fiscal', title:'Crown Arrears Restructured', narrative:message,
+      causeTags:['shortage','war','debt'], tags:['fiscal','debt','merchants']});
+    return { ok: true, msg: message };
+  }
+
   if (type === 'merchant_loan') {
+    if (r.debtWorkout) return { ok: false, msg: 'Guild credit is suspended during repayment of restructured arrears.' };
     if (r.debt >= 1200) return { ok: false, msg: 'Merchant syndicates refuse further credit (debt cap reached).' };
     f.treasury += 220;
     r.debt += 240;
@@ -520,9 +539,10 @@ export function fiscalCrisisAction(g, realmId, type) {
   if (type === 'repay_debt') {
     if (r.debt <= 0) return { ok: false, msg: 'The crown holds no outstanding guild debt.' };
     const payment = Math.min(r.debt, Math.min(240, Math.max(0, Math.floor(f.treasury - 20))));
-    if (payment < 20) return { ok: false, msg: 'Need at least 40g treasury reserve to retire debt.' };
+    if (payment <= 0 || (payment < 20 && payment < r.debt)) return { ok: false, msg: 'Keep 20 gold in reserve and pay at least 20 gold or settle the remaining balance.' };
     f.treasury -= payment;
     r.debt = Math.max(0, r.debt - payment);
+    if (r.debt === 0) delete r.debtWorkout;
     if (polRealm?.blocs?.merchants) {
       polRealm.blocs.merchants.approval = clamp(polRealm.blocs.merchants.approval + 5, -100, 100);
     }
@@ -554,6 +574,7 @@ export function causalEconomyView(g, realmId) {
   return {
     ...mods,
     charters: [...(r.charters || [])],
+    debtWorkout: Boolean(r.debtWorkout),
     interestPaidLastMonth: r.interestPaidLastMonth || 0,
     goodsRows,
     history: r.history || []

@@ -36,7 +36,7 @@ export function renderCausalEconomyPanel(g, esc) {
   }).join('');
 
   const fiscalActions = [
-    { id: 'merchant_loan', label: 'Merchant Syndicate Loan (+220g)', disabled: view.debt >= 1200 },
+    { id: 'merchant_loan', label: 'Merchant Syndicate Loan (+220g)', disabled: view.debtWorkout || view.debt >= 1200 },
     { id: 'emergency_tax', label: 'Emergency Hearth Tax (+160g)', disabled: false },
     { id: 'debase_coin', label: 'Debase Royal Coinage (+180g)', disabled: view.inflation >= 0.65 },
     { id: 'grant_noble_privilege', label: 'Grant Noble Tax Charter (+200g)', disabled: view.charters.includes('noble_tax_exemption') },
@@ -64,7 +64,7 @@ export function renderCausalEconomyPanel(g, esc) {
     </div>
     <div class="gs-kpi-grid">
       <div class="gs-kpi"><small>Inflation</small><strong>${Math.round(view.inflation * 100)}%</strong></div>
-      <div class="gs-kpi"><small>Guild Debt</small><strong>${fmt(view.debt)}g</strong></div>
+      <div class="gs-kpi"><small>Guild Debt</small><strong>${fmt(view.debt)}g</strong>${view.debtWorkout ? '<small>Restructured. New guild loans and interest paused.</small>' : ''}</div>
       <div class="gs-kpi"><small>Workforce</small><strong>${Math.round(view.workforceRatio * 100)}%</strong></div>
       <div class="gs-kpi"><small>Army Equip</small><strong>${Math.round(view.equipmentRatio * 100)}%</strong></div>
     </div>
