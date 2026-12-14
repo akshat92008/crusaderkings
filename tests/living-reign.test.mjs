@@ -1,0 +1,83 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createGame,advanceMonth,restoreGame,snapshot,startMarch} from '../src/simulation.js';
+import {advanceReign,innerCourtAction,reignPanel,trustedSpy,leakedOrders} from '../src/living-reign.js';
+import {intrigueAction} from '../src/intrigue-systems.js';
+import {changeOpinion} from '../src/chronicle-systems.js';
+
+const world = JSON.parse(readFileSync(new URL('../data/world.json',import.meta.url)));
+const game = () => createGame(structuredClone(world),'ottomans');
+
+test('court decisions survive monthly play and saves without duplicate effects',()=>{
+  const g = game();
+  const id = g.livingReign.ruler;
+  assert.ok(innerCourtAction(g,'faith','',id).ok);
+  assert.equal(innerCourtAction(g,'guard','',id).ok,false);
+  assert.match(intrigueAction(g,world,'start','discredit','unknown').msg,/slander/);
+  const spy = g.politics.realms[g.player].council.spymaster;
+  changeOpinion(g,spy,id,35);
+  assert.ok(innerCourtAction(g,'favor',spy,id).ok);
+  assert.ok(trustedSpy(g,g.player));
+  assert.equal(innerCourtAction(g,'favor',spy,id).ok,false);
+  for(let i=0;i<12;i++) advanceMonth(g,world);
+  const restored = restoreGame(snapshot(g),world);
+  assert.deepEqual(restored.livingReign,g.livingReign);
+  assert.match(reignPanel(restored,String),/THE INNER COURT/);
+  delete restored.livingReign;
+  const old = restoreGame(snapshot(restored),world);
+  assert.equal(old.livingReign.ruler,id);
+});
+
+test('rival leaks, private wealth, late pressure and succession',()=>{
+  const g = game();
+  const court = g.politics.realms[g.player];
+  const id = court.ruler;
+  const act = kind => assert.ok(innerCourtAction(g,kind,'',id).ok,kind);
+  act('guard');
+  g.turn = 24;
+  advanceReign(g);
+  act('snub');
+  changeOpinion(g,court.council.chancellor,id,-100);
+  g.conflict.wars.example={attacker:'enemy',defender:g.player,status:'active'};
+  g.turn = 27;
+  advanceReign(g);
+  assert.ok(leakedOrders(g,'enemy',g.player));
+  delete g.conflict.wars.example;
+  g.turn = 96;
+  advanceReign(g);
+  act('vault');
+  const f = g.factions[g.player];
+  f.treasury = 1000;
+  g.turn = 99;
+  advanceReign(g);
+  advanceReign(g);
+  assert.equal(f.treasury,955);
+  g.turn = 360;
+  advanceReign(g);
+  assert.ok(g.livingReign.pressure>0);
+  if (g.livingReign.restless) act('seat');
+  act('watch');
+  assert.ok(g.politics.people[id].traits.includes('paranoid'));
+  court.ruler = court.council.marshal;
+  advanceReign(g);
+  assert.equal(g.livingReign.oath,undefined);
+  assert.equal(innerCourtAction(g,'guard','',id).ok,false);
+});
+
+test('an uphill attack is refused before the army moves',()=>{
+  const g = game();
+  const army = Object.values(g.armies).find(a=>a.owner===g.player);
+  const from = army.province;
+  const to = Object.keys(g.provinces).find(id=>g.provinces[id].owner!==g.player);
+  const map = structuredClone(world);
+  const source = map.provinces.find(p=>p.id===from);
+  source.neighbors=[to];
+  source.terrain='plains';
+  map.provinces.find(p=>p.id===to).terrain='highlands';
+  const commander = g.politics.realms[g.player].council.marshal;
+  g.military.armies[army.id].commander=commander;
+  g.politics.people[commander].traits=['coward'];
+  assert.match(startMarch(g,map,from,to).msg,/uphill/);
+  assert.equal(army.province,from);
+});

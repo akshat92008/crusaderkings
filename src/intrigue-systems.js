@@ -1,3 +1,4 @@
+import {scruple,trustedSpy,leakedOrders} from './living-reign.js';
 import {effectiveCharacterSkill,recordGrievance,rememberBereavement,actAgainstNatureStress} from './character-agency.js';
 import {humanControlsRealm,humanControlsCharacter} from './player-career.js';
 import {roleplayModifiers} from './roleplay-systems.js';
@@ -123,9 +124,9 @@ export function plotOdds(g,p){
  const security=defense(g,target.realm),category=plotCategory(p.kind),preparation=cap(p.preparation||0,-20,25);
  const chance=category==='personal'?45+effectiveCharacterSkill(g,r,'diplomacy')*6+personalOpinion(g,r.id,target.id)*.25+power*.5+preparation:category==='defensive'?55+effectiveCharacterSkill(g,r,'intrigue')*6+(sp?.skills.intrigue||1)*3+preparation:35+effectiveCharacterSkill(g,r,'intrigue')*5+(sp?.skills.intrigue||1)*3+power-security-guard+courtModifiers(g,p.realm).scheme+roleplayModifiers(g,p.realm).scheme+preparation+(p.kind==='investigate'?18:p.kind==='assassinate'?-12:0);
  const approach=SCHEME_APPROACHES[p.approach];
- return {chance:Math.round(cap(chance+(approach?.chance||0),8,90)),exposure:Math.round(cap((category==='personal'||category==='defensive'?10+Math.max(0,-personalOpinion(g,r.id,target.id))*.3:20+security+guard*.5+agents.length*5-(sp?.skills.intrigue||1)*4)+(p.discoveredAt!==undefined?15:0)+(approach?.exposure||0),8,85))};
+ return {chance:Math.round(cap(chance+(approach?.chance||0)+(category==='hostile'&&leakedOrders(g,p.realm,target.realm)?15:0),8,90)),exposure:Math.round(cap((category==='personal'||category==='defensive'?10+Math.max(0,-personalOpinion(g,r.id,target.id))*.3:20+security+guard*.5+agents.length*5-(sp?.skills.intrigue||1)*4)+(p.discoveredAt!==undefined?15:0)+(approach?.exposure||0),8,85))};
 }
-function start(g,r,kind,id){const s=initIntrigue(g),f=g.factions[r],d=PLOTS[kind],me=ruler(g,r);if(!d||!me||isImprisoned(g,me.id)||me.age<18||!land(g,r)||!canStartPlot(g,r,kind)||!plotTargets(g,r,kind).some(p=>p.id===id)||f.treasury<d.cost)return no('Requires an eligible target, adult ruler, funds and an available scheme category.');f.treasury-=d.cost;const pid='p'+s.next++;s.plots[pid]={id:pid,realm:r,actor:me.id,target:id,targetRealm:live(g,id).realm,kind,category:d.category,agents:[],started:g.turn,due:g.turn+d.months,status:'active',spent:d.cost,history:[{turn:g.turn,label:'Scheme begun',cost:d.cost}]};return ok(d.name+' plot begun.');}
+function start(g,r,kind,id){const s=initIntrigue(g),f=g.factions[r],d=PLOTS[kind],me=ruler(g,r);const objection=scruple(me,kind);if(objection)return objection;if(!d||!me||isImprisoned(g,me.id)||me.age<18||!land(g,r)||!canStartPlot(g,r,kind)||!plotTargets(g,r,kind).some(p=>p.id===id)||f.treasury<d.cost)return no('Requires an eligible target, adult ruler, funds and an available scheme category.');f.treasury-=d.cost;const pid='p'+s.next++;s.plots[pid]={id:pid,realm:r,actor:me.id,target:id,targetRealm:live(g,id).realm,kind,category:d.category,agents:[],started:g.turn,due:g.turn+d.months,status:'active',spent:d.cost,history:[{turn:g.turn,label:'Scheme begun',cost:d.cost}]};return ok(d.name+' plot begun.');}
 function network(g,r,create=false){
  const s=g.intrigue;if(!s)return {};
  if(create){s.networks??={};return s.networks[r]??={};}
@@ -280,7 +281,7 @@ function applyNewOutcome(g,p,actor,target){
  }
 }
 function checkDiscovery(g,p,s){
- if(p.discoveredAt!==undefined||p.realm===p.targetRealm||['personal','defensive'].includes(plotCategory(p.kind))||g.turn%3!==0||g.turn<=p.started)return;
+ if(p.discoveredAt!==undefined||p.realm===p.targetRealm||['personal','defensive'].includes(plotCategory(p.kind))||(g.turn%3!==0&&!trustedSpy(g,p.targetRealm))||g.turn<=p.started)return;
  const chance=cap(defense(g,p.targetRealm)*.25+(p.agents||[]).length*3+(SCHEME_APPROACHES[p.approach]?.discovery||0),4,35);
  if(random(s)*100<chance){p.discoveredAt=g.turn;note(g,p.targetRealm,'Counterintelligence detected an active foreign political scheme.');}
 }
@@ -290,7 +291,7 @@ function maintainNetwork(g,r){
   g.factions[r].treasury-=10;
  }
 }
-export function startPersonalScheme(g,actorId,targetId,kind){const s=initIntrigue(g),actor=free(g,actorId),target=free(g,targetId),d=PLOTS[kind];if(!actor||!target||!d||!['undermine','discredit','befriend','reconcile','seduce'].includes(kind)||actor.realm!==target.realm||!eligibleTarget(g,actor.realm,actor,target,kind)||humanControlsCharacter(g,actorId)||Object.values(s.plots).some(p=>p.status==='active'&&p.actor===actorId)||Object.values(s.plots).filter(p=>p.autonomous&&p.realm===actor.realm&&p.status==='active').length>=4)return no('Personal scheme unavailable.');const cost=kind==='undermine'||kind==='discredit'?70:50;if((actor.wealth||0)<cost)return no('Insufficient personal wealth.');actor.wealth-=cost;const id='p'+s.next++;s.plots[id]={id,realm:actor.realm,actor:actor.id,target:target.id,targetRealm:target.realm,kind,category:plotCategory(kind),agents:[],started:g.turn,due:g.turn+d.months,status:'active',autonomous:true,spent:cost,history:[{turn:g.turn,label:'Personal scheme begun',cost}]};return ok('Personal scheme begun.');}
+export function startPersonalScheme(g,actorId,targetId,kind){const s=initIntrigue(g),actor=free(g,actorId),target=free(g,targetId),d=PLOTS[kind];const objection=scruple(actor,kind);if(objection)return objection;if(!actor||!target||!d||!['undermine','discredit','befriend','reconcile','seduce'].includes(kind)||actor.realm!==target.realm||!eligibleTarget(g,actor.realm,actor,target,kind)||humanControlsCharacter(g,actorId)||Object.values(s.plots).some(p=>p.status==='active'&&p.actor===actorId)||Object.values(s.plots).filter(p=>p.autonomous&&p.realm===actor.realm&&p.status==='active').length>=4)return no('Personal scheme unavailable.');const cost=kind==='undermine'||kind==='discredit'?70:50;if((actor.wealth||0)<cost)return no('Insufficient personal wealth.');actor.wealth-=cost;const id='p'+s.next++;s.plots[id]={id,realm:actor.realm,actor:actor.id,target:target.id,targetRealm:target.realm,kind,category:plotCategory(kind),agents:[],started:g.turn,due:g.turn+d.months,status:'active',autonomous:true,spent:cost,history:[{turn:g.turn,label:'Personal scheme begun',cost}]};return ok('Personal scheme begun.');}
 function autonomousScheme(g,r){
  const s=g.intrigue;if(Object.values(s.plots).some(p=>p.autonomous&&p.realm===r&&p.status==='active'))return;
  const me=ruler(g,r),people=Object.values(g.politics.people).filter(p=>p.id!==me?.id&&free(g,p.id)?.realm===r);

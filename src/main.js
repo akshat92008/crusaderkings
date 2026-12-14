@@ -1,3 +1,4 @@
+import {reignPanel,innerCourtAction} from './living-reign.js';
 import {deccanPanel,deccanOrder} from './deccan.js';
 import {showYearReview} from './year-review.js';
 import {provinceArt,realmEmblem} from './ui/asset-registry.js';
@@ -312,7 +313,7 @@ function renderTab(){
  }else if(tab==='council'){html=renderCouncilDirectory(game,esc,liveWorld);
  }else if(tab==='vassals'){html=renderVassalDirectory(game,liveWorld,esc,vassalSort);
  }else if(tab==='court'){
-  html=renderCourt(game,esc)+renderSuccessionBargainPanel(game,esc)+renderPowerBlocsPanel(game,esc);
+  html=reignPanel(game,esc)+renderCourt(game,esc)+renderSuccessionBargainPanel(game,esc)+renderPowerBlocsPanel(game,esc);
  }else if(tab==='political'){html=renderConflict(game,liveWorld,esc);
  }else if(tab==='society'){html=renderCivic(game,liveWorld,esc);
  }else if(tab==='heritage'){html=renderHeritage(game,liveWorld,esc);
@@ -850,6 +851,7 @@ el('tab-content').addEventListener('change',e=>{if(e.target.id==='people-scope'|
 });
 document.addEventListener('click',e=>{const unit=e.target.closest('[data-unit]');if(unit&&battle){battle.selectGroup(Number(unit.dataset.unit));return;}
  const btn=e.target.closest('[data-action]');if(!btn||!game||battle)return;const action=btn.dataset.action,type=btn.dataset.type;
+ if(action==='inner-court'){clickResult(innerCourtAction(game,type,btn.dataset.id,btn.dataset.ruler));return;}
  if(action==='deccan'){clickResult(deccanOrder(game,world,type));return;}
  if(action==='player-life'){clickResult(playerLifeAction(game,btn.dataset.id,type,btn.dataset.extra));return;}
  if(action==='personal-life'){clickResult(resolvePersonalDilemma(game,btn.dataset.id,type));return;}

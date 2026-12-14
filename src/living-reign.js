@@ -1,0 +1,289 @@
+import {changeOpinion, personalOpinion} from './chronicle-systems.js';
+import {successionCandidates} from './succession-systems.js';
+import {humanControlsRealm} from './player-career.js';
+
+const clamp = value => Math.max(-100, Math.min(100, value));
+const has = (person, ...traits) => traits.some(t => person?.traits?.includes(t));
+const refuse = msg => ({ok:false, msg});
+
+export function scruple(person, kind) {
+  if (kind === 'discredit' && has(person, 'pious', 'zealous', 'devoted'))
+    return refuse(person.name + ' refuses to spread slander on grounds of faith. Investigate instead.');
+}
+
+export function highGroundObjection(g, world, forces, from, to) {
+  const elevation = id => {
+    const terrain = world.provinces.find(p => p.id === id)?.terrain;
+    if (/mountain/i.test(terrain)) return 2;
+    return /hill|highland/i.test(terrain) ? 1 : 0;
+  };
+  if (elevation(to) <= elevation(from)) return;
+  for (const army of forces) {
+    const leader = g.politics.people[g.military?.armies?.[army.id]?.commander];
+    if (leader?.alive && has(leader, 'coward', 'craven'))
+      return refuse(leader.name + ' refuses an uphill assault. Replace the commander or approach from higher ground.');
+  }
+}
+
+function officer(g, role, realm = g.player) {
+  const court = g.politics.realms[realm];
+  const person = g.politics.people[court?.council?.[role]];
+  if (person?.alive && person.id !== court.ruler) return person;
+}
+
+function regard(g, role, realm = g.player) {
+  const person = officer(g, role, realm);
+  return person ? personalOpinion(g, person.id, g.politics.realms[realm].ruler) : 0;
+}
+
+export function trustedSpy(g, realm) {
+  return regard(g, 'spymaster', realm) >= 50;
+}
+
+export function leakedOrders(g, attacker, defender) {
+  const leak = g.livingReign?.leak;
+  return defender === g.player && leak?.enemy === attacker && leak.until > g.turn &&
+    g.livingReign.ruler === g.politics.realms[defender]?.ruler;
+}
+
+function remember(g, state, message) {
+  const ruler = g.politics.people[state.ruler];
+  const text = ruler.name + ' · ' + message;
+  state.memories.unshift(g.year + ' · ' + message);
+  state.memories.length = Math.min(12, state.memories.length);
+  g.chronicles.history.unshift({realm:g.player,turn:g.turn,message:text});
+  g.chronicles.history.length = Math.min(240,g.chronicles.history.length);
+  g.log.unshift({date:g.year + ' · Court', text});
+  g.log.length = Math.min(30, g.log.length);
+}
+
+function mood(g, key, delta) {
+  const bloc = g.causalPolitics.realms[g.player].blocs[key];
+  bloc.approval = clamp(bloc.approval + delta);
+}
+
+function inheritTrait(person, trait, opposite) {
+  person.traits = (person.traits || []).filter(t => t !== opposite && t !== trait);
+  if (trait === 'brave') person.traits = person.traits.filter(t => !['craven','cautious'].includes(t));
+  person.traits.push(trait);
+}
+
+function courtHeir(g) {
+  const candidate = g.politics.people[g.politics.realms[g.player].heir];
+  return candidate?.alive ? candidate : successionCandidates(g,g.player)[0];
+}
+
+function petition(g, state) {
+  const ruler = g.politics.people[state.ruler];
+  const years = Math.floor((g.turn - state.start) / 12);
+  const chief = officer(g, 'chancellor');
+  const guardCost = has(ruler,'coward','craven','cautious') ? 90 : 0;
+  const faithCost = has(ruler,'cynical','greedy') ? 90 : 0;
+  if (!state.oath) return {
+    title:'The first seal', story:'Your captains want the first audience. The temple elders have already taken their seats.',
+    choices:[
+      ['guard','Stand with the captains · Brave, army +15, clergy −8' + (guardCost ? ' · 90 gold to secure the captains’ backing' : ''),guardCost,() => {
+        state.oath = 'guard'; inheritTrait(ruler,'brave','coward');
+        mood(g,'military',15); mood(g,'clergy',-8);
+      }],
+      ['faith','Take a public vow · Devoted, clergy +15, army −8, refuse slander' + (faithCost ? ' · 90 gold in alms' : ''),faithCost,() => {
+        state.oath = 'faith'; inheritTrait(ruler,'devoted','cynical');
+        mood(g,'clergy',15); mood(g,'military',-8);
+      }]
+    ]
+  };
+  if (chief && !state.patron && years >= 2) {
+    const daughter = chief.children?.map(id => g.politics.people[id]).find(p => p?.alive && p.sex === 'female');
+    const kin = daughter ? 'daughter ' + daughter.name : 'protégé';
+    return {
+      title:'A place at your table', story:chief.name + ' asks you to sponsor their ' + kin + ' at court. The nobles insist the seat is theirs to fill.',
+      choices:[
+        ['sponsor','Sponsor the appointment · 90 gold, chancellor +40, nobles −10',90,() => {
+          state.patron = chief.id; changeOpinion(g,chief.id,ruler.id,40); mood(g,'nobility',-10);
+        }],
+        ['snub','Dismiss the petition in public · chancellor −60, nobles +12',0,() => {
+          state.patron = chief.id; changeOpinion(g,chief.id,ruler.id,-60); mood(g,'nobility',12);
+        }]
+      ]
+    };
+  }
+  if (!state.work && years >= 8) return {
+    title:'The price of a promise', story:state.oath === 'guard'
+      ? 'Veterans who stood beside you now sleep outside the city gates. Their petition bears your first seal.'
+      : 'The elders bring your first vow back to court. They ask for a hospice along the pilgrim road.',
+    choices:[
+      ['build','Commission the quarter · 240 gold, Architect, guilds +20, merchants +10',240,() => {
+        state.work = 'quarter'; inheritTrait(ruler,'architect'); mood(g,'guilds',20); mood(g,'merchants',10);
+      }],
+      ['vault','Lock the vault · Greedy, merchants −12, private skimming begins',0,() => {
+        state.work = 'vault'; inheritTrait(ruler,'greedy','generous'); mood(g,'merchants',-12);
+      }]
+    ]
+  };
+  const heir = g.politics.people[state.restless];
+  if (heir?.alive && courtHeir(g)?.id === heir.id && !state.settlement && !state.legacy) {
+    return {
+      title:'An empty chair beside the throne',
+      story:heir.name + ' has begun receiving petitions in a private hall. The lords now ask whose signature they should honour.',
+      choices:[
+        ['seat','Give the heir a seat · 120 gold, heir +35, pressure −3',120,() => {
+          state.settlement = 'seat';
+          changeOpinion(g,heir.id,ruler.id,35);
+        }],
+        ['ban','Close the hall · heir −40, army +15, nobles −10',0,() => {
+          state.settlement = 'ban';
+          changeOpinion(g,heir.id,ruler.id,-40);
+          mood(g,'military',15);
+          mood(g,'nobility',-10);
+        }]
+      ]
+    };
+  }
+  if (!state.legacy && state.work && years >= 16 && (ruler.age >= 55 || years >= 30)) return {
+    title:'A second seal', story:(state.work === 'quarter' ? 'The quarter you built now hosts' : 'The families you turned away now fund') +
+      ' clandestine meetings about the next reign. A guard brings you a list of names.',
+    choices:[
+      ['watch','Put the houses under watch · Paranoid, nobles −18, army +12',0,() => {
+        state.legacy = 'watch'; inheritTrait(ruler,'paranoid','trusting'); mood(g,'nobility',-18); mood(g,'military',12);
+      }],
+      ['share','Share the seal · 180 gold, Generous, nobles +20, ease succession pressure',180,() => {
+        state.legacy = 'share'; inheritTrait(ruler,'generous','greedy'); mood(g,'nobility',20);
+      }]
+    ]
+  };
+}
+
+export function advanceReign(g, restoring = false) {
+  if (!humanControlsRealm(g,g.player)) return;
+  const court = g.politics.realms[g.player];
+  const ruler = g.politics.people[court?.ruler];
+  if (!ruler?.alive) return;
+  if (g.livingReign?.ruler !== ruler.id || g.livingReign.realm !== g.player) {
+    const chapter = g.reignChapters?.active?.[g.player];
+    const start = chapter?.rulerId === ruler.id ? chapter.startTurn ?? g.turn : g.turn;
+    g.livingReign = {realm:g.player,ruler:ruler.id,start,memories:[],pressure:0,skim:0};
+  }
+  const state = g.livingReign;
+  if (state.last === g.turn) return;
+  state.last = g.turn;
+  if (restoring) return;
+  const elapsed = g.turn - state.start;
+  const treasury = g.factions[g.player];
+  if (elapsed && elapsed % 3 === 0) {
+    const steward = officer(g,'steward');
+    const thief = [steward,ruler].find(p => has(p,'greedy'));
+    if (thief && treasury.treasury >= 20) {
+      const amount = Math.min(45,Math.floor(treasury.treasury / 20));
+      treasury.treasury -= amount;
+      thief.wealth = (thief.wealth || 0) + amount;
+      state.skim += amount;
+      if (!state.thief || elapsed % 12 === 0) remember(g,state,thief.name + ' diverted ' + amount + ' gold into private accounts.');
+      state.thief = thief.name;
+    }
+    const chief = officer(g,'chancellor');
+    if (chief && regard(g,'chancellor') <= -50 && !(state.leak?.until > g.turn)) {
+      const war = Object.values(g.conflict?.wars || {}).find(w => w.status === 'active' && [w.attacker,w.defender].includes(g.player));
+      if (war) {
+        const enemy = war.attacker === g.player ? war.defender : war.attacker;
+        state.leak = {enemy,until:g.turn+12};
+        remember(g,state,chief.name + ' sent sealed orders to ' + (g.factions[enemy]?.name || enemy) + '. Enemy plot success +15 points for one year.');
+      }
+    }
+  }
+  if (elapsed && elapsed % 12 === 0 && (elapsed >= 240 || ruler.age >= 60)) {
+    const heir = courtHeir(g);
+    if (state.restless !== heir?.id) delete state.settlement;
+    state.restless = heir?.age >= 18 ? heir.id : null;
+    const ambitious = Object.values(g.politics.holdings).filter(h => {
+      const lord = g.politics.people[h.lord];
+      return h.realm === g.player && lord?.alive && lord.id !== ruler.id && has(lord,'ambitious');
+    });
+    for (const holding of ambitious) holding.loyalty = Math.max(0,holding.loyalty-3);
+    const restless = heir?.age >= 18;
+    state.pressure = Math.max(1,5 + Math.min(6,Math.floor(elapsed/120)) + (restless ? 3 : 0)
+      + Math.min(3,ambitious.length) - (state.settlement === 'seat' ? 3 : 0)
+      + (ruler.age >= 65 ? 2 : 0) - (state.legacy === 'share' ? 5 : 0));
+    mood(g,'nobility',-state.pressure);
+    if (restless) changeOpinion(g,heir.id,ruler.id,-Math.ceil(state.pressure/3));
+    const discontent = g.causalPolitics.realms[g.player].blocs.nobility.approval < -25;
+    if (discontent) treasury.legitimacy = Math.max(0,treasury.legitimacy-2);
+    remember(g,state,(restless ? heir.name + ' gathers supporters' : 'The nobles debate succession') +
+      ' · nobles −' + state.pressure + (ambitious.length ? ', ambitious holdings −3 loyalty' : '') + (discontent ? ', legitimacy −2' : ''));
+  }
+  const pending = petition(g,state);
+  if (pending && pending.title !== state.announced) {
+    state.announced = pending.title;
+    remember(g,state,pending.title + ' — a decision awaits in Court.');
+  }
+}
+
+function audiences(g,state) {
+  const options = [];
+  for (const role of ['chancellor','spymaster','steward','marshal','scholar']) {
+    const person = officer(g,role);
+    if (!person) continue;
+    const value = regard(g,role);
+    options.push({role,person,value,choices:[
+      ['favor','Grant a pension · 75 gold, opinion +30',75,() => {
+        changeOpinion(g,person.id,state.ruler,30);
+        mood(g,'nobility',-4);
+      }],
+      ['rebuke','Public rebuke · opinion −35, nobles +6',0,() => {
+        changeOpinion(g,person.id,state.ruler,-35);
+        mood(g,'nobility',6);
+      }]
+    ]});
+  }
+  return options;
+}
+
+export function innerCourtAction(g,kind,subject,token) {
+  const s = g.livingReign;
+  if (!s || !humanControlsRealm(g,g.player) || s.realm !== g.player ||
+      s.ruler !== g.politics.realms[g.player].ruler || token !== s.ruler)
+    return refuse('This audience has ended.');
+  const meeting = audiences(g,s).find(row => row.person.id === subject);
+  const event = petition(g,s);
+  if (subject && (!meeting || s.nextAudience > g.turn)) return refuse('Audience unavailable.');
+  const choice = (subject ? meeting : event)?.choices.find(row => row[0] === kind);
+  if (!choice) return refuse('This petition has already changed.');
+  const [,label,cost,apply] = choice;
+  const f = g.factions[g.player];
+  if (f.treasury < cost && cost > 0) return refuse('Insufficient gold.');
+  f.treasury -= cost;
+  apply();
+  if (subject) s.nextAudience = g.turn + 12;
+  const msg = (subject ? meeting.person.name : event.title) + ' · ' + label;
+  remember(g,s,msg);
+  return {ok:true,msg};
+}
+
+export function reignPanel(g,esc) {
+  const s = g.livingReign;
+  if (!s || !humanControlsRealm(g,g.player) || s.realm !== g.player ||
+      s.ruler !== g.politics.realms[g.player].ruler) return '';
+  const ruler = g.politics.people[s.ruler];
+  const pending = petition(g,s);
+  const buttons = (choices,subject='') => choices.map(([kind,label,cost]) =>
+    '<button class="rowbtn" data-action="inner-court" data-type="'+kind+'" data-id="'+esc(subject)+
+    '" data-ruler="'+esc(s.ruler)+'" '+(cost > 0 && g.factions[g.player].treasury < cost ? 'disabled' : '')+'>'+esc(label)+'</button>').join('');
+  const waiting = s.nextAudience > g.turn;
+  const members = audiences(g,s).map(({role,person,value,choices}) =>
+    '<details><summary>'+esc(person.name)+' · '+role+' · '+value+
+    (value >= 50 ? ' · Friend' : value <= -50 ? ' · Rival' : '')+'</summary>'+
+    esc(person.traits.join(' · '))+(waiting ? '' : buttons(choices,person.id))+'</details>').join('');
+  const moods = Object.entries(g.causalPolitics.realms[g.player].blocs).map(([name,b]) =>
+    '<div>'+esc(name)+' <meter min="-100" max="100" low="-25" high="25" optimum="80" value="'+b.approval+'"></meter> '+Math.round(b.approval)+'</div>').join('');
+  return '<section class="card"><div class="label">THE INNER COURT</div><h3>'+esc(ruler.name)+' · Year '+
+    (1+Math.floor((g.turn-s.start)/12))+'</h3><p>'+esc(ruler.traits.join(' · '))+'</p>'+
+    (scruple(ruler,'discredit') ? '<p>Faith forbids slander.</p>' : '')+
+    (pending ? '<h3>'+esc(pending.title)+'</h3><p>'+esc(pending.story)+'</p>'+buttons(pending.choices) : '')+
+    '<h4>Private audiences</h4><p class="smallnote">'+(waiting ? 'Next audience in '+(s.nextAudience-g.turn)+' months.' :
+      'One audience per year. Pensions also cost 4 noble approval.')+'</p>'+members+
+    '<p class="smallnote">At +50 your spymaster checks for plots monthly. At −50 your chancellor leaks orders during war. Greedy stewards or rulers take 5% quarterly, up to 45 gold.</p>'+
+    (s.skim ? '<p>Diverted this reign · '+s.skim+' gold</p>' : '')+
+    '<h4>Approval</h4>'+moods+
+    '<p class="smallnote">After 20 years or age 60, succession pressure erodes noble support annually. Below −25 approval you lose 2 legitimacy each year.'+
+    (s.pressure ? ' Last pressure · −'+s.pressure : '')+'</p>'+
+    '<details><summary>Memories of this reign</summary>'+s.memories.map(t => '<p>'+esc(t)+'</p>').join('')+'</details></section>';
+}

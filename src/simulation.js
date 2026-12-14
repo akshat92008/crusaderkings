@@ -1,3 +1,4 @@
+import {advanceReign,highGroundObjection} from './living-reign.js';
 import {diplomaticGift} from './dynastic-ties.js';
 import {advanceDeccan} from './deccan.js';
 import {groupBy} from './group-by.js';
@@ -75,6 +76,7 @@ export function createGame(world,player='ottomans'){
  initSuccessionPipeline(game);
  initOperationalWarfare(game);
  initGreatPowerFlavor(game);
+ advanceReign(game);
  recordTreasury(game);
  for(const a of Object.values(game.armies))a.commander=allocateCommanderName(game,a.owner,a.id);
  return game;
@@ -318,6 +320,8 @@ export function startMarch(g,world,fromId,toId){
  if(occupation(g,toId)&&opponent!==target.owner&&target.owner!==g.player)return {ok:false,msg:'Cannot attack a third-party occupation without formal war.'};
  if(nonAggression(g,g.player,opponent)||hasTruce(g,g.player,opponent)||hasHostageBar(g,g.player,opponent))return {ok:false,msg:'A peace treaty or diplomatic hostage bars this attack.'};
  if(['alliance','marriage'].includes(g.factions[g.player].treaties[opponent]))return {ok:false,msg:'Cannot attack an allied realm'};
+ const objection=highGroundObjection(g,world,forces,fromId,toId);
+ if(objection)return objection;
  const allies=fieldContingentsAt(g,g.player,fromId,opponent),alliedTroops=allies.reduce((n,a)=>n+armySize(a),0);
  const defenders=[...armiesAt(g,toId,opponent),...fieldContingentsAt(g,opponent,toId,g.player)];
  const defenseTroops=defenders.reduce((s,a)=>s+armySize(a),0);
@@ -670,6 +674,8 @@ export function advanceMonth(g,world){
  tickOperationalWarfare(g,world);
  tickUnifiedAiPlanner(g,world,fiscal);
  recordChange('War and rival orders');
+ advanceReign(g);
+ recordChange('Inner court');
  advanceDeccan(g);
  // Reconcile the forecast with all later council, construction and war transactions.
  if(start&&openingRealm===g.player){
@@ -991,5 +997,6 @@ export function restoreGame(text,world){
  initOperationalWarfare(o);
  initGreatPowerFlavor(o);
  reconcilePoliticalHoldings(o);reconcileCareer(o);
+ advanceReign(o,true);
  return o;
 }
