@@ -49,7 +49,7 @@ function politics(){
  const ruler=people[c.ruler],heir=people[c.heir];
  const lords=Object.entries(g.politics.holdings).filter(([,h])=>h.realm===g.player&&people[h.lord]?.alive);
  const factions=Object.values(g.conflict.factions).filter(x=>x.realm===g.player&&ACTIVE_FACTION_STATUSES.includes(x.status));
- const names=lords.map(([id,h])=>'<p>'+esc(people[h.lord].name)+' · '+esc(meta(id)?.name||id)+'<br> Loyalty '+Math.round(h.loyalty)+' · opinion '+personalOpinion(g,h.lord,c.ruler)+'</p>').join('');
+ const names=lords.map(([id,h])=>'<p>'+esc(people[h.lord].name)+' · '+esc(meta(id)?.name||id)+'<br> Loyalty '+Math.round(h.loyalty)+' · Their opinion '+personalOpinion(g,h.lord,c.ruler)+' · Yours '+personalOpinion(g,c.ruler,h.lord)+'</p>').join('');
  const verdict={claimant:'Install the claimant',liberty:'Reduce crown authority',independence:'Release rebel territory',council:'Make council votes binding',religious:'Adopt pluralism'};
  return '<h4>Line of succession</h4><p>'+esc(ruler?.name)+' · '+ruler?.age+' years · '+Math.round(g.factions[g.player].legitimacy)+' legitimacy<br>Heir · '+esc(heir?.name||'Undecided')+(heir?' · '+heir.age+' years':'')+'</p>'+
   factions.map(x=>{

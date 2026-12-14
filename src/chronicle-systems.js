@@ -1,3 +1,5 @@
+import {relationshipRecord as record,personalOpinion,changeOpinion,changeMutualOpinion,opinionsOf} from './opinions.js';
+export {personalOpinion,changeOpinion,changeMutualOpinion} from './opinions.js';
 import {humanControlsRealm} from './player-career.js';
 import {ADDITIONAL_AMBITIONS,ambitionBaseline,additionalAmbitionAvailable,additionalAmbitionProgress} from './ambition-goals.js';
 // Original alternate-history decisions; not scripted claims of historical events.
@@ -7,7 +9,6 @@ const hash=s=>{let n=2166136261;for(const c of String(s))n=Math.imul(n^c.charCod
 const ruler=(g,realm)=>g.politics.people[g.politics.realms[realm]?.ruler];
 const land=(g,realm)=>Object.values(g.provinces).filter(p=>p.owner===realm&&controller(g,p.id)===realm);
 const nobles=(g,realm)=>Object.entries(g.politics.holdings).filter(([id,h])=>h.realm===realm&&controller(g,id)===realm);
-const pair=(a,b)=>[a,b].sort().join('|');
 export const REGIONAL_DECISIONS={
  england:['Reconcile the noble estates','Negotiate a new settlement with competing noble houses.','loyalty'],
  france:['Restore the frontier towns','Invest in rebuilding and administering frontier communities.','develop'],
@@ -98,14 +99,11 @@ const CHAINS=[
 export const STORY_CHAINS=CHAINS;
 function note(g,realm,msg){const c=g.chronicles;c.history.unshift({realm,turn:g.turn,message:msg});c.history=c.history.slice(0,240);if(realm===g.player){g.log.unshift({date:g.year+' · month '+(g.month+1),text:msg});g.log=g.log.slice(0,45);}}
 function random(c){c.seed=(Math.imul(c.seed,1664525)+1013904223)>>>0;return c.seed/4294967296;}
-function record(g,a,b){const c=g.chronicles,key=pair(a,b);return c.relationships[key]??={a,b,opinion:0,kind:'acquaintance',last:-120};}
-export function personalOpinion(g,a,b){return g.chronicles?.relationships[pair(a,b)]?.opinion||0;}
-export function relationshipList(g,realm){const r=ruler(g,realm);return Object.values(g.chronicles?.relationships||{}).filter(x=>[x.a,x.b].includes(r?.id)).map(x=>({...x,other:x.a===r.id?x.b:x.a}));}
-export function changeOpinion(g,a,b,delta){if(!a||!b||a===b||!g.politics.people[a]?.alive||!g.politics.people[b]?.alive)return false;const r=record(g,a,b);r.opinion=cap(r.opinion+delta,-100,100);r.kind=r.opinion>=50?'friend':r.opinion<=-50?'rival':'acquaintance';return true;}
+export function relationshipList(g,realm){return opinionsOf(g,ruler(g,realm)?.id);}
 function baseline(g,realm,id){const p=land(g,realm),r=ruler(g,realm),friends=relationshipList(g,realm).filter(x=>x.kind==='friend'&&g.politics.people[x.other]?.alive&&g.politics.people[x.other].realm===realm&&g.politics.people[x.other].age>=18).map(x=>x.other);return {goal:ambitionBaseline(g,realm,id),development:p.reduce((n,x)=>n+x.development,0),forts:p.reduce((n,x)=>n+(x.buildings?.fort||0),0),activities:g.heritage?.realms?.[realm]?.completed||0,friends,innovations:g.identity?.realms?.[realm]?.innovations?.length||0,acceptance:p.reduce((n,x)=>n+(g.civic.provinces[x.id]?.acceptance||0),0)/Math.max(1,p.length),trust:p.reduce((n,x)=>n+(g.civic.provinces[x.id]?.localTrust||0),0)/Math.max(1,p.length),institutions:p.reduce((n,x)=>n+(g.identity?.institutions?.[x.id]?.level||0),0),stress:r?.civic?.stress||0,languages:(r?.civic?.languages||[]).length,branchRanks:Object.values(r?.civic?.roleplay?.branches||{}).reduce((n,b)=>n+b.rank,0),sanctuaries:p.filter(x=>g.identity?.institutions[x.id]?.sanctuary).length,contacts:Object.keys(g.intrigue?.networks?.[realm]||{}).filter(id=>g.politics.people[id]?.alive&&g.politics.people[id].realm===realm).length};}
 export function ambitionAvailable(g,realm,id){const r=ruler(g,realm),s=g.chronicles?.realms[realm];return Object.hasOwn(AMBITIONS,id)&&!!r?.alive&&!!s&&land(g,realm).length>0&&!s.ambition&&!Object.hasOwn(r.ambitionAwards||{},id)&&!s.completed.some(x=>x.ambition===id&&x.ruler===r.id)&&(id!=='resilience'||(r.civic?.stress||0)>=35)&&(!Object.hasOwn(ADDITIONAL_AMBITIONS,id)||additionalAmbitionAvailable(g,realm,id));}
 export function initChronicles(g,world){if(g.chronicles?.version===1){const c=g.chronicles;if(!c.ambitionAwardsMigrated){for(const s of Object.values(c.realms))for(const x of s.completed||[]){const p=g.politics.people[x.ruler];if(p&&Object.hasOwn(AMBITIONS,x.ambition)){p.ambitionAwards??={};p.ambitionAwards[x.ambition]??=x.turn;}}c.ambitionAwardsMigrated=true;}return c;}const c=g.chronicles={version:1,ambitionAwardsMigrated:true,seed:145211,realms:{},relationships:{},history:[],lastTick:-1};
- for(const f of world.factions){const r=ruler(g,f.id);c.realms[f.id]={ruler:r?.id,decisionAt:-120,chain:null,lastChain:{},ambition:null,completed:[],successionAt:null};if(!r)continue;for(const id of Object.values(g.politics.realms[f.id].council)){const p=g.politics.people[id];if(p?.alive&&p.id!==r.id)changeOpinion(g,r.id,p.id,(hash(r.id+id)%61)-30);}}
+ for(const f of world.factions){const r=ruler(g,f.id);c.realms[f.id]={ruler:r?.id,decisionAt:-120,chain:null,lastChain:{},ambition:null,completed:[],successionAt:null};if(!r)continue;for(const id of Object.values(g.politics.realms[f.id].council)){const p=g.politics.people[id];if(p?.alive&&p.id!==r.id){changeOpinion(g,p.id,r.id,(hash(r.id+id)%61)-30);changeOpinion(g,r.id,p.id,(hash(id+r.id)%61)-30);}}}
  return c;}
 export function regionalDecision(g,realm){return REGIONAL_DECISIONS[realm]||['Convene local institutions','Support cooperation and local institutions.','loyalty'];}
 function effect(g,realm,kind,value,target){const f=g.factions[realm],r=ruler(g,realm),ps=land(g,realm),s=g.civic.realms[realm];switch(kind){
@@ -119,7 +117,7 @@ function effect(g,realm,kind,value,target){const f=g.factions[realm],r=ruler(g,r
  case 'food':f.food+=value*8;for(const p of ps)g.economy.provinces[p.id].stock.grain+=Math.min(value,Math.max(0,60-g.economy.provinces[p.id].stock.grain));break;
  case 'stability':f.stability=cap(f.stability+value,0,100);break;
  case 'acceptance':case 'trust':for(const p of ps){const l=g.civic.provinces[p.id],k=kind==='trust'?'localTrust':'acceptance';if(l)l[k]=cap(l[k]+value,0,100);}break;
- case 'friend':changeOpinion(g,r.id,target,value);break;
+ case 'friend':changeMutualOpinion(g,r.id,target,value);break;
  }}
 function decision(g,realm){const c=g.chronicles.realms[realm],f=g.factions[realm],d=regionalDecision(g,realm);if(!land(g,realm).length||f.treasury<180||g.turn-c.decisionAt<36)return no('Requires controlled land, 180 gold and a three-year interval.');f.treasury-=180;c.decisionAt=g.turn;effect(g,realm,d[2],12);note(g,realm,d[0]+' completed.');return ok(d[0]+' completed.');}
 export function currentChain(g,realm=g.player){const x=g.chronicles?.realms[realm]?.chain,def=CHAINS.find(c=>c.id===x?.id);if(!def||!x||!def.stages[x.stage])return null;return {...x,name:def.name,stageCount:def.stages.length,interval:def.delay||3,...def.stages[x.stage]};}
@@ -155,7 +153,7 @@ export function chronicleAction(g,world,action,id){initChronicles(g,world);const
  if(action==='chain')return resolve(g,realm,Number(id));
  if(action==='ambition'){if(!ambitionAvailable(g,realm,id))return no('Choose an uncompleted ambition; one per reign at a time.');s.ambition={id,ruler:r.id,started:g.turn,base:baseline(g,realm,id)};return ok('Ambition chosen.');}
  if(action==='abandon'){if(!s.ambition)return no('No active ambition.');s.ambition=null;f.prestige=Math.max(0,f.prestige-5);return ok('Ambition abandoned.');}
- if(action==='befriend'||action==='challenge'){const other=g.politics.people[id];if(!other?.alive||other.realm!==realm||other.age<18||r.age<18||other.id===r.id)return no('Select a living adult court member.');const rel=record(g,r.id,id),cost=action==='befriend'?90:0;if(g.turn-rel.last<12||f.treasury<cost)return no('Personal interactions require a yearly interval and sufficient gold.');f.treasury-=cost;rel.last=g.turn;changeOpinion(g,r.id,id,action==='befriend'?25:-30);if(action==='challenge')f.prestige+=2;return ok('Personal relationship updated.');}
+ if(action==='befriend'||action==='challenge'){const other=g.politics.people[id];if(!other?.alive||other.realm!==realm||other.age<18||r.age<18||other.id===r.id)return no('Select a living adult court member.');const rel=record(g,r.id,id),cost=action==='befriend'?90:0;if(g.turn-rel.last<12||f.treasury<cost)return no('Personal interactions require a yearly interval and sufficient gold.');f.treasury-=cost;rel.last=g.turn;changeOpinion(g,id,r.id,action==='befriend'?25:-30);if(action==='challenge')f.prestige+=2;return ok('Personal relationship updated.');}
  return no('Unknown chronicle action.');}
 function schedule(g,realm){const c=g.chronicles,s=c.realms[realm],f=g.factions[realm],r=ruler(g,realm);if(s.chain||!land(g,realm).length)return;const v=nobles(g,realm),rival=relationshipList(g,realm).find(x=>x.kind==='rival'&&g.politics.people[x.other]?.alive);
  const eligible=CHAINS.filter(x=>g.turn-(s.lastChain[x.id]??-120)>=48&&(x.trigger==='protractedFaction'?Object.values(g.conflict?.factions||{}).some(z=>z.realm===realm&&['organizing','ultimatum','civil war'].includes(z.status)&&z.pressure>=65):x.trigger==='protractedDebt'?Object.values(g.economy?.loans||{}).some(z=>z.realm===realm&&['active','defaulted'].includes(z.status))&&f.treasury<500:x.trigger==='protractedIntegration'?g.civic.realms[realm].cohesion<35:x.trigger==='succession'?s.successionAt!==null&&g.turn-s.successionAt<=12:x.trigger==='loyalty'?v.some(([,h])=>h.loyalty<40):x.trigger==='crisis'?Object.values(g.economy.crises).some(z=>g.provinces[z.province]?.owner===realm):x.trigger==='trade'?Object.values(g.kingdom.tradePacts).some(p=>p.partners.includes(realm)):!!rival));
@@ -167,23 +165,16 @@ export function tickChronicles(g,world){const c=initChronicles(g,world);if(c.las
  const x=currentChain(g,realm);if(x&&g.turn>=x.due&&(!humanControlsRealm(g,realm)||g.turn-x.due>=9)){const cautious=r.traits?.includes('cautious')||r.traits?.includes('just'),reserve=r.traits?.includes('greedy')?450:cautious?100:250;const idx=!humanControlsRealm(g,realm)&&f.treasury>x.choices[0][1]+reserve?0:1;resolve(g,realm,idx);}
  if(g.turn%6===0){schedule(g,realm);if(!humanControlsRealm(g,realm)&&!s.ambition){const choices=Object.keys(AMBITIONS),offset=hash(realm+g.turn)%choices.length;for(let i=0;i<choices.length;i++){const id=choices[(offset+i)%choices.length];if(ambitionAvailable(g,realm,id)){s.ambition={id,ruler:r.id,started:g.turn,base:baseline(g,realm,id)};break;}}}}
  if(g.turn%12===0&&!humanControlsRealm(g,realm)&&f.treasury>500&&g.turn-s.decisionAt>=36)decision(g,realm);
- if(g.turn%12===0){for(const id of Object.values(g.politics.realms[realm].council)){const p=g.politics.people[id];if(!p?.alive||p.id===r.id)continue;const delta=p.traits.some(t=>r.traits.includes(t))?5:-3;changeOpinion(g,r.id,id,delta);}}
+ if(g.turn%12===0){for(const id of Object.values(g.politics.realms[realm].council)){const p=g.politics.people[id];if(!p?.alive||p.id===r.id)continue;const delta=p.traits.some(t=>r.traits.includes(t))?5:-3;changeMutualOpinion(g,r.id,id,delta);}}
  }
  if(g.turn%12===0)for(const [key,x] of Object.entries(c.relationships))if(!g.politics.people[x.a]?.alive||!g.politics.people[x.b]?.alive)delete c.relationships[key];
  tickStoryFlags(g);
 }
 
 // Pillar 3: Itemized Vassal Opinion Breakdown (permanent, fading, and ongoing modifiers).
-export function vassalOpinionBreakdown(g,realm,personId){
- const s=g.politics?.realms?.[realm],r=s&&g.politics?.people?.[s.ruler],v=g.politics?.people?.[personId],f=g.factions?.[realm];
- if(!r||!v)return {total:0,items:[]};
+// Political obligations and grievances affect the voter as well as the displayed breakdown.
+export function estateOpinionItems(g,realm,v,r){
  const items=[];
- const baseRel=personalOpinion(g,r.id,v.id);
- if(baseRel!==0)items.push({label:baseRel>0?'Personal rapport & past gifts':'Personal rivalry & slights',delta:baseRel,type:'fading'});
- const shared=(v.traits||[]).filter(t=>(r.traits||[]).includes(t));
- if(shared.length)items.push({label:`Shared traits (${shared.slice(0,2).join(', ')})`,delta:shared.length*6,type:'ongoing'});
- const councilRole=Object.entries(s.council||{}).find(([,cid])=>cid===v.id)?.[0];
- if(councilRole)items.push({label:`Seated on Royal Council (${councilRole})`,delta:12,type:'ongoing'});
  const held=Object.values(g.politics?.holdings||{}).filter(h=>h.realm===realm&&h.lord===v.id);
  if(held.some(h=>h.tax===2))items.push({label:'High estate taxation',delta:-15,type:'ongoing'});
  else if(held.some(h=>h.tax===0))items.push({label:'Low estate taxation',delta:10,type:'ongoing'});
@@ -193,6 +184,19 @@ export function vassalOpinionBreakdown(g,realm,personId){
  for(const gr of (v.grievances||[]).filter(x=>x.against===r.id).slice(0,3)){
   items.push({label:`Grievance: ${gr.reason}`,delta:-Math.round((gr.severity||20)*0.5),type:gr.permanent?'permanent':'fading'});
  }
+ return items;
+}
+export function vassalOpinionBreakdown(g,realm,personId){
+ const s=g.politics?.realms?.[realm],r=s&&g.politics?.people?.[s.ruler],v=g.politics?.people?.[personId],f=g.factions?.[realm];
+ if(!r||!v)return {total:0,items:[]};
+ const items=[];
+ const baseRel=personalOpinion(g,v.id,r.id);
+ if(baseRel!==0)items.push({label:baseRel>0?'Personal rapport & past gifts':'Personal rivalry & slights',delta:baseRel,type:'fading'});
+ const shared=(v.traits||[]).filter(t=>(r.traits||[]).includes(t));
+ if(shared.length)items.push({label:`Shared traits (${shared.slice(0,2).join(', ')})`,delta:shared.length*6,type:'ongoing'});
+ const councilRole=Object.entries(s.council||{}).find(([,cid])=>cid===v.id)?.[0];
+ if(councilRole)items.push({label:`Seated on Royal Council (${councilRole})`,delta:12,type:'ongoing'});
+ items.push(...estateOpinionItems(g,realm,v,r));
  const rLangs=new Set(r.civic?.languages||[]);
  const vCulture=v.civic?.culture||g.civic?.realms?.[realm]?.culture;
  if(vCulture&&rLangs.size>1)items.push({label:'Sovereign speaks subject court tongues',delta:6,type:'ongoing'});

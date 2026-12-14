@@ -1,3 +1,4 @@
+import {personalOpinion,changeOpinion} from './opinions.js';
 /**
  * CK2 Deep Systems & Cross-System Mechanics (Wave-1)
  * Deterministic, serializable grand-strategy systems with zero Math.random().
@@ -122,7 +123,7 @@ function realmPower(g, realm) {
 
 function personalRelOpinion(g, aId, bId) {
  if (!aId || !bId || aId === bId) return 0;
- return num(g.chronicles?.relationships?.[pair(aId, bId)]?.opinion);
+ return personalOpinion(g,aId,bId);
 }
 
 function adjustPersonalOpinion(g, aId, bId, delta) {
@@ -132,11 +133,8 @@ function adjustPersonalOpinion(g, aId, bId, delta) {
  if (!pa?.alive || !pb?.alive) return false;
  g.chronicles ??= { version: 1, seed: 145211, realms: {}, relationships: {}, history: [], lastTick: -1 };
  g.chronicles.relationships ??= {};
- const k = pair(aId, bId);
- const rec = (g.chronicles.relationships[k] ??= { a: aId, b: bId, opinion: 0, kind: 'acquaintance', last: -120 });
- rec.opinion = clamp(rec.opinion + delta, -100, 100);
- rec.kind = rec.opinion >= 50 ? 'friend' : rec.opinion <= -50 ? 'rival' : 'acquaintance';
- return true;
+ // Office, grant and patronage effects change the recipient's view of the ruler.
+ return changeOpinion(g,bId,aId,delta);
 }
 
 function hasMarriageTie(g, a, b) {

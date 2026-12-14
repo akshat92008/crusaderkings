@@ -5,7 +5,7 @@ const eligible=(g,r,id)=>{
  const p=person(g,id);
  return p?.alive&&p.age>=18&&p.realm===r&&id!==g.politics.realms[r]?.ruler&&!p.incapacitated&&g.feudal?.prisoners?.[id]?.status!=='held';
 };
-const opinion=(g,a,b)=>num(g.chronicles?.relationships?.[[a,b].sort().join('|')]?.opinion);
+import {personalOpinion as opinion} from './opinions.js';
 const ok=msg=>({ok:true,msg}),no=msg=>({ok:false,msg});
 
 export function initRegencies(g){return g.regencies??={version:1,realms:{},history:[]};}

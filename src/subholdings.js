@@ -131,8 +131,8 @@ function appoint(g,id,kind,actor,target){
  h.subholdings[kind].holder=target===h.lord?null:target;
  const bRec=g.feudal?.baronies?.[subholdingKey(id,kind)];
  if(bRec){bRec.holder=target;bRec.granted=target!==h.lord;}
- if(previous&&previous!==actor&&live(g,previous))changeOpinion(g,actor,previous,-15);
- if(target!==actor)changeOpinion(g,actor,target,8);
+ if(previous&&previous!==actor&&live(g,previous))changeOpinion(g,previous,actor,-15);
+ if(target!==actor)changeOpinion(g,target,actor,8);
  return yes(SUBHOLDING_TYPES[kind].name+' appointment confirmed.');
 }
 
@@ -164,8 +164,8 @@ function spawnBaron(g,id,kind,actor){
  h.subholdings[kind].holder=pid;
  const bRec=g.feudal?.baronies?.[subholdingKey(id,kind)];
  if(bRec){bRec.holder=pid;bRec.granted=true;}
- if(previous&&previous!==actor&&live(g,previous))changeOpinion(g,actor,previous,-15);
- changeOpinion(g,actor,pid,12);
+ if(previous&&previous!==actor&&live(g,previous))changeOpinion(g,previous,actor,-15);
+ changeOpinion(g,pid,actor,12);
  return yes('Installed '+SUBHOLDING_TYPES[kind].role+' '+name+' ('+skillKey+' 4) in '+SUBHOLDING_TYPES[kind].name+'.');
 }
 
@@ -180,7 +180,7 @@ function revokeBaron(g,id,kind,actor){
  if(bRec){bRec.holder=h.lord;bRec.granted=false;}
  const prevPerson=live(g,previous);
  const justified=prevPerson&&(prevPerson.traitorUntil>g.turn||g.feudal?.prisoners?.[previous]?.status==='held');
- if(prevPerson&&!justified)changeOpinion(g,actor,previous,-15);
+ if(prevPerson&&!justified)changeOpinion(g,previous,actor,-15);
  return yes('Reclaimed '+SUBHOLDING_TYPES[kind].name+' into direct county control.');
 }
 
@@ -297,7 +297,7 @@ export function renderCountySubholdings(g,id,esc,mode='feudal'){
   const isDelegated=Boolean(delegatedId&&delegatedId!==h.lord);
   const holder=validDelegate(g,h,delegatedId)||live(g,h.lord);
   const duty=dutyOf(h,kind);
-  const opinion=holder&&actor&&holder.id!==actor?personalOpinion(g,actor,holder.id):null;
+  const opinion=holder&&actor&&holder.id!==actor?personalOpinion(g,holder.id,actor):null;
   const baronyGold=Math.floor(num(bRec?.wealth));
   const fundingLabel=canManage?terms.funding:'treasury gold';
   out+='<div class="rule subholding-card" data-holding-kind="'+esc(kind)+'">';

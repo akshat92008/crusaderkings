@@ -1,3 +1,4 @@
+import {opinionsOf,opinionFrom} from './opinions.js';
 import {rivalCanSpend} from './campaign-balance.js';
 import {humanControlsRealm,humanControlsCharacter} from './player-career.js';
 // Character-owned political capital, independent ambitions and real wealth transfers.
@@ -163,7 +164,7 @@ export function addRomance(g,aId,bId){
  ensureCharacterSchema(g,a);ensureCharacterSchema(g,b);
  if(!a.lovers.includes(b.id))a.lovers.push(b.id);
  if(!b.lovers.includes(a.id))b.lovers.push(a.id);
- relation(g,a,b,15);
+ relation(g,a,b,15,true);
  note(g,a,a.name+' and '+b.name+' became romantically involved.','romance',b.id);
  note(g,b,b.name+' and '+a.name+' became romantically involved.','romance',a.id);
  return true;
@@ -186,8 +187,11 @@ export function syncCharacterRelationships(g){
  }
  for(const rel of Object.values(g.chronicles?.relationships||{})){
   const a=live(g,rel.a),b=live(g,rel.b);if(!a?.alive||!b?.alive)continue;
-  if(rel.kind==='friend'||rel.opinion>=50){if(!a.friends.includes(b.id))a.friends.push(b.id);if(!b.friends.includes(a.id))b.friends.push(a.id);}
-  if(rel.kind==='rival'||rel.opinion<=-50){if(!a.rivals.includes(b.id))a.rivals.push(b.id);if(!b.rivals.includes(a.id))b.rivals.push(a.id);}
+  for(const [observer,other] of [[a,b],[b,a]]){
+   const value=opinionFrom(rel,observer.id);
+   if(value>=50)observer.friends.push(other.id);
+   if(value<=-50)observer.rivals.push(other.id);
+  }
  }
  for(const p of Object.values(people)){
   if(!p?.alive)continue;
@@ -208,9 +212,9 @@ function transfer(g,p,q,amount,source){if(source.wealth<amount)return false;sour
 export function characterInteraction(g,r,id,action){return characterInteractionAs(g,r,g.politics?.realms?.[r]?.ruler,id,action);}
 export function characterInteractionAs(g,r,actor,id,action){const s=g.politics?.realms?.[r],p=live(g,actor),q=live(g,id),f=g.factions[r];if(!free(g,p)||!free(g,q)||q.realm!==r||p.id===id||(p.realm!==r&&p.id!==s?.ruler))return no('Choose a different free adult in your court.');if(action==='personal-patronage'&&p.id!==s?.ruler)return no('Only the sovereign can spend treasury funds on patronage.');
  const x=record(g,p.id),target=record(g,id),rel=g.chronicles?.relationships?.[pair(p.id,id)];if(g.turn-(rel?.last??-120)<12)return no('Personal interactions require a yearly interval.');
- if(action==='personal-gift'){if(num(p.wealth)<40)return no('Requires 40 personal gold, not treasury funds.');if(!transfer(g,p,q,40,p))return no('Insufficient personal wealth.');relation(g,p,q,16);target.influence=cap(target.influence+2,0,100);q.influence=target.influence;}
- else if(action==='personal-patronage'){if(f.treasury<120)return no('Requires 120 treasury gold.');f.treasury-=120;q.wealth=num(q.wealth)+120;relation(g,p,q,24);target.influence=cap(target.influence+8,0,100);q.influence=target.influence;x.influence=cap(x.influence+2,0,100);p.influence=x.influence;}
- else if(action==='personal-rebuke'){if(x.influence<5)return no('Requires 5 personal influence.');x.influence-=5;p.influence=x.influence;target.influence=cap(target.influence-8,0,100);q.influence=target.influence;relation(g,p,q,-20);recordGrievance(g,q.id,p.id,'public rebuke',15);}
+ if(action==='personal-gift'){if(num(p.wealth)<40)return no('Requires 40 personal gold, not treasury funds.');if(!transfer(g,p,q,40,p))return no('Insufficient personal wealth.');relation(g,q,p,16);target.influence=cap(target.influence+2,0,100);q.influence=target.influence;}
+ else if(action==='personal-patronage'){if(f.treasury<120)return no('Requires 120 treasury gold.');f.treasury-=120;q.wealth=num(q.wealth)+120;relation(g,q,p,24);target.influence=cap(target.influence+8,0,100);q.influence=target.influence;x.influence=cap(x.influence+2,0,100);p.influence=x.influence;}
+ else if(action==='personal-rebuke'){if(x.influence<5)return no('Requires 5 personal influence.');x.influence-=5;p.influence=x.influence;target.influence=cap(target.influence-8,0,100);q.influence=target.influence;relation(g,q,p,-20);recordGrievance(g,q.id,p.id,'public rebuke',15);}
  else return no('Unknown personal interaction.');
  g.chronicles.relationships[pair(p.id,id)].last=g.turn;note(g,p,p.name+' → '+q.name+': '+action.slice(9));return ok('Personal interaction completed.');}
 
@@ -452,17 +456,17 @@ export function actAgainstNatureStress(g,personId,actionTag,customReason=''){
 const controlled=(g,p)=>humanControlsCharacter(g,p.id)||p.id===g.politics.realms[p.realm]?.ruler&&humanControlsRealm(g,p.realm);
 const bonds=(g,p,q)=>{const b=record(g,p.id).bonds;return b[q.id]??={trust:0,grievance:0,last:-120};};
 function bond(g,p,q,trust,grievance=0){const x=bonds(g,p,q);x.trust=cap(num(x.trust)+num(trust),-100,100);x.grievance=cap(num(x.grievance)+num(grievance),0,100);x.last=g.turn;}
-function relation(g,p,q,amount){changeOpinion(g,p.id,q.id,amount);bond(g,p,q,amount,amount<0?-amount:0);bond(g,q,p,amount,amount<0?-amount:0);const r=g.chronicles?.relationships?.[pair(p.id,q.id)];if(r)r.last=g.turn;}
+function relation(g,p,q,amount,mutual=false){changeOpinion(g,p.id,q.id,amount);bond(g,p,q,amount,amount<0?-amount:0);if(mutual){changeOpinion(g,q.id,p.id,amount);bond(g,q,p,amount,amount<0?-amount:0);}const r=g.chronicles?.relationships?.[pair(p.id,q.id)];if(r)r.last=g.turn;}
 function goal(g,p,kind,target=null){const x=record(g,p.id);let q=x.goal;if(!q||q.kind!==kind||q.target!==target||q.status!=='active'){q=x.goal={kind,target,started:g.turn,progress:0,status:'active'};}return q;}
 function complete(g,p,kind,target,amount=1,threshold=3){const x=record(g,p.id),q=goal(g,p,kind,target);q.progress+=amount;if(q.progress>=threshold){q.status='completed';q.ended=g.turn;x.goals[kind]=(x.goals[kind]||0)+1;if(x.goals[kind]<=3){x.influence=cap(x.influence+3,0,100);p.influence=x.influence;}p.prestige=num(p.prestige)+4;note(g,p,p.name+' achieved a personal ambition: '+kind+'.','goal',target);}}
 const localEstate=(g,rows,p)=>rows.get(p.id)||[];
 function loyalty(rows,p,delta){for(const [,h] of rows.get(p.id)||[])h.loyalty=cap(h.loyalty+delta,0,100);}
 function canInteract(g,p,q){return q&&p.id!==q.id&&free(g,q)&&g.turn-(g.chronicles?.relationships?.[pair(p.id,q.id)]?.last??-120)>=6;}
 function pickPeer(g,p,peers,hostile=false){return peers.filter(q=>canInteract(g,p,q)).sort((a,b)=>{const va=personalOpinion(g,p.id,a.id),vb=personalOpinion(g,p.id,b.id);return (hostile?va-vb:vb-va)||a.id.localeCompare(b.id);})[0];}
-export function characterLifeView(g,id){const p=live(g,id),x=g.agency?.people?.[id];if(!p)return null;ensureCharacterSchema(g,p);const rel=Object.values(g.chronicles?.relationships||{}).filter(r=>r.a===id||r.b===id).map(r=>({...r,other:r.a===id?r.b:r.a})).filter(r=>live(g,r.other)?.alive).sort((a,b)=>Math.abs(b.opinion)-Math.abs(a.opinion)||a.other.localeCompare(b.other));return {agenda:x?.agenda||null,goal:x?.goal||null,completed:x?.goals||{},memories:x?.memories||[],relations:rel.slice(0,20).map(r=>({...r,trust:x?.bonds?.[r.other]?.trust||0,grievance:x?.bonds?.[r.other]?.grievance||0})),stress:num(p.civic?.stress),health:characterHealth(g,id),guardian:p.civic?.guardian||null,education:num(p.civic?.education),educationFocus:p.civic?.educationFocus||null,chosenGoal:personalGoalStatus(g,p),prestige:num(p.prestige),piety:num(p.piety),influence:characterInfluence(g,id),wealth:num(p.wealth),role:p.role||deriveSocialRole(g,p),personality:p.personality,friends:p.friends||[],rivals:p.rivals||[],lovers:p.lovers||[],mentors:p.mentors||[],wards:p.wards||[],grievances:p.grievances||[]};}
+export function characterLifeView(g,id){const p=live(g,id),x=g.agency?.people?.[id];if(!p)return null;ensureCharacterSchema(g,p);const rel=opinionsOf(g,id).filter(r=>live(g,r.other)?.alive).sort((a,b)=>Math.max(Math.abs(b.opinion),Math.abs(b.reverseOpinion))-Math.max(Math.abs(a.opinion),Math.abs(a.reverseOpinion))||a.other.localeCompare(b.other));return {agenda:x?.agenda||null,goal:x?.goal||null,completed:x?.goals||{},memories:x?.memories||[],relations:rel.slice(0,20).map(r=>({...r,trust:x?.bonds?.[r.other]?.trust||0,grievance:x?.bonds?.[r.other]?.grievance||0})),stress:num(p.civic?.stress),health:characterHealth(g,id),guardian:p.civic?.guardian||null,education:num(p.civic?.education),educationFocus:p.civic?.educationFocus||null,chosenGoal:personalGoalStatus(g,p),prestige:num(p.prestige),piety:num(p.piety),influence:characterInfluence(g,id),wealth:num(p.wealth),role:p.role||deriveSocialRole(g,p),personality:p.personality,friends:p.friends||[],rivals:p.rivals||[],lovers:p.lovers||[],mentors:p.mentors||[],wards:p.wards||[],grievances:p.grievances||[]};}
 export function personalDilemmas(g,id){return Object.values(g.agency?.dilemmas||{}).filter(x=>x.status==='pending'&&x.recipient===id&&x.deadline>=g.turn&&live(g,x.actor)?.alive&&live(g,x.target)?.alive);}
 function dilemma(g,p,q,kind){const root=initAgency(g),recipient=live(g,g.politics.realms[p.realm]?.ruler);if(!recipient?.alive||!free(g,recipient)||!controlled(g,recipient)||personalDilemmas(g,recipient.id).length>=3||Object.values(root.dilemmas).some(x=>x.status==='pending'&&x.actor===p.id))return false;const id='life'+root.next++;root.dilemmas[id]={id,recipient:recipient.id,realm:p.realm,actor:p.id,target:q.id,kind,started:g.turn,deadline:g.turn+9,status:'pending'};note(g,p,p.name+' asked '+recipient.name+' to settle a '+kind+'.','petition',q.id);g.log?.unshift({date:g.year+' · month '+(g.month+1),text:p.name+' requests a personal decision; inspect your character.'});if(g.log)g.log=g.log.slice(0,45);return true;}
-export function resolvePersonalDilemma(g,id,choice){const x=initAgency(g).dilemmas[id],p=x&&live(g,x.actor),q=x&&live(g,x.target),r=x&&live(g,x.recipient);if(!x||x.status!=='pending'||x.deadline<g.turn||!free(g,r)||!controlled(g,r)||!free(g,p)||!free(g,q)||p.realm!==x.realm||q.realm!==x.realm||r.realm!==x.realm||r.id!==g.politics.realms[x.realm]?.ruler)return no('Personal decision is no longer available.');if(!['mediate','support','decline'].includes(choice))return no('Unknown decision.');if(choice==='mediate'){if(num(r.wealth)<40)return no('Requires 40 personal gold.');r.wealth-=40;p.wealth=num(p.wealth)+20;q.wealth=num(q.wealth)+20;relation(g,p,q,25);relation(g,r,p,10);relation(g,r,q,10);stress(p,-12);stress(q,-12);}else if(choice==='support'){if(num(r.wealth)<60)return no('Requires 60 personal gold.');r.wealth-=60;p.wealth=num(p.wealth)+60;relation(g,r,p,20);relation(g,r,q,-16);relation(g,p,q,-10);stress(q,10);}else{relation(g,r,p,-12);stress(p,8);}x.status=choice;x.ended=g.turn;note(g,p,r.name+' resolved the '+x.kind+': '+choice+'.','resolution',q.id);return ok('Personal decision resolved.');}
+export function resolvePersonalDilemma(g,id,choice){const x=initAgency(g).dilemmas[id],p=x&&live(g,x.actor),q=x&&live(g,x.target),r=x&&live(g,x.recipient);if(!x||x.status!=='pending'||x.deadline<g.turn||!free(g,r)||!controlled(g,r)||!free(g,p)||!free(g,q)||p.realm!==x.realm||q.realm!==x.realm||r.realm!==x.realm||r.id!==g.politics.realms[x.realm]?.ruler)return no('Personal decision is no longer available.');if(!['mediate','support','decline'].includes(choice))return no('Unknown decision.');if(choice==='mediate'){if(num(r.wealth)<40)return no('Requires 40 personal gold.');r.wealth-=40;p.wealth=num(p.wealth)+20;q.wealth=num(q.wealth)+20;relation(g,p,q,25,true);relation(g,p,r,10);relation(g,q,r,10);stress(p,-12);stress(q,-12);}else if(choice==='support'){if(num(r.wealth)<60)return no('Requires 60 personal gold.');r.wealth-=60;p.wealth=num(p.wealth)+60;relation(g,p,r,20);relation(g,q,r,-16);relation(g,p,q,-10,true);stress(q,10);}else{relation(g,p,r,-12);stress(p,8);}x.status=choice;x.ended=g.turn;note(g,p,r.name+' resolved the '+x.kind+': '+choice+'.','resolution',q.id);return ok('Personal decision resolved.');}
 export function recordLifeEvent(g,p,kind,target,text){if(!p?.id)return;note(g,p,text,kind,target?.id||target||null);}
 export function recordChoiceMemory(g,realm,kind,targetId,summary,callbackHint=''){
  const rId=g.politics?.realms?.[realm]?.ruler;
@@ -594,7 +598,7 @@ function advancePersonal(g,p,peers,rows,council,head){
   const allies=peers.filter(q=>q.id!==severeGrievance.against&&canInteract(g,p,q)&&((q.grievances||[]).some(gr=>gr.against===severeGrievance.against)||personalOpinion(g,q.id,severeGrievance.against)<=-15||localEstate(g,rows,q).some(([,h])=>h.loyalty<55)));
   const ally=allies[0];
   if(ally){
-   relation(g,p,ally,18);
+   relation(g,p,ally,18,true);
    if(!p.spouse&&!ally.spouse&&p.sex!==ally.sex&&p.age>=20&&ally.age>=20&&p.house!==ally.house&&hash(p.id+ally.id)%2===0){
     personalMarriage(g,p.id,ally.id);
    }
@@ -652,7 +656,7 @@ function advancePersonal(g,p,peers,rows,council,head){
  if(head&&head.id!==p.id&&hasClaim&&(head.age<18||num(g.factions?.[r]?.legitimacy)<55)&&(has(p,'ambitious')||(p.personality?.boldness||0)>=50)&&(personalOpinion(g,p.id,head.id)<15)){
   const allyLord=peers.find(q=>q.id!==head.id&&q.id!==p.id&&canInteract(g,p,q)&&localEstate(g,rows,q).some(([,v])=>v.loyalty<55));
   if(allyLord){
-   relation(g,p,allyLord,15);
+   relation(g,p,allyLord,15,true);
    const allyEst=localEstate(g,rows,allyLord).map(([pid])=>pid);
    const existingClaimFx=Object.values(g.conflict?.factions||{}).find(fx=>fx.realm===r&&ACTIVE_FACTION_STATUSES.includes(fx.status)&&fx.kind==='claimant');
    if(existingClaimFx){
@@ -674,7 +678,7 @@ function advancePersonal(g,p,peers,rows,council,head){
   x.conspiracy??={stage:'scouting',started:g.turn,target:head.id,allies:[]};
   if(stage==='scouting'&&num(p.wealth)>=30){
    const disgruntled=peers.find(q=>q.id!==head.id&&q.id!==p.id&&canInteract(g,p,q)&&(personalOpinion(g,q.id,head.id)<15||localEstate(g,rows,q).some(([,v])=>v.loyalty<65)))||peers.find(q=>q.id!==head.id&&q.id!==p.id&&canInteract(g,p,q));
-   if(disgruntled){p.wealth-=20;disgruntled.wealth=num(disgruntled.wealth)+20;relation(g,p,disgruntled,16);if(!x.conspiracy.allies.includes(disgruntled.id))x.conspiracy.allies.push(disgruntled.id);x.conspiracy.stage='recruiting';note(g,p,p.name+' sounded out '+disgruntled.name+' for a court conspiracy.','conspiracy',disgruntled.id);return true;}
+   if(disgruntled){p.wealth-=20;disgruntled.wealth=num(disgruntled.wealth)+20;relation(g,disgruntled,p,16);if(!x.conspiracy.allies.includes(disgruntled.id))x.conspiracy.allies.push(disgruntled.id);x.conspiracy.stage='recruiting';note(g,p,p.name+' sounded out '+disgruntled.name+' for a court conspiracy.','conspiracy',disgruntled.id);return true;}
   }else if(stage==='recruiting'){
    const factionMembers=[...estate.map(([pid])=>pid),...x.conspiracy.allies.flatMap(aid=>localEstate(g,rows,live(g,aid)).map(([pid])=>pid))];
    const kind=hasClaimNow?'claimant':'liberty';
@@ -712,8 +716,8 @@ function advancePersonal(g,p,peers,rows,council,head){
  }
  // Adults form their own households without commandeering royal diplomatic marriages.
  if(!p.spouse&&age>=20&&age<=45&&num(p.wealth)>=90&&p.id!==head?.id&&p.house!==head?.house&&hash(p.id+':marry:'+g.turn)%3===0){
-   const partner=peers.filter(q=>!controlled(g,q)&&q.id!==head?.id&&q.house!==head?.house&&q.sex!==p.sex&&!q.spouse&&q.age>=20&&q.age<=50&&Math.abs(q.age-age)<=18&&personalOpinion(g,p.id,q.id)>=0).sort((a,b)=>personalOpinion(g,p.id,b.id)-personalOpinion(g,p.id,a.id)||a.id.localeCompare(b.id)).find(q=>personalMarriage(g,p.id,q.id).ok);
-   if(partner){relation(g,p,partner,20);p.prestige=num(p.prestige)+4;complete(g,p,'secure household',partner.id,1,1);return true;}
+   const partner=peers.filter(q=>!controlled(g,q)&&q.id!==head?.id&&q.house!==head?.house&&q.sex!==p.sex&&!q.spouse&&q.age>=20&&q.age<=50&&Math.abs(q.age-age)<=18&&personalOpinion(g,p.id,q.id)>=0&&personalOpinion(g,q.id,p.id)>=0).sort((a,b)=>personalOpinion(g,p.id,b.id)-personalOpinion(g,p.id,a.id)||a.id.localeCompare(b.id)).find(q=>personalMarriage(g,p.id,q.id).ok);
+   if(partner){relation(g,p,partner,20,true);p.prestige=num(p.prestige)+4;complete(g,p,'secure household',partner.id,1,1);return true;}
  }
  // Landed estate owners periodically reinvest personal wealth into estate prosperity.
  if(estate.length&&num(p.wealth)>=150&&hash(p.id+':estate:'+g.turn)%4===0){
@@ -743,18 +747,18 @@ function advancePersonal(g,p,peers,rows,council,head){
   const feud=peers.find(q=>q.id!==p.id&&!controlled(g,q)&&personalOpinion(g,p.id,q.id)>=10&&peers.some(z=>z.id!==q.id&&z.id!==p.id&&personalOpinion(g,q.id,z.id)<=-35));
   if(feud&&num(p.wealth)>=30&&hash(p.id+':mediate:'+g.turn)%4===0){
    const rival=peers.find(z=>z.id!==feud.id&&z.id!==p.id&&personalOpinion(g,feud.id,z.id)<=-35);
-   if(rival){p.wealth-=30;relation(g,feud,rival,18);p.prestige=num(p.prestige)+4;note(g,p,p.name+' mediated a simmering court quarrel between '+feud.name+' and '+rival.name+'.','reconciliation',feud.id);return true;}
+   if(rival){p.wealth-=30;relation(g,feud,rival,18,true);p.prestige=num(p.prestige)+4;note(g,p,p.name+' mediated a simmering court quarrel between '+feud.name+' and '+rival.name+'.','reconciliation',feud.id);return true;}
   }
  }
  if(num(p.wealth)>=45&&opinion>=25&&!(x.bonds[target.id]?.kind==='alliance')&&hash(p.id+':ally:'+g.turn)%4===0){
-  p.wealth-=25;bond(g,p,target,'alliance');relation(g,p,target,12);p.prestige=num(p.prestige)+3;note(g,p,p.name+' formed a household compact with '+target.name+'.','alliance',target.id);return true;
+  p.wealth-=25;bond(g,p,target,'alliance');relation(g,p,target,12,true);p.prestige=num(p.prestige)+3;note(g,p,p.name+' formed a household compact with '+target.name+'.','alliance',target.id);return true;
  }
  // Romantic attraction for high-sociability compatible peers
  if(opinion>=35&&target.sex!==p.sex&&!(p.lovers||[]).includes(target.id)&&(p.personality?.sociability||0)>=15&&hash(p.id+target.id+g.turn)%5===0){
    addRomance(g,p.id,target.id);return true;
  }
- if(opinion<0&&has(p,'just')&&num(p.wealth)>=25){p.wealth-=25;target.wealth=num(target.wealth)+25;relation(g,p,target,20);stress(p,-5);stress(target,-5);note(g,p,p.name+' reconciled with '+target.name+'.','reconciliation',target.id);return true;}
- if(num(p.wealth)>=35&&opinion<75){transfer(g,p,target,35,p);relation(g,p,target,15);x.influence=cap(x.influence+3,0,100);p.influence=x.influence;complete(g,p,x.agenda,target.id);if(opinion<50&&personalOpinion(g,p.id,target.id)>=50)note(g,p,p.name+' became friends with '+target.name+'.','friendship',target.id);else note(g,p,p.name+' cultivated ties with '+target.name+'.','patronage',target.id);if(head?.id===target.id)loyalty(rows,p,5);return true;}
+ if(opinion<0&&has(p,'just')&&num(p.wealth)>=25){p.wealth-=25;target.wealth=num(target.wealth)+25;relation(g,p,target,20,true);stress(p,-5);stress(target,-5);note(g,p,p.name+' reconciled with '+target.name+'.','reconciliation',target.id);return true;}
+ if(num(p.wealth)>=35&&personalOpinion(g,target.id,p.id)<75){transfer(g,p,target,35,p);relation(g,target,p,15);x.influence=cap(x.influence+3,0,100);p.influence=x.influence;complete(g,p,x.agenda,target.id);if(opinion>=50&&personalOpinion(g,target.id,p.id)>=50)note(g,p,p.name+' became friends with '+target.name+'.','friendship',target.id);else note(g,p,p.name+' cultivated ties with '+target.name+'.','patronage',target.id);if(head?.id===target.id)loyalty(rows,p,5);return true;}
  return false;
 }
 export function tickAgency(g){const root=initAgency(g);if(root.lastTick===g.turn)return;root.lastTick=g.turn;
@@ -775,14 +779,14 @@ export function tickAgency(g){const root=initAgency(g);if(root.lastTick===g.turn
 }
 
 export const PERSONAL_GOALS={wealth:'Build a personal fortune',friend:'Make a close friend',training:'Master a skill',resilience:'Overcome stress'};
-export function personalGoalStatus(g,p){const q=g.agency?.people?.[p.id]?.chosenGoal;if(!q)return null;let progress=0;if(q.kind==='wealth')progress=Math.max(0,num(p.wealth)-q.baseline);else if(q.kind==='friend')progress=live(g,q.target)?.alive?Math.max(0,personalOpinion(g,p.id,q.target)):0;else if(q.kind==='training')progress=num(p.skills?.[q.skill])-q.baseline;else if(q.kind==='resilience')progress=Math.max(0,q.baseline-num(p.civic?.stress));return {...q,label:PERSONAL_GOALS[q.kind],progress:q.status==='completed'?q.required:Math.max(0,Math.min(q.required,progress))};}
+export function personalGoalStatus(g,p){const q=g.agency?.people?.[p.id]?.chosenGoal;if(!q)return null;let progress=0;if(q.kind==='wealth')progress=Math.max(0,num(p.wealth)-q.baseline);else if(q.kind==='friend')progress=live(g,q.target)?.alive?Math.max(0,personalOpinion(g,q.target,p.id)):0;else if(q.kind==='training')progress=num(p.skills?.[q.skill])-q.baseline;else if(q.kind==='resilience')progress=Math.max(0,q.baseline-num(p.civic?.stress));return {...q,label:PERSONAL_GOALS[q.kind],progress:q.status==='completed'?q.required:Math.max(0,Math.min(q.required,progress))};}
 export function playerLifeAction(g,actorId,action,target){const p=live(g,actorId);if(!free(g,p)||!controlled(g,p))return no('Only your living free adult character may act.');const x=record(g,p.id),q=live(g,target);
- if(action==='goal'){if(!Object.hasOwn(PERSONAL_GOALS,target)||x.chosenGoal?.status==='active'||x.goals['player:'+target])return no('Choose a new, uncompleted personal goal.');const base={kind:target,status:'active',started:g.turn};if(target==='wealth')Object.assign(base,{baseline:num(p.wealth),required:100});else if(target==='friend'){const peer=Object.values(g.politics.people).filter(q=>free(g,q)&&q.realm===p.realm&&q.id!==p.id&&personalOpinion(g,p.id,q.id)<50).sort((a,b)=>personalOpinion(g,p.id,b.id)-personalOpinion(g,p.id,a.id)||a.id.localeCompare(b.id))[0];if(!peer)return no('No available new friend.');Object.assign(base,{target:peer.id,required:50});}else if(target==='training'){const skill=Object.keys(p.skills||{}).filter(k=>p.skills[k]<5).sort((a,b)=>p.skills[a]-p.skills[b]||a.localeCompare(b))[0];if(!skill)return no('All skills are mastered.');Object.assign(base,{skill,baseline:p.skills[skill],required:1});}else{if(num(p.civic?.stress)<25)return no('Requires at least 25 stress.');Object.assign(base,{baseline:p.civic.stress,required:25});}x.chosenGoal=base;note(g,p,p.name+' chose '+PERSONAL_GOALS[target]+'.','goal');return ok('Personal goal selected.');}
+ if(action==='goal'){if(!Object.hasOwn(PERSONAL_GOALS,target)||x.chosenGoal?.status==='active'||x.goals['player:'+target])return no('Choose a new, uncompleted personal goal.');const base={kind:target,status:'active',started:g.turn};if(target==='wealth')Object.assign(base,{baseline:num(p.wealth),required:100});else if(target==='friend'){const peer=Object.values(g.politics.people).filter(q=>free(g,q)&&q.realm===p.realm&&q.id!==p.id&&personalOpinion(g,q.id,p.id)<50).sort((a,b)=>personalOpinion(g,b.id,p.id)-personalOpinion(g,a.id,p.id)||a.id.localeCompare(b.id))[0];if(!peer)return no('No available new friend.');Object.assign(base,{target:peer.id,required:50});}else if(target==='training'){const skill=Object.keys(p.skills||{}).filter(k=>p.skills[k]<5).sort((a,b)=>p.skills[a]-p.skills[b]||a.localeCompare(b))[0];if(!skill)return no('All skills are mastered.');Object.assign(base,{skill,baseline:p.skills[skill],required:1});}else{if(num(p.civic?.stress)<25)return no('Requires at least 25 stress.');Object.assign(base,{baseline:p.civic.stress,required:25});}x.chosenGoal=base;note(g,p,p.name+' chose '+PERSONAL_GOALS[target]+'.','goal');return ok('Personal goal selected.');}
  if(action==='abandon'){if(x.chosenGoal?.status!=='active')return no('No active personal goal.');x.chosenGoal.status='abandoned';return ok('Personal goal abandoned.');}
  if(g.turn-(x.lastPlayerAction??-120)<6)return no('Personal actions require six months between uses.');
  if(action==='train'){if(!Object.hasOwn(p.skills||{},target)||p.skills[target]>=5||p.wealth<60)return no('Choose an unmastered skill and have 60 personal gold.');p.wealth-=60;p.skills[target]++;note(g,p,p.name+' trained in '+target+'.','training');}
  else if(action==='rest'){if(p.wealth<30||num(p.civic?.stress)<10)return no('Requires 30 personal gold and at least 10 stress.');p.wealth-=30;stress(p,-25);note(g,p,p.name+' rested and recovered.','recovery');}
- else if(action==='befriend'||action==='reconcile'){if(!canInteract(g,p,q)||q.realm!==p.realm||p.wealth<35)return no('Requires a free adult local character, 35 personal gold and available contact.');transfer(g,p,q,35,p);relation(g,p,q,action==='reconcile'?25:18);stress(p,-3);note(g,p,p.name+' renewed ties with '+q.name+'.','friendship',q.id);}
+ else if(action==='befriend'||action==='reconcile'){if(!canInteract(g,p,q)||q.realm!==p.realm||p.wealth<35)return no('Requires a free adult local character, 35 personal gold and available contact.');transfer(g,p,q,35,p);relation(g,q,p,action==='reconcile'?25:18,action==='reconcile');stress(p,-3);note(g,p,p.name+' renewed ties with '+q.name+'.','friendship',q.id);}
  else return no('Unknown personal action.');x.lastPlayerAction=g.turn;return ok('Personal action completed.');}
 function reviewChosenGoal(g,p){const x=record(g,p.id),q=personalGoalStatus(g,p);if(!q||q.status!=='active')return;if(q.kind==='friend'&&!live(g,q.target)?.alive){x.chosenGoal.status='failed';return;}if(q.progress>=q.required){x.chosenGoal.status='completed';x.chosenGoal.ended=g.turn;x.goals['player:'+q.kind]=1;x.influence=cap(x.influence+8,0,100);stress(p,-8);note(g,p,p.name+' fulfilled '+q.label+'.','goal',q.target||null);}}
 export function personalPoliticalSupport(g,person,liege){const a=g.agency?.people?.[person]?.bonds?.[liege];return a?cap((num(a.trust)-num(a.grievance))*.08,-8,8):0;}

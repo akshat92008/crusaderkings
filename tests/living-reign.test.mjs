@@ -294,3 +294,79 @@ test('ignoring an inherited pledge settles it once at the one-year deadline',()=
  g.turn++;advanceReign(g);
  assert.equal(row.history.length,1);
 });
+
+import {personalOpinion,relationshipList,vassalOpinionBreakdown,chronicleAction} from '../src/chronicle-systems.js';
+import {councilVotes} from '../src/political-conflict.js';
+import {characterInteraction,syncCharacterRelationships,characterLifeView} from '../src/character-agency.js';
+
+function opinionCase(){
+ const g=game(),court=g.politics.realms[g.player],r=court.ruler,v=court.council.steward;
+ const key=[r,v].sort().join('|');
+ delete g.chronicles.relationships[key];
+ return {g,r,v,key};
+}
+test('one-sided admiration and hostility stay independent in both views and after loading',()=>{
+ const {g,r,v}=opinionCase();
+ changeOpinion(g,v,r,125);
+ changeOpinion(g,r,v,-80);
+ syncCharacterRelationships(g);
+ assert.deepEqual([personalOpinion(g,v,r),personalOpinion(g,r,v)],[100,-80]);
+ assert.ok(g.politics.people[v].friends.includes(r));
+ assert.ok(!g.politics.people[r].friends.includes(v));
+ assert.ok(g.politics.people[r].rivals.includes(v));
+ assert.ok(!g.politics.people[v].rivals.includes(r));
+ const restored=restoreGame(snapshot(g),world);
+ const view=relationshipList(restored,g.player).find(x=>x.other===v);
+ assert.deepEqual([view.opinion,view.reverseOpinion,view.kind],[-80,100,'rival']);
+ const other=characterLifeView(restored,v).relations.find(x=>x.other===r);
+ assert.deepEqual([other.opinion,other.reverseOpinion,other.kind],[100,-80,'friend']);
+ assert.equal(changeOpinion(g,r,v,NaN),false);
+ assert.equal(changeOpinion(g,r,r,20),false);
+});
+
+test('legacy pairs retain their old value in both directions until independently changed',()=>{
+ for(const first of [true,false]){
+  const {g,r,v,key}=opinionCase();
+  g.chronicles.relationships[key]={a:r,b:v,opinion:40,kind:'acquaintance',last:-120};
+  const restored=restoreGame(snapshot(g),world);
+  assert.equal(personalOpinion(restored,v,r),40);
+  const [a,b]=first?[r,v]:[v,r];
+  changeOpinion(restored,a,b,-40);
+  const again=restoreGame(snapshot(restored),world);
+  assert.deepEqual([personalOpinion(again,a,b),personalOpinion(again,b,a)],[0,40]);
+ }
+});
+
+test('a gift changes the recipient and the shared interaction interval survives a zero-score save',()=>{
+ const {g,r,v}=opinionCase();
+ g.politics.people[r].wealth=100;
+ assert.ok(characterInteraction(g,g.player,v,'personal-gift').ok);
+ assert.deepEqual([personalOpinion(g,r,v),personalOpinion(g,v,r)],[0,16]);
+ changeOpinion(g,v,r,-16);
+ const restored=restoreGame(snapshot(g),world);
+ assert.equal(chronicleAction(restored,world,'befriend',v).ok,false);
+ restored.turn+=12;
+ assert.ok(chronicleAction(restored,world,'befriend',v).ok);
+ assert.deepEqual([personalOpinion(restored,r,v),personalOpinion(restored,v,r)],[0,25]);
+});
+
+test('steward votes from personal opinion and grievances, independently of royal affection',()=>{
+ const {g,r,v}=opinionCase();
+ const people=g.politics.people;
+ for(const id of [r,v]) people[id].traits=[];
+ Object.assign(g.factions[g.player],{legitimacy:50,stability:50});
+ const estate=Object.values(g.politics.holdings).find(h=>h.realm===g.player);
+ Object.assign(estate,{lord:v,tax:0,levy:1,autonomy:1});
+ const vote=()=>councilVotes(g,g.player).find(x=>x.id===v);
+ changeOpinion(g,v,r,20);
+ const first=vote();
+ assert.equal(first.yes,true);
+ changeOpinion(g,r,v,95);
+ assert.deepEqual(vote(),first);
+ Object.assign(estate,{tax:2,levy:2,autonomy:0});
+ recordGrievance(g,v,r,'lost estate',60);
+ assert.equal(vote().yes,false);
+ assert.ok(vote().reasons.join(' ').includes('lost estate'));
+ assert.ok(vassalOpinionBreakdown(g,g.player,v).total<0);
+ assert.equal(personalOpinion(g,r,v),95);
+});

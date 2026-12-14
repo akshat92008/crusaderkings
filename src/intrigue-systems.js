@@ -83,7 +83,7 @@ function eligibleTarget(g,r,actor,p,kind){
  if(!p||!free(g,p.id))return false;
  if(kind==='protect_ruler'||kind==='counterespionage')return p.id===actor.id;
  if(p.id===actor.id)return false;
- const local=p.realm===r,opinion=personalOpinion(g,actor.id,p.id),landed=local&&localHoldings(g,r,p.id).length>0;
+ const local=p.realm===r,opinion=personalOpinion(g,p.id,actor.id),landed=local&&localHoldings(g,r,p.id).length>0;
  if(kind==='investigate')return !knownSecrets(g,r).some(s=>s.person===p.id&&s.kind!=='contested');
  if(kind==='abduct')return local;
  if(kind==='assassinate')return !local||!!g.feudal?.claimants?.[key(r,p.id)];
@@ -122,9 +122,9 @@ export function plotOdds(g,p){
  const power=agents.reduce((n,id)=>{const c=g.politics.people[id],greedy=c.traits?.includes('greedy')||(c.personality?.greed||0)>=25;return n+(c.skills?.intrigue||1)*3+(greedy?2:0)+(hookStrength(g,p.realm,id)?3:0);},0);
  const guard=g.intrigue?.protected?.[target.id]?.until>g.turn&&['assassinate','abduct'].includes(p.kind)?22:0;
  const security=defense(g,target.realm),category=plotCategory(p.kind),preparation=cap(p.preparation||0,-20,25);
- const chance=category==='personal'?45+effectiveCharacterSkill(g,r,'diplomacy')*6+personalOpinion(g,r.id,target.id)*.25+power*.5+preparation:category==='defensive'?55+effectiveCharacterSkill(g,r,'intrigue')*6+(sp?.skills.intrigue||1)*3+preparation:35+effectiveCharacterSkill(g,r,'intrigue')*5+(sp?.skills.intrigue||1)*3+power-security-guard+courtModifiers(g,p.realm).scheme+roleplayModifiers(g,p.realm).scheme+preparation+(p.kind==='investigate'?18:p.kind==='assassinate'?-12:0);
+ const chance=category==='personal'?45+effectiveCharacterSkill(g,r,'diplomacy')*6+personalOpinion(g,target.id,r.id)*.25+power*.5+preparation:category==='defensive'?55+effectiveCharacterSkill(g,r,'intrigue')*6+(sp?.skills.intrigue||1)*3+preparation:35+effectiveCharacterSkill(g,r,'intrigue')*5+(sp?.skills.intrigue||1)*3+power-security-guard+courtModifiers(g,p.realm).scheme+roleplayModifiers(g,p.realm).scheme+preparation+(p.kind==='investigate'?18:p.kind==='assassinate'?-12:0);
  const approach=SCHEME_APPROACHES[p.approach];
- return {chance:Math.round(cap(chance+(approach?.chance||0)+(category==='hostile'&&leakedOrders(g,p.realm,target.realm)?15:0),8,90)),exposure:Math.round(cap((category==='personal'||category==='defensive'?10+Math.max(0,-personalOpinion(g,r.id,target.id))*.3:20+security+guard*.5+agents.length*5-(sp?.skills.intrigue||1)*4)+(p.discoveredAt!==undefined?15:0)+(approach?.exposure||0),8,85))};
+ return {chance:Math.round(cap(chance+(approach?.chance||0)+(category==='hostile'&&leakedOrders(g,p.realm,target.realm)?15:0),8,90)),exposure:Math.round(cap((category==='personal'||category==='defensive'?10+Math.max(0,-personalOpinion(g,target.id,r.id))*.3:20+security+guard*.5+agents.length*5-(sp?.skills.intrigue||1)*4)+(p.discoveredAt!==undefined?15:0)+(approach?.exposure||0),8,85))};
 }
 function start(g,r,kind,id){const s=initIntrigue(g),f=g.factions[r],d=PLOTS[kind],me=ruler(g,r);const objection=scruple(me,kind);if(objection)return objection;if(!d||!me||isImprisoned(g,me.id)||me.age<18||!land(g,r)||!canStartPlot(g,r,kind)||!plotTargets(g,r,kind).some(p=>p.id===id)||f.treasury<d.cost)return no('Requires an eligible target, adult ruler, funds and an available scheme category.');f.treasury-=d.cost;const pid='p'+s.next++;s.plots[pid]={id:pid,realm:r,actor:me.id,target:id,targetRealm:live(g,id).realm,kind,category:d.category,agents:[],started:g.turn,due:g.turn+d.months,status:'active',spent:d.cost,history:[{turn:g.turn,label:'Scheme begun',cost:d.cost}]};return ok(d.name+' plot begun.');}
 function network(g,r,create=false){
@@ -135,14 +135,14 @@ function network(g,r,create=false){
 export function agentMotive(g,r,id){
  const actor=ruler(g,r),p=free(g,id);if(!actor||!p)return 'Unavailable';
  if(hookStrength(g,r,id))return 'Political leverage';
- const op=personalOpinion(g,actor.id,id);if(op>=40)return 'Personal loyalty';
+ const op=personalOpinion(g,id,actor.id);if(op>=40)return 'Personal loyalty';
  if(p.traits?.includes('greedy')||p.wealth<60)return 'Financial interest';
  if(p.traits?.includes('ambitious'))return 'Political ambition';
  return 'Court service';
 }
 export function networkView(g,r){
  const me=ruler(g,r),members=Object.entries(network(g,r)).filter(([id])=>free(g,id)?.realm===r).map(([id,x])=>({id,name:live(g,id).name,motive:agentMotive(g,r,id),joined:x.joined}));
- const candidates=me?Object.values(g.politics.people).filter(p=>p.id!==me.id&&free(g,p.id)?.realm===r&&!network(g,r)[p.id]&&((p.skills?.intrigue??0)>=2||hookStrength(g,r,p.id))&&(personalOpinion(g,me.id,p.id)>=-10||hookStrength(g,r,p.id))).sort((a,b)=>(b.skills?.intrigue??0)-(a.skills?.intrigue??0)||a.id.localeCompare(b.id)):[];
+ const candidates=me?Object.values(g.politics.people).filter(p=>p.id!==me.id&&free(g,p.id)?.realm===r&&!network(g,r)[p.id]&&((p.skills?.intrigue??0)>=2||hookStrength(g,r,p.id))&&(personalOpinion(g,p.id,me.id)>=-10||hookStrength(g,r,p.id))).sort((a,b)=>(b.skills?.intrigue??0)-(a.skills?.intrigue??0)||a.id.localeCompare(b.id)):[];
  return {members,candidates,canRecruit:members.length<6&&(g.factions[r]?.treasury??0)>=80};
 }
 function addNetworkAgent(g,r,id){
@@ -158,7 +158,7 @@ export function agentOptions(g,p){
   const local=c.realm===p.realm,foreignContact=net[c.id]?.foreign&&c.realm===p.targetRealm;
   if(!local&&!foreignContact)return false;
   if((p.agents||[]).includes(c.id)||Object.values(g.intrigue?.plots||{}).some(other=>other.id!==p.id&&other.status==='active'&&(other.agents||[]).includes(c.id)))return false;
-  const op=personalOpinion(g,r.id,c.id),greedy=c.traits?.includes('greedy')||(c.personality?.greed||0)>=25;
+  const op=personalOpinion(g,c.id,r.id),greedy=c.traits?.includes('greedy')||(c.personality?.greed||0)>=25;
   return op>=-20||!!hookStrength(g,p.realm,c.id)||(greedy&&op>=-55);
  });
 }
@@ -178,7 +178,7 @@ function disrupt(g,r,p){
  g.intrigue.thwarted??={};g.intrigue.thwarted[r]=(g.intrigue.thwarted[r]||0)+1;
  note(g,r,'Counterintelligence disrupted a discovered political scheme.');return ok('Disruption completed.');
 }
-function recruit(g,p,id){const f=g.factions[p.realm],cand=agentOptions(g,p).find(c=>c.id===id);const greedy=cand&&(cand.traits?.includes('greedy')||(cand.personality?.greed||0)>=25)&&personalOpinion(g,ruler(g,p.realm)?.id,cand.id)<-20;const cost=greedy?85:60;if(p.agents.length>=3||!cand||f.treasury<cost)return no('Requires an available court agent, '+cost+' gold and a free agent slot.');f.treasury-=cost;if(greedy)cand.wealth=(cand.wealth||0)+25;plotExpense(g,p,cost,'Agent recruited: '+(cand.name||id));p.agents.push(id);return ok('Agent recruited.');}
+function recruit(g,p,id){const f=g.factions[p.realm],cand=agentOptions(g,p).find(c=>c.id===id);const greedy=cand&&(cand.traits?.includes('greedy')||(cand.personality?.greed||0)>=25)&&personalOpinion(g,cand.id,ruler(g,p.realm)?.id)<-20;const cost=greedy?85:60;if(p.agents.length>=3||!cand||f.treasury<cost)return no('Requires an available court agent, '+cost+' gold and a free agent slot.');f.treasury-=cost;if(greedy)cand.wealth=(cand.wealth||0)+25;plotExpense(g,p,cost,'Agent recruited: '+(cand.name||id));p.agents.push(id);return ok('Agent recruited.');}
 function generateSecret(g,r,target){const s=g.intrigue;let secret=Object.values(s.secrets).find(x=>x.person===target.id&&!x.exposed&&x.kind!=='contested');if(!secret){const kinds=Object.keys(SECRETS).filter(k=>k!=='contested'),kind=kinds[Math.floor(random(s)*kinds.length)],id='s'+s.next++;secret=s.secrets[id]={id,person:target.id,kind,known:[],created:g.turn,exposed:false};}if(!secret.known.includes(r))secret.known.push(r);return secret;}
 function expose(g,r,s){const p=live(g,s.person);if(!p||s.exposed||!s.known.includes(r))return no('No known unexposed secret.');if(s.kind==='contested'){s.exposed=true;s.exposedTurn=g.turn;const accuser=g.factions[r];if(defense(g,p.realm)>=30){accuser.legitimacy=cap(accuser.legitimacy-8,0,100);note(g,r,'The contested allegation was publicly rejected.');return ok('Allegation rejected.');}const target=g.factions[p.realm];target.legitimacy=cap(target.legitimacy-5,0,100);note(g,r,'The contested allegation damaged the rival court’s standing.');return ok('Contested allegation publicized.');}s.exposed=true;s.exposedTurn=g.turn;for(const [id,h] of Object.entries(g.intrigue.hooks))if(h.secret===s.id)delete g.intrigue.hooks[id];p.memories.push('Secret exposed in '+g.year);const f=g.factions[p.realm];const sev=SECRETS[s.kind]?.severity||2;if(s.kind==='heresy'){p.traits??=[];if(!p.traits.includes('heretical'))p.traits.push('heretical');}if(ruler(g,p.realm)?.id===p.id){f.legitimacy=cap(f.legitimacy-8*sev,0,100);}else for(const v of Object.values(g.politics.holdings))if(v.lord===p.id){v.leverageUntil=Math.max(v.leverageUntil||0,g.turn+36);v.loyalty=cap(v.loyalty-8,0,100);}note(g,r,'A secret ('+(SECRETS[s.kind]?.name||s.kind)+') concerning '+p.name+' was exposed.');return ok('Secret revealed.');}
 function blackmail(g,r,s){const p=free(g,s.person);if(!p||s.kind==='contested'||s.exposed||!s.known.includes(r)||s.usedBy?.includes(r)||hookStrength(g,r,p.id))return no('Requires a known secret and no active hook.');(s.usedBy??=[]).push(r);const sev=SECRETS[s.kind]?.severity||2,tier=sev>=3?'strong':'weak';g.intrigue.hooks[key(r,p.id)]={realm:r,person:p.id,secret:s.id,kind:s.kind,strength:sev,tier,expires:g.turn+36};const me=ruler(g,r);if(me)actAgainstNatureStress(g,me.id,'extort',`blackmailing ${p.name}`);return ok((tier==='strong'?'Strong':'Weak')+' hook obtained over '+p.name+' for three years.');}
@@ -244,7 +244,7 @@ function finish(g,world,p,removeCharacter){const s=g.intrigue,target=free(g,p.ta
  const odds=plotOdds(g,p),success=random(s)*100<odds.chance,exposed=random(s)*100<odds.exposure||p.discoveredAt!==undefined,suspected=exposed||p.discoveredAt!==undefined||odds.exposure>=35;p.status=success?'succeeded':'failed';p.ended=g.turn;p.exposed=exposed;
  const kinSnapshot=p.kind==='assassinate'?[...new Set([target.spouse,...(target.spouses||[]),...(target.children||[]),...(target.parents||[]),...Object.values(g.politics?.people||{}).filter(x=>x?.alive&&x.id!==target.id&&(x.parents||[]).some(pid=>(target.parents||[]).includes(pid))).map(x=>x.id)].filter(id=>id&&id!==actor.id&&live(g,id)))]:[];
  if(success){if(p.kind==='investigate'){generateSecret(g,p.realm,target);}else if(p.kind==='discredit'){const f=g.factions[target.realm];if(ruler(g,target.realm)?.id===target.id)f.legitimacy=cap(f.legitimacy-15,0,100);else for(const v of Object.values(g.politics.holdings))if(v.lord===target.id)v.loyalty=cap(v.loyalty-15,0,100);target.memories.push('Public scandal in '+g.year);}else if(p.kind==='abduct'){if(!capturePrisoner(g,p.realm,target.id,'political plot'))p.status='failed';}else if(p.kind==='assassinate'){const wasRuler=ruler(g,target.realm)?.id===target.id;target.deathReason='assassinated';if(!removeCharacter(g,world,target.id)){p.status='failed';}else{target.alive=false;rememberBereavement(g,target,kinSnapshot);if(suspected){for(const kid of kinSnapshot){recordGrievance(g,kid,actor.id,'assassinated kin',60,{permanent:true});if(g.chronicles)changeOpinion(g,kid,actor.id,-50);for(const [,vh] of Object.entries(g.politics?.holdings||{}))if(vh.lord===kid)vh.loyalty=cap((vh.loyalty||50)-25,0,100);}note(g,target.realm,'Kin of '+target.name+' suspected '+actor.name+' in the assassination.');}if(wasRuler){if(g.chronicles?.realms?.[target.realm])g.chronicles.realms[target.realm].successionAt=g.turn;const tf=g.factions?.[target.realm],af=g.factions?.[p.realm];if(tf){tf.legitimacy=cap((tf.legitimacy||50)-10,0,100);tf.stability=cap((tf.stability||50)-6,0,100);}if(suspected&&target.realm!==p.realm&&tf&&af){af.relations[target.realm]=cap((af.relations[target.realm]||0)-30,-100,100);tf.relations[p.realm]=cap((tf.relations[p.realm]||0)-30,-100,100);if(exposed&&['alliance','marriage'].includes(tf.treaties?.[p.realm])){delete tf.treaties[p.realm];delete af.treaties[target.realm];note(g,target.realm,'Diplomatic ties collapsed after the assassination of our sovereign.');}}}}}else applyNewOutcome(g,p,actor,target);}
- if(exposed&&p.autonomous&&plotCategory(p.kind)!=='personal'){actor.wealth=Math.max(0,(actor.wealth||0)-10);if(target.alive){if(g.chronicles)changeOpinion(g,actor.id,target.id,-10);(target.grievances??=[]).unshift({against:actor.id,reason:'exposed '+p.kind,severity:30,turn:g.turn});}}else if(exposed&&plotCategory(p.kind)!=='personal'&&plotCategory(p.kind)!=='defensive'){const f=g.factions[p.realm];f.legitimacy=cap(f.legitimacy-7,0,100);if(target.alive){if(g.chronicles)changeOpinion(g,actor.id,target.id,-20);(target.grievances??=[]).unshift({against:actor.id,reason:'exposed '+p.kind,severity:35,turn:g.turn});}if(target.realm!==p.realm){f.relations[target.realm]=cap((f.relations[target.realm]||0)-35,-100,100);const other=g.factions[target.realm];other.relations[p.realm]=cap((other.relations[p.realm]||0)-35,-100,100);if((f.relations[target.realm]||0)<-20&&['alliance','non_aggression'].includes(other.treaties?.[p.realm])){delete other.treaties[p.realm];delete f.treaties[target.realm];}}note(g,target.realm,'A political plot from '+f.name+' was exposed.');}
+ if(exposed&&p.autonomous&&plotCategory(p.kind)!=='personal'){actor.wealth=Math.max(0,(actor.wealth||0)-10);if(target.alive){if(g.chronicles)changeOpinion(g,target.id,actor.id,-10);(target.grievances??=[]).unshift({against:actor.id,reason:'exposed '+p.kind,severity:30,turn:g.turn});}}else if(exposed&&plotCategory(p.kind)!=='personal'&&plotCategory(p.kind)!=='defensive'){const f=g.factions[p.realm];f.legitimacy=cap(f.legitimacy-7,0,100);if(target.alive){if(g.chronicles)changeOpinion(g,target.id,actor.id,-20);(target.grievances??=[]).unshift({against:actor.id,reason:'exposed '+p.kind,severity:35,turn:g.turn});}if(target.realm!==p.realm){f.relations[target.realm]=cap((f.relations[target.realm]||0)-35,-100,100);const other=g.factions[target.realm];other.relations[p.realm]=cap((other.relations[p.realm]||0)-35,-100,100);if((f.relations[target.realm]||0)<-20&&['alliance','non_aggression'].includes(other.treaties?.[p.realm])){delete other.treaties[p.realm];delete f.treaties[target.realm];}}note(g,target.realm,'A political plot from '+f.name+' was exposed.');}
  if(exposed&&['assassinate','abduct'].includes(p.kind)&&actor.alive){
   if(actor.realm===p.targetRealm&&target.id===ruler(g,p.targetRealm)?.id&&actor.id!==target.id){
    capturePrisoner(g,p.targetRealm,actor.id,'exposed '+p.kind+' treason');
@@ -255,11 +255,14 @@ function finish(g,world,p,removeCharacter){const s=g.intrigue,target=free(g,p.ta
    recordGrievance(g,target.id,actor.id,'exposed '+p.kind+' plot',55,{permanent:true});
   }
  }
- if(!success&&plotCategory(p.kind)==='personal'&&g.chronicles)changeOpinion(g,actor.id,target.id,-5);
+ if(!success&&plotCategory(p.kind)==='personal'&&g.chronicles)changeOpinion(g,target.id,actor.id,-5);
  saveSchemeOutcome(g,p);note(g,p.realm,PLOTS[p.kind].name+' against '+target.name+': '+p.status+(exposed?' (exposed).':'.'));}
 function applyNewOutcome(g,p,actor,target){
  const kind=p.kind,relationship={sway:22,befriend:35,reconcile:30,patronage:28,courtship:25,seduce:30,influence:24,claimant:20,support_claimant:24,faction:18,undermine:-18,blackmail:-20,expose_corruption:-18}[kind];
- if(relationship&&g.chronicles)changeOpinion(g,actor.id,target.id,relationship);
+ if(relationship&&g.chronicles){
+  changeOpinion(g,target.id,actor.id,relationship);
+  if(kind==='reconcile')changeOpinion(g,actor.id,target.id,relationship);
+ }
  target.memories??=[];target.memories.push(PLOTS[kind].name+' involving '+(actor.name||actor.id)+' in '+g.year+'.');
  if(kind==='patronage')target.wealth=(target.wealth||0)+60;
  if(kind==='seduce'){actor.lovers??=[];target.lovers??=[];if(!actor.lovers.includes(target.id))actor.lovers.push(target.id);if(!target.lovers.includes(actor.id))target.lovers.push(actor.id);}

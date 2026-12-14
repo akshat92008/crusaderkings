@@ -915,9 +915,8 @@ export function snapshot(g){
   const ppl=g.politics?.people||{};
   for(const [rk,rv] of Object.entries(g.chronicles.relationships)){
    if(!rv||!ppl[rv.a]?.alive||!ppl[rv.b]?.alive)continue;
-   const involvesPlayer=ppl[rv.a].realm===g.player||ppl[rv.b].realm===g.player;
-   if(!involvesPlayer&&Math.abs(rv.opinion||0)<15&&rv.kind==='acquaintance')continue;
-   if(rv.opinion===0&&rv.kind==='acquaintance')continue;
+   // Even small scores can decide a close election. Keep both opinions and active cooldowns.
+   if(!rv.opinion&&!rv.reverseOpinion&&g.turn-(rv.last??-120)>=12)continue;
    rels[rk]=rv;
   }
   shallow.chronicles={...g.chronicles,relationships:rels,history:(g.chronicles.history||[]).slice(0,90)};

@@ -6,7 +6,7 @@ const num=n=>Number.isFinite(n)?n:0;
 const free=(g,p)=>p?.alive&&g.feudal?.prisoners?.[p.id]?.status!=='held';
 const byAge=(a,b)=>b.age-a.age||a.id.localeCompare(b.id);
 const children=(g,p)=>[...new Set(p?.children||[])].map(id=>g.politics.people[id]).filter(Boolean);
-const opinion=(g,a,b)=>num(g.chronicles?.relationships?.[[a,b].sort().join('|')]?.opinion);
+import {personalOpinion as opinion} from './opinions.js';
 
 export const GENDER_LAWS={
  equal:'Equal inheritance',

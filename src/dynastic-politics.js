@@ -362,7 +362,7 @@ function changeCrownExclusion(g,id,exclude){
  setCrownExclusion(target,realm,exclude);
  target.disinherited=exclude;
  if(exclude&&s.nominee===id)delete s.nominee;
- changeOpinion(g,r.id,id,exclude?-35:20);
+ changeOpinion(g,id,r.id,exclude?-35:20);
  const message=target.name+(exclude?' was excluded from crown succession.':' regained crown succession rights.');
  target.memories=[...target.memories,g.year+': '+message].slice(-30);
  sync(g,realm);log(g,message);
@@ -1073,7 +1073,7 @@ export function tickPolitics(g,world){
    if(v.lord===p.realms[v.realm].ruler){v.loyalty=100;continue;}
    const crisisPenalty=p.realms[v.realm]?.claimantCrisis?.active?-8:0;
    const deepOpinionBonus=deepBonuses[v.realm]||0;
-   const target=clamp(55+(f.legitimacy-50)*.4+(f.stability-50)*.25-(v.tax-1)*15-(v.levy-1)*10+(v.autonomy-1)*10+(v.exemptions?.tax?6:0)+(v.exemptions?.levy?6:0)-(lord.traits.includes('ambitious')?12:0)+personalOpinion(g,p.realms[v.realm].ruler,lord.id)*.20+personalPoliticalSupport(g,lord.id,p.realms[v.realm].ruler)+regionalLoyalty(g,id)+authorityModifiers(g,v.realm,estates[v.realm]).loyalty-(estates[v.realm]?.byLord[v.lord]?.grievance||0)+crisisPenalty+deepOpinionBonus,0,100);
+   const target=clamp(55+(f.legitimacy-50)*.4+(f.stability-50)*.25-(v.tax-1)*15-(v.levy-1)*10+(v.autonomy-1)*10+(v.exemptions?.tax?6:0)+(v.exemptions?.levy?6:0)-(lord.traits.includes('ambitious')?12:0)+personalOpinion(g,lord.id,p.realms[v.realm].ruler)*.20+personalPoliticalSupport(g,lord.id,p.realms[v.realm].ruler)+regionalLoyalty(g,id)+authorityModifiers(g,v.realm,estates[v.realm]).loyalty-(estates[v.realm]?.byLord[v.lord]?.grievance||0)+crisisPenalty+deepOpinionBonus,0,100);
    v.loyalty=clamp(v.loyalty+clamp(target-v.loyalty,-4,4),0,100);
    creditEstateIncome(g,id,Math.max(0,Math.round(g.provinces[id].development*(3-v.tax))),hierarchies[v.realm]);
    if(!humanControlsRealm(g,v.realm)&&v.loyalty<20&&v.autonomy===2&&f.treasury<150&&!v.exemptions?.levy)estateExemptionAction(g,v.realm,id,'levy',true,true);

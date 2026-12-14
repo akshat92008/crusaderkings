@@ -1,7 +1,7 @@
 import {advancePledges,seekPledge,pledgeView} from './estate-pledges.js';
 import {advanceRedress,redressHearing} from './court-redress.js';
 import {recordGrievance,recordLifeEvent} from './character-agency.js';
-import {changeOpinion, personalOpinion} from './chronicle-systems.js';
+import {changeOpinion, changeMutualOpinion, personalOpinion} from './chronicle-systems.js';
 import {successionCandidates} from './succession-systems.js';
 import {humanControlsRealm} from './player-career.js';
 
@@ -340,8 +340,7 @@ export function reignPanel(g,esc) {
     '" data-ruler="'+esc(s.ruler)+'" '+(cost > 0 && g.factions[g.player].treasury < cost ? 'disabled' : '')+'>'+esc(label)+'</button>').join('');
   const waiting = s.nextAudience > g.turn;
   const members = audiences(g,s).map(({role,person,value,choices}) =>
-    '<details><summary>'+esc(person.name)+' · '+role+' · '+value+
-    (value >= 50 ? ' · Friend' : value <= -50 ? ' · Rival' : '')+'</summary>'+
+    '<details><summary>'+esc(person.name)+' · '+role+' · Their opinion of you '+value+' · Your opinion of them '+personalOpinion(g,s.ruler,person.id)+'</summary>'+
     esc(person.traits.join(' · '))+(g.agency?.people?.[person.id]?.agenda ?
       '<p>Personal agenda · '+esc(g.agency.people[person.id].agenda)+'</p>' : '')+(waiting ? '' : buttons(choices,person.id))+'</details>').join('');
   const moods = Object.entries(g.causalPolitics.realms[g.player].blocs).map(([name,b]) =>
@@ -463,11 +462,11 @@ function hearing(g,s) {
       c.due=g.turn+36;
       changeOpinion(g,id,s.ruler,30);
       changeOpinion(g,c.pair[1].id,s.ruler,-30);
-      changeOpinion(g,a.id,b.id,-40);
+      changeMutualOpinion(g,a.id,b.id,-40);
       mood(g,bids[role][0],12);
       recordLifeEvent(g,people[c.pair[1].id],'court-grant',people[id],people[id].name+' won the grant over '+people[c.pair[1].id].name+'.');
     }]),[token+'share','Fund both · 170 gold, mutual opinion +25',170,()=>{
-      changeOpinion(g,a.id,b.id,25);
+      changeMutualOpinion(g,a.id,b.id,25);
       closeCase(g,s,row,a.name+' and '+b.name+' shared the grant.');
     }]]
   };
@@ -497,7 +496,7 @@ function hearing(g,s) {
         closeCase(g,s,row,b.name+' overturned the award to '+a.name+' ('+c.crisis+').');
       }],
       [token+'reconcile','Broker peace · mutual opinion +60, '+second+' +10 · '+cost+' gold',cost,()=>{
-        changeOpinion(g,a.id,b.id,60); mood(g,second,10);
+        changeMutualOpinion(g,a.id,b.id,60); mood(g,second,10);
         closeCase(g,s,row,a.name+' and '+b.name+' reconciled after the '+c.crisis+' hearing.');
       }]
     ]

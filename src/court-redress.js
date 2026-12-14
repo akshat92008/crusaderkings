@@ -53,6 +53,7 @@ function resolve(g,s,row,kind) {
     if (bond) bond.grievance=Math.max(0,bond.grievance-grievance.severity);
     if (kind==='compensate') a.wealth=(a.wealth||0)+c.price;
     changeOpinion(g,a.id,b.id,kind==='mediate'?40:20);
+    if(kind==='mediate')changeOpinion(g,b.id,a.id,40);
     if (b.id!==s.ruler) changeOpinion(g,a.id,s.ruler,15);
     loyalty(g,a,10);
     result=kind==='mediate'?'a family settlement':'restitution of '+c.price+' gold';
