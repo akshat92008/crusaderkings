@@ -1,3 +1,4 @@
+import {claimantSupport} from './claimant-support.js';
 import {rememberWrong,pruneFeuds,feudStrength,reviewAmbition} from './family-legacies.js';
 import {activeCompact,coalitionPartner,householdPlan,reviewCompacts} from './household-plans.js';
 import {opinionsOf,opinionFrom} from './opinions.js';
@@ -562,6 +563,9 @@ export function evolveCharacterTraits(g,p,milestone=null){
  return added;
 }
 
+function preferredClaim(g,realm,estate){
+ return claimantSupport(g,realm,estate)[0]?.claimant||null;
+}
 export function factionCandidates(g,realm){
  const s=g.politics?.realms?.[realm],headId=s?.ruler;
  const people=Object.values(g.politics?.people||{}).filter(p=>free(g,p)&&p.realm===realm&&p.id!==headId);
@@ -574,7 +578,7 @@ export function factionCandidates(g,realm){
   const minLoy=est.length?Math.min(...est.map(([,h])=>h.loyalty??50)):50;
   if(severe.length||minLoy<45){
    const score=(severe[0]?.severity||0)+(100-minLoy)*0.6+Math.max(0,-op)*0.5;
-   out.push({person:p.id,name:p.name||p.id,holdings:est.map(([id])=>id),severeGrievance:severe[0]||null,minLoyalty:minLoy,opinion:op,score:Math.round(score),preferredKind:claimantCandidates(g,realm).length?'claimant':'liberty'});
+   out.push({person:p.id,name:p.name||p.id,holdings:est.map(([id])=>id),severeGrievance:severe[0]||null,minLoyalty:minLoy,opinion:op,score:Math.round(score),preferredClaimant:preferredClaim(g,realm,est),preferredKind:preferredClaim(g,realm,est)?'claimant':'liberty'});
   }
  }
  return out.sort((a,b)=>b.score-a.score||a.person.localeCompare(b.person));
@@ -614,7 +618,7 @@ function advancePersonal(g,p,peers,rows,council,head){
    loyalty(rows,p,-14);
    const realmStab=num(g.factions?.[r]?.stability??60);
    if(realmStab<75||g.turn-(severeGrievance.turn??g.turn)>=3||severeGrievance.severity>=55){
-    const existing=Object.values(g.conflict?.factions||{}).find(fx=>fx.realm===r&&ACTIVE_FACTION_STATUSES.includes(fx.status)&&['claimant','liberty','noble'].includes(fx.kind));
+    const existing=Object.values(g.conflict?.factions||{}).find(fx=>fx.realm===r&&ACTIVE_FACTION_STATUSES.includes(fx.status)&&['claimant','liberty','noble'].includes(fx.kind)&&fx.status!=='civil war'&&(fx.kind!=='claimant'||fx.claimant===preferredClaim(g,r,estate)));
     if(existing){
      for(const [pid] of estate)joinFaction(g,existing.id,pid);
      existing.pressure=cap((existing.pressure||15)+15,0,100);
@@ -630,9 +634,9 @@ function advancePersonal(g,p,peers,rows,council,head){
       claimants=claimantCandidates(g,r);
      }
     }
-    const claimantId=claimants[0]?.person||null;
+    const claimantId=preferredClaim(g,r,estate);
     const kind=claimantId?'claimant':'liberty';
-    const members=[...estate.map(([pid])=>pid),...(ally?localEstate(g,rows,ally).map(([pid])=>pid):[])];
+    const members=[...estate.map(([pid])=>pid),...(ally&&(!claimantId||preferredClaim(g,r,localEstate(g,rows,ally))===claimantId)?localEstate(g,rows,ally).map(([pid])=>pid):[])];
     const fx=createFaction(g,null,r,kind,members,{leader:p.id,claimant:claimantId,pressure:35});
     if(fx){
      note(g,p,p.name+' launched a '+kind+' faction against '+head.name+' ('+severeGrievance.reason+').','faction',head.id);
@@ -660,7 +664,7 @@ function advancePersonal(g,p,peers,rows,council,head){
  // Ambitious adult claimants exploit child regencies or weak legitimacy by rallying disaffected lords.
  const hasClaim=claimantCandidates(g,r).some(cl=>cl.person===p.id);
  if(head&&head.id!==p.id&&!(p.noRebelUntil>g.turn)&&hasClaim&&(head.age<18||num(g.factions?.[r]?.legitimacy)<55)&&(has(p,'ambitious')||(p.personality?.boldness||0)>=50)&&(personalOpinion(g,p.id,head.id)<15)){
-  const allyLord=coalitionPartner(g,p,peers,rows,head,{landed:true,available:q=>canInteract(g,p,q)});
+  const allyLord=coalitionPartner(g,p,peers,rows,head,{landed:true,available:q=>canInteract(g,p,q)&&preferredClaim(g,r,localEstate(g,rows,q))===p.id});
   if(allyLord){
    relation(g,p,allyLord,15,true);
    const allyEst=localEstate(g,rows,allyLord).map(([pid])=>pid);
@@ -692,7 +696,7 @@ function advancePersonal(g,p,peers,rows,council,head){
   }else if(stage==='recruiting'){
    x.conspiracy.allies=x.conspiracy.allies.filter(id=>{
     const q=live(g,id);
-    return q&&coalitionPartner(g,p,[q],rows,head);
+    return q&&(!hasClaimNow||!rows.has(id)||preferredClaim(g,r,localEstate(g,rows,q))===p.id)&&coalitionPartner(g,p,[q],rows,head);
    });
    if(!x.conspiracy.allies.length||p.noRebelUntil>g.turn){delete x.conspiracy;return false;}
    const factionMembers=[...estate.map(([pid])=>pid),...x.conspiracy.allies.flatMap(aid=>localEstate(g,rows,live(g,aid)).map(([pid])=>pid))];

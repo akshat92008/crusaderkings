@@ -15,8 +15,15 @@ with sync_playwright() as pw:
             page.locator(f'[data-order="{k}"]').first.click()
         def chapter(k):
             return page.locator(f'[data-action="deccan"][data-type="{k}"]')
+        page.on("dialog", lambda dialog: dialog.accept())
+        seed = "951" if width == 1280 else "0"
+        page.fill("#campaign-seed", seed)
+        order("restart")
+        assert "Seed " + seed in page.locator("#stats").inner_text()
         chapter(route).click()
         for _ in range(24):
+            if chapter(route).count():
+                chapter(route).click()
             if chapter("review").count():
                 chapter("review").click()
             if chapter("build").count():
@@ -24,11 +31,14 @@ with sync_playwright() as pw:
             if chapter("charter").count():
                 break
             order("advance")
+        assert chapter("charter").count(), page.locator("body").inner_text()[:1600]
         chapter("charter").click()
+        before = page.locator("#stats").inner_text()
         order("save")
         assert "Saved" in page.locator("#note").inner_text()
         order("advance")
         order("load")
+        assert before == page.locator("#stats").inner_text()
         assert "restored" in page.locator("#note").inner_text()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         order("infantry")
@@ -39,7 +49,6 @@ with sync_playwright() as pw:
         assert not chapter("relief").count()
         assert not errors, errors
         print(width, route, page.locator("#note").inner_text())
-        page.on("dialog", lambda dialog: dialog.accept())
         for realm in ["ming", "france", "ottomans", "accession"]:
             page.select_option("#choice",realm)
             order("restart")

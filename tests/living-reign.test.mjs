@@ -616,3 +616,13 @@ test('seeded saves match uninterrupted play every month including births and mem
   }
  }
 });
+
+import {factionCandidates as projectedFactions} from '../src/character-agency.js';
+test('a grievance uses the same preferred heir in faction planning and court projections',()=>{
+ const {g,p,z,realm,head}=disputedCrown();
+ recordGrievance(g,p.id,head.id,'lost estate',60);
+ const plan=projectedFactions(g,realm).find(row=>row.person===p.id);
+ assert.equal(plan.preferredClaimant,z.id);
+ assert.equal(plan.preferredKind,'claimant');
+ assert.ok(reignPanel(g,String).includes(p.name+' would back '+z.name));
+});
