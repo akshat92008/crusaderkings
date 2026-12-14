@@ -1,4 +1,5 @@
-import {recordLifeEvent} from './character-agency.js';
+import {advanceRedress,redressHearing} from './court-redress.js';
+import {recordGrievance,recordLifeEvent} from './character-agency.js';
 import {changeOpinion, personalOpinion} from './chronicle-systems.js';
 import {successionCandidates} from './succession-systems.js';
 import {humanControlsRealm} from './player-career.js';
@@ -92,6 +93,7 @@ function obligationPetition(g, ruler) {
   const favorable = obligation.kind === 'sponsor';
   const close = (settlement, opinion, approval) => {
     obligation.resolved = settlement;
+    if (settlement==='deny') recordGrievance(g,subject.id,ruler.id,'broken court promise',50);
     changeOpinion(g,subject.id,ruler.id,opinion);
     mood(g,'nobility',approval);
     recordLifeEvent(g,subject,'court-obligation',ruler,
@@ -262,6 +264,8 @@ export function advanceReign(g, restoring = false) {
     remember(g,state,subject.name + ' withdrew their petition after a year of silence · opinion −' + loss + ', nobles −5.');
   }
   advanceRivalry(g,state);
+  const notice=advanceRedress(g,state);
+  if (notice) remember(g,state,notice);
   const pending = petition(g,state);
   if (pending && pending.title !== state.announced) {
     state.announced = pending.title;
@@ -295,7 +299,7 @@ export function innerCourtAction(g,kind,subject,token) {
       s.ruler !== g.politics.realms[g.player].ruler || token !== s.ruler)
     return refuse('This audience has ended.');
   const meeting = audiences(g,s).find(row => row.person.id === subject);
-  const event = kind?.startsWith('grant-') ? hearing(g,s) : petition(g,s);
+  const event = kind?.startsWith('redress-') ? redressHearing(g,s) : kind?.startsWith('grant-') ? hearing(g,s) : petition(g,s);
   if (subject && (!meeting || s.nextAudience > g.turn)) return refuse('Audience unavailable.');
   const choice = (subject ? meeting : event)?.choices.find(row => row[0] === kind);
   if (!choice) return refuse('This petition has already changed.');
@@ -303,9 +307,9 @@ export function innerCourtAction(g,kind,subject,token) {
   const f = g.factions[g.player];
   if (f.treasury < cost && cost > 0) return refuse('Insufficient gold.');
   f.treasury -= cost;
-  apply();
+  const outcome=apply();
   if (subject) s.nextAudience = g.turn + 12;
-  const msg = (subject ? meeting.person.name : event.title) + ' · ' + label;
+  const msg = typeof outcome==='string' ? outcome : (subject ? meeting.person.name : event.title) + ' · ' + label;
   recordLifeEvent(g,g.politics.people[s.ruler],'court-decision',subject,msg);
   if (subject) recordLifeEvent(g,meeting.person,'court-audience',s.ruler,msg);
   remember(g,s,msg);
@@ -318,6 +322,8 @@ export function reignPanel(g,esc) {
       s.ruler !== g.politics.realms[g.player].ruler) return '';
   const ruler = g.politics.people[s.ruler];
   const pending = petition(g,s);
+  const plea=redressHearing(g,s);
+  const records=g.redress?.[g.player]?.history;
   const grant = hearing(g,s);
   const ledger = g.grantLedger?.[g.player];
   const buttons = (choices,subject='') => choices.map(([kind,label,cost]) =>
@@ -335,6 +341,8 @@ export function reignPanel(g,esc) {
     (1+Math.floor((g.turn-s.start)/12))+'</h3><p>'+esc(ruler.traits.join(' · '))+'</p>'+
     (scruple(ruler,'discredit') ? '<p>Faith forbids slander.</p>' : '')+
     (pending ? '<h3>'+esc(pending.title)+'</h3><p>'+esc(pending.story)+'</p>'+buttons(pending.choices) : '')+
+    (plea ? '<h3>'+esc(plea.title)+'</h3><p>'+esc(plea.story)+'</p>'+buttons(plea.choices) : '')+
+    (records?.length ? '<details><summary>Judgments and appeals</summary>'+records.map(t=>'<p>'+esc(t)+'</p>').join('')+'</details>' : '')+
     (grant ? '<h3>'+esc(grant.title)+'</h3><p>'+esc(grant.story)+'</p>'+buttons(grant.choices) :
       ledger?.active?.patron ? '<p>Outstanding grant · '+esc(ledger.active.pair.map(b=>g.politics.people[b.id]?.name).join(' over '))+' · review in '+(ledger.active.due-g.turn)+' months or sooner upon war or succession.</p>' : '')+
     (ledger?.history.length ? '<details><summary>Past grants</summary>'+ledger.history.map(t=>'<p>'+esc(t)+'</p>').join('')+'</details>' : '')+
@@ -466,13 +474,15 @@ function hearing(g,s) {
     title:'The disputed seal',
     story:stories[c.crisis]+' '+name(0)+' holds the grant to '+bids[c.pair[0].role][1]+'. Silence costs 12 '+second+' approval and 20 opinion with '+b.name+'.'+time,
     choices:[
-      [token+'uphold','Uphold · '+a.name+' +25, '+b.name+' −25, '+first+' +8',0,()=>{
+      [token+'uphold','Uphold · '+a.name+' +25, '+b.name+' −25, '+first+' +8 · loser may seek redress',0,()=>{
         changeOpinion(g,a.id,s.ruler,25); changeOpinion(g,b.id,s.ruler,-25); mood(g,first,8);
+        recordGrievance(g,b.id,a.id,'disputed grant',c.crisis==='scandal'?60:45);
         closeCase(g,s,row,a.name+' kept the seal against '+b.name+' ('+c.crisis+').');
       }],
-      [token+'revoke','Revoke · +'+refund+' gold, '+a.name+' −45, '+b.name+' +35, '+first+' −15',0,()=>{
+      [token+'revoke','Revoke · +'+refund+' gold, '+a.name+' −45, '+b.name+' +35, '+first+' −15 · grievance against crown',0,()=>{
         g.factions[g.player].treasury+=refund;
         changeOpinion(g,a.id,s.ruler,-45); changeOpinion(g,b.id,s.ruler,35); mood(g,first,-15);
+        recordGrievance(g,a.id,s.ruler,'revoked grant',50);
         closeCase(g,s,row,b.name+' overturned the award to '+a.name+' ('+c.crisis+').');
       }],
       [token+'reconcile','Broker peace · mutual opinion +60, '+second+' +10 · '+cost+' gold',cost,()=>{

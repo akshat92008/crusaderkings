@@ -144,3 +144,81 @@ test('war reopens a contested grant early and sharing prevents a dispute',()=>{
     assert.equal(g.grantLedger[g.player].active?.crisis,shared?undefined:'war');
   }
 });
+
+import {recordGrievance} from '../src/character-agency.js';
+const pleas=g=>Array.from(reignPanel(g,String).matchAll(/data-type="(redress-[^"]+)"/g),m=>m[1]);
+const decide=(g,key)=>innerCourtAction(g,key,'',g.livingReign.ruler).ok;
+
+test('a grant reversal leads to restitution across a save and a succession',()=>{
+  let g=game();
+  g.turn=6;
+  advanceReign(g);
+  g.factions[g.player].treasury=500;
+  assert.ok(decide(g,grants(g)[0]));
+  const actor=g.grantLedger[g.player].active.pair[0].id;
+  const ruler=g.livingReign.ruler;
+  g.turn=42;
+  advanceReign(g);
+  assert.ok(decide(g,grants(g)[1]));
+  recordGrievance(g,actor,ruler,'another offence',10);
+  g.turn=48;
+  advanceReign(g);
+  assert.match(reignPanel(g,String),/revoked grant/);
+  g=restoreGame(snapshot(g),world);
+  const court=g.politics.realms[g.player];
+  court.ruler=court.heir;
+  g.turn++;
+  advanceReign(g);
+  const key=pleas(g)[0];
+  const p=g.politics.people[actor];
+  const before=p.wealth||0;
+  const gold=g.factions[g.player].treasury;
+  assert.ok(decide(g,key));
+  assert.equal(decide(g,key),false);
+  assert.equal(p.wealth,before+80);
+  assert.equal(g.factions[g.player].treasury,gold-80);
+  assert.ok(p.grievances.some(x=>x.reason==='another offence'));
+  assert.ok(!p.grievances.some(x=>x.reason==='revoked grant'));
+});
+
+test('marriage unlocks mediation and losing the tie invalidates the button',()=>{
+  const g=game(), court=g.politics.realms[g.player];
+  const a=g.politics.people[court.council.steward], b=g.politics.people[court.council.marshal];
+  recordGrievance(g,a.id,b.id,'family lands',60);
+  g.turn=12;
+  advanceReign(g);
+  assert.equal(pleas(g).length,2);
+  a.spouse=b.id;
+  const key=pleas(g)[1];
+  assert.match(key,/mediate/);
+  a.spouse=null;
+  assert.ok(!decide(g,key));
+  a.spouse=b.id;
+  g.factions[g.player].treasury=0;
+  assert.ok(decide(g,key));
+  assert.equal(a.grievances.length,0);
+});
+
+test('refusal, silence and death have distinct effects and never repeat',()=>{
+  for(const path of ['deny','expire','death']){
+    const g=game(), court=g.politics.realms[g.player];
+    const h=Object.values(g.politics.holdings).find(x=>x.realm===g.player && x.lord!==court.ruler && g.politics.people[x.lord]?.age>=18);
+    const a=g.politics.people[h.lord], b=g.politics.people[court.council.marshal];
+    h.loyalty=70;
+    recordGrievance(g,a.id,b.id,'lost inheritance',60);
+    g.turn=12;
+    advanceReign(g);
+    const key=pleas(g).at(-1);
+    assert.match(key,/deny/);
+    if(path==='deny') assert.ok(decide(g,key));
+    if(path==='death') b.alive=false;
+    g.turn=24;
+    advanceReign(g);
+    assert.ok(!decide(g,key));
+    assert.equal(h.loyalty,{deny:55,expire:62,death:70}[path]);
+    assert.equal(a.grievances.some(x=>x.reason==='denied redress'&&x.against===court.ruler),path==='deny');
+    g.turn=60;
+    advanceReign(g);
+    assert.equal(pleas(g).length,0);
+  }
+});
