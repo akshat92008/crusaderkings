@@ -1,3 +1,4 @@
+import {electionView} from './succession-systems.js';
 import {changeOpinion,personalOpinion} from './chronicle-systems.js';
 import {recordGrievance,recordLifeEvent} from './character-agency.js';
 import {claimantCandidates,isImprisoned} from './feudal-systems.js';
@@ -131,19 +132,39 @@ export function pledgeView(g,s){
  const story=p.name+' · estate loyalty '+Math.round(h.loyalty)+'%. ';
  if(c.stage==='offer'){
   if(c.ruler!==s.ruler||p.id!==c.patron||!heir?.alive||court(g).heir!==c.heir||g.turn>=c.deadline)return;
-  choices.push([token+'sign','Promise '+c.price+' gold at accession · loyalty +12, heir opinion +25',0,()=>{
+  function sign(discount){
+   if(discount){
+    c.discount=discount;
+    c.price-=discount;
+    h.autonomy++;
+   }
    c.stage='pledged';
    h.loyalty=limit(h.loyalty+12);
    changeOpinion(g,p.id,c.heir,25);
-   const text=p.name+' swore to support '+c.heirName+'. The next ruler owes '+c.price+' gold.';
+   const terms=discount?' The estate gained one level of autonomy.':'';
+   const text=p.name+' swore to support '+c.heirName+'.'+terms+' The next ruler owes '+c.price+' gold.';
    recordLifeEvent(g,p,'estate-pledge',heir,text);
    return text;
-  }],[token+'decline','Decline without penalty',0,()=>close(g,row,'The crown declined the offer of '+p.name+'.')]);
+  }
+  choices.push([token+'sign','Promise '+c.price+' gold at accession · loyalty +12, heir opinion +25',0,()=>sign(0)]);
+  // The lord values self-rule more when ambitious or already under pressure.
+  if(h.autonomy<2&&(!has(p,'greedy')||h.loyalty<45)){
+   const discount=has(p,'ambitious')||h.loyalty<45?60:35;
+   choices.push([token+'charter-'+discount+'-'+h.autonomy,
+    'Grant +1 autonomy now · same oath for '+(c.price-discount)+' gold at accession',0,()=>sign(discount)]);
+  }
+  choices.push([token+'decline','Decline without penalty',0,()=>close(g,row,'The crown declined the offer of '+p.name+'.')]);
   return {title:'An oath before witnesses',story:story+(c.family?'Family ties reduced the price. ':'')+
-   'The estate will back '+c.heirName+'. The debt follows the crown even if another heir succeeds. Decide in '+(c.deadline-g.turn)+' months.',choices};
+   'The estate will back '+c.heirName+'. The estate must vote for that heir in a crown election if eligible. The debt follows the crown even if another heir succeeds. Decide in '+(c.deadline-g.turn)+' months.',choices};
  }
- if(c.stage==='pledged')return {title:'A promise on the succession',story:story+c.price+' gold promised for backing '+c.heirName+
-  (court(g).heir!==c.heir?'. The heir has changed. The debt remains.':'.'),choices};
+ if(c.stage==='pledged'){
+  const voting=['elective','tanistry','patrician_elective'].includes(court(g).law);
+  const bound=voting&&electionView(g,g.player).electors.some(e=>e.id===p.id&&e.pledged);
+  const ballot=voting?(bound?' The estate is voting for '+c.heirName+'.':' The oath cannot currently bind a ballot.'): ' The current crown law is hereditary.';
+  return {title:'A promise on the succession',story:story+c.price+' gold promised for backing '+c.heirName+
+  (c.discount?' · autonomy granted for a '+c.discount+' gold discount':'')+
+  (court(g).heir!==c.heir?'. The heir has changed. The debt remains.':'.')+ballot,choices};
+ }
  if(g.turn>=c.deadline)return;
  const backed=s.ruler===c.heir;
  choices.push([token+'pay','Honour the debt · '+c.price+' gold, loyalty +22, legitimacy +'+(backed?8:3),c.price,()=>settle(g,row,'pay')]);

@@ -689,3 +689,56 @@ test('an allied courtier can discover a plot and pays only once for countermeasu
  counterplot(g,plot,()=>0);
  assert.equal(houseAccount(g,z.house).gold,15);
 });
+
+import {electionView as crownBallot} from '../src/succession-systems.js';
+import {seekConspiracySponsor} from '../src/character-agency.js';
+import {exposeSponsor} from '../src/intrigue-systems.js';
+
+test('a lord bargains for autonomy, votes for the pledged heir and collects only the agreed balance',()=>{
+ const g=game();
+ assert.ok(decide(g,'guard'));
+ g.turn=12;advanceReign(g);
+ const c=g.estatePledges[g.player].active,h=g.politics.holdings[c.id],people=g.politics.people;
+ h.autonomy=1;
+ people[c.patron].traits=['ambitious'];
+ people[c.heir].age=25;
+ const price=c.price,offer=pledgeButtons(g).find(k=>k.includes('-charter-'));
+ assert.ok(decide(g,offer));
+ assert.ok(!decide(g,offer));
+ assert.equal(h.autonomy,2);
+ assert.equal(c.price,price-60);
+ changeOpinion(g,c.patron,c.heir,-200);
+ const ballot=crownBallot(g,g.player).electors.find(e=>e.id===c.patron);
+ assert.equal(ballot.pledged,true);
+ assert.equal(ballot.vote,c.heir);
+ const next=accession(g),f=next.factions[next.player],gold=f.treasury;
+ assert.ok(decide(next,pledgeButtons(next)[0]));
+ assert.equal(f.treasury,gold-price+60);
+});
+
+test('foreign backing needs a willing solvent sponsor and discovery unwinds pressure exactly once',()=>{
+ const {g,p,head}=household(),realm=g.player;
+ const group=g.conflict.factions.test={id:'test',realm,status:'organizing',kind:'liberty',pressure:25};
+ const plot={target:head.id,faction:group.id};
+ for(const id of Object.keys(g.politics.realms))g.factions[id].relations[realm]=0;
+ const f=g.factions.france;
+ f.stability=80;f.treasury=100;
+ delete f.treaties[realm];
+ g.factions[realm].relations.france=-90;
+ assert.equal(seekConspiracySponsor(g,p,plot),undefined);
+ f.relations[realm]=-90;
+ assert.equal(seekConspiracySponsor(g,p,plot),undefined);
+ f.treasury=5000;
+ const scheme=g.intrigue.plots.link={id:'link',realm:'france',targetRealm:realm,target:head.id,kind:'discredit',status:'active'};
+ const prior=p.wealth;
+ assert.equal(seekConspiracySponsor(g,p,plot),'france');
+ assert.equal(f.treasury,4920);
+ assert.equal(p.wealth,prior+80);
+ assert.equal(group.pressure,41);
+ assert.equal(seekConspiracySponsor(g,p,plot),undefined);
+ assert.equal(exposeSponsor(g,scheme),false);
+ scheme.discoveredAt=g.turn;
+ assert.ok(exposeSponsor(g,scheme));
+ assert.equal(group.pressure,25);
+ assert.equal(exposeSponsor(g,scheme),false);
+});

@@ -595,6 +595,42 @@ function reactToImprisonment(g,p){
   relation(g,p,captorRuler,-12);
  }
 }
+// A sponsor must want the crown weakened, have money to spare and trust
+// the organizer. Secret schemes against the same ruler can supply contacts.
+export function seekConspiracySponsor(g,p,plot){
+ const realm=p.realm,group=g.conflict?.factions?.[plot.faction];
+ if(!group||group.realm!==realm||group.status!=='organizing'||plot.foreignBacker||
+    group.sponsor||plot.target!==g.politics.realms[realm].ruler||!free(g,p)||controlled(g,p))return;
+ const offers=[];
+ for(const [id,court] of Object.entries(g.politics.realms)){
+  const head=live(g,court.ruler),f=g.factions[id];
+  if(id===realm||!f||!free(g,head)||controlled(g,head)||humanControlsRealm(g,id)||
+     !rivalCanSpend(g,id,80)||f.stability<40||f.treaties?.[realm]||
+     !Object.values(g.provinces).some(v=>v.owner===id))continue;
+  const hostility=-(f.relations?.[realm]||0);
+  if(hostility<=0)continue;
+  const contact=Object.values(g.intrigue?.plots||{}).find(x=>x.status==='active'&&
+    !x.backedFaction&&x.realm===id&&x.target===plot.target&&['discredit','undermine','support_claimant','faction'].includes(x.kind)&&x.discoveredAt===undefined);
+  const score=hostility+personalOpinion(g,head.id,p.id)*.4+
+   (houseAlliance(g,head,p)?24:0)+(contact?20:0)-(has(head,'cautious')?15:0);
+  if(score>=35)offers.push({id,score,contact});
+ }
+ const best=offers.sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id))[0];
+ if(!best)return;
+ const {id,contact}=best;
+ g.factions[id].treasury-=80;
+ p.wealth=num(p.wealth)+80;
+ plot.foreignBacker=id;
+ group.sponsor={realm:id,organizer:p.id,turn:g.turn,gold:80};
+ if(contact){
+  group.sponsor.scheme=contact.id;
+  contact.backedFaction=group.id;
+ }
+ group.pressure=cap(num(group.pressure)+16,0,100);
+ group.discontent=group.pressure;
+ return id;
+}
+
 function advancePersonal(g,p,peers,rows,council,head){
  const x=record(g,p.id),estate=localEstate(g,rows,p),age=p.age,st=num(p.civic?.stress),health=num(g.living?.health?.[p.id]?.severity);
  if(st>=60&&num(p.wealth)>=30){p.wealth-=30;stress(p,-22);note(g,p,p.name+' withdrew from court to recover from stress.','recovery');return true;}
@@ -711,13 +747,11 @@ function advancePersonal(g,p,peers,rows,council,head){
    note(g,p,p.name+' organized conspirators into a '+kind+' cabal.','faction',head.id);
    return true;
   }else if(stage==='foreign_pact'){
-   const hostileForeign=Object.entries(g.factions[r]?.relations||{}).filter(([fid,rel])=>fid!==r&&fid!=='independent'&&rel<0&&g.factions[fid]).sort((a,b)=>a[1]-b[1])[0]?.[0];
-   if(hostileForeign){
-    x.conspiracy.foreignBacker=hostileForeign;
+   const sponsor=seekConspiracySponsor(g,p,x.conspiracy);
+   if(sponsor){
     p.prestige=num(p.prestige)+6;
-    for(const fx of Object.values(g.conflict?.factions||{}))if(fx.id===x.conspiracy.faction&&fx.realm===r&&fx.status==='organizing'){fx.pressure=cap((fx.pressure||20)+16,0,100);fx.discontent=fx.pressure;}
     x.conspiracy.stage='striking';
-    note(g,p,p.name+' secured secret backing from '+g.factions[hostileForeign].name+'.','conspiracy',head.id);
+    note(g,p,p.name+' secured 80 gold from '+g.factions[sponsor].name+' for the conspiracy.','conspiracy',head.id);
     return true;
    }
    x.conspiracy.stage='striking';

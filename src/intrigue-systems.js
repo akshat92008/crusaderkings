@@ -284,6 +284,20 @@ function applyNewOutcome(g,p,actor,target){
   const s=g.intrigue,id='s'+s.next++;s.secrets[id]={id,person:target.id,kind:'contested',known:[p.realm],created:g.turn,exposed:false,fabricator:actor.id};
  }
 }
+export function exposeSponsor(g,p){
+ const group=g.conflict?.factions?.[p.backedFaction],deal=group?.sponsor;
+ if(!deal||deal.exposedAt!==undefined||p.discoveredAt===undefined||deal.scheme!==p.id||
+    deal.realm!==p.realm||group.realm!==p.targetRealm)return false;
+ deal.exposedAt=g.turn;
+ if(group.status==='organizing'){
+  group.pressure=Math.max(0,group.pressure-16);
+  group.discontent=group.pressure;
+ }
+ const f=g.factions[group.realm];
+ f.relations[deal.realm]=cap((f.relations[deal.realm]||0)-15,-100,100);
+ note(g,group.realm,g.factions[deal.realm].name+' sent 80 gold to the '+group.kind+' faction. Its sponsor has been exposed.');
+ return true;
+}
 function checkDiscovery(g,p,s){
  if(p.discoveredAt!==undefined||p.realm===p.targetRealm||['personal','defensive'].includes(plotCategory(p.kind))||(g.turn%3!==0&&!trustedSpy(g,p.targetRealm))||g.turn<=p.started)return;
  const chance=cap(defense(g,p.targetRealm)*.25+(p.agents||[]).length*3+(SCHEME_APPROACHES[p.approach]?.discovery||0),4,35);
@@ -311,6 +325,7 @@ export function tickIntrigue(g,world,removeCharacter){const s=initIntrigue(g);if
    counterplot(g,p,()=>random(s));
    if(p.counteredBy)note(g,p.targetRealm,g.politics.people[p.counteredBy].name+' uncovered a plot against '+g.politics.people[p.target].name+' and organized a counterplot.');
   }
+  if(p.discoveredAt!==undefined&&p.backedFaction)exposeSponsor(g,p);
   if(g.turn>=p.due)finish(g,world,p,removeCharacter);
  }else if(p.ended!==undefined&&g.turn-p.ended>60)delete s.plots[p.id];}
  for(const [id,h] of Object.entries(s.hooks))if(h.expires<=g.turn||!live(g,h.person))delete s.hooks[id];

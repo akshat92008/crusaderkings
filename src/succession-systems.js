@@ -156,6 +156,13 @@ export function electionView(g,realm,titleId=null){
  const nominee=candidates.has(s.nominee)?s.nominee:null;
  const heirs=new Set(hereditaryLine(g,head,'eldest',realm,null,policy).map(p=>p.id));
  const electors=[],votes=new Map();
+ const pledge=g.estatePledges?.[realm]?.active;
+ const estate=g.politics.holdings[pledge?.id];
+ const patron=people[estate?.lord];
+ const oath=pledge?.stage==='pledged'&&pledge.ruler===head.id&&
+  (!titleId||titleId==='k:'+realm)&&estate?.realm===realm&&g.provinces[pledge.id]?.owner===realm&&
+  local(patron)&&patron.id!==head.id&&(patron.id===pledge.patron||pledge.house&&patron.house===pledge.house)&&
+  candidates.has(pledge.heir)?pledge:null;
  for(const [id,raw] of weights){
   const voter=people[id],weight=Math.min(raw,8);
   if(!voter||!candidates.size)continue;
@@ -163,9 +170,10 @@ export function electionView(g,realm,titleId=null){
   const patricianMod=p=>rawLaw==='patrician_elective'?(Math.min(40,Math.floor(num(p.wealth)/15))+num(p.prestige)*.6+num(p.skills?.stewardship)*4+num(p.age)*.8+num(g.dlcSystems?.patricianFunds?.[p.id])/12):0;
   const score=p=>num(p.skills?.diplomacy)*3+num(p.skills?.martial)*2+num(p.skills?.stewardship)+characterInfluence(g,p.id)*.12+opinion(g,id,p.id)*.45+personalPoliticalSupport(g,id,p.id)+(heirs.has(p.id)?6:0)+(voter.house===p.house?8:0)+(p.traits?.includes('just')?4:0)-(p.traits?.includes('deceitful')?3:0)+(p.id===id?5:0)+tanistryMod(p)+patricianMod(p)+(p.id===nominee?(id===head.id?100:Math.max(0,opinion(g,id,head.id)*.12+4)):0);
   const ranked=[...candidates.values()].map(p=>({id:p.id,score:score(p)})).sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id));
-  const pick=ranked[0];
+  const sworn=oath&&patron.id===id;
+  const pick=sworn?ranked.find(x=>x.id===oath.heir):ranked[0];
   votes.set(pick.id,(votes.get(pick.id)||0)+weight);
-  electors.push({id,weight,vote:pick.id,score:Math.round(pick.score)});
+  electors.push({id,weight,vote:pick.id,score:Math.round(pick.score),...(sworn?{pledged:true}:{} )});
  }
  const rows=[...candidates.values()].map(p=>({id:p.id,votes:votes.get(p.id)||0,skill:num(p.skills?.diplomacy)+num(p.skills?.martial)})).sort((a,b)=>b.votes-a.votes||b.skill-a.skill||a.id.localeCompare(b.id));
  return {candidates:rows,electors,winner:rows[0]?.id||null,nominee};
