@@ -30,7 +30,7 @@ test('distinct personal, political and hostile scheme slots coexist and save the
 });
 test('personal schemes resolve against actual relationships and record memories',()=>{
  const g=setup(),r=g.politics.realms.ming.ruler,id=g.politics.realms.ming.council.chancellor;g.politics.people[r].skills.diplomacy=5;
- const before=personalOpinion(g,r,id);assert.ok(intrigueAction(g,world,'start','sway',id).ok);assert.equal(finish(g).status,'succeeded');assert.ok(personalOpinion(g,r,id)>before);assert.ok(g.politics.people[id].memories.some(x=>x.includes('Sway opinion')));
+ const senderBefore=personalOpinion(g,r,id),before=personalOpinion(g,id,r);assert.ok(intrigueAction(g,world,'start','sway',id).ok);assert.equal(finish(g).status,'succeeded');assert.ok(personalOpinion(g,id,r)>before);assert.equal(personalOpinion(g,r,id),senderBefore);assert.ok(g.politics.people[id].memories.some(x=>x.includes('Sway opinion')));
 });
 test('persistent intelligence contacts can assist plots and cost periodic upkeep',()=>{
  const g=setup(),view=networkView(g,'ming'),contact=view.candidates[0];assert.ok(contact);const cash=g.factions.ming.treasury;

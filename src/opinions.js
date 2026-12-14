@@ -6,11 +6,14 @@ export const opinionKind=n=>n>=50?'friend':n<=-50?'rival':'acquaintance';
 
 export function relationshipRecord(g,a,b){
  const rows=g.chronicles.relationships??={};
- return rows[key(a,b)]??={a,b,opinion:0,reverseOpinion:0,kind:'acquaintance',last:-120};
+ const row=rows[key(a,b)]??={a,b,opinion:0,reverseOpinion:0,kind:'acquaintance',last:-120};
+ if(!row.a&&!row.b){row.a=a;row.b=b;}
+ return row;
 }
 
 export function opinionFrom(row,observer){
  if(!row)return 0;
+ if(!row.a&&!row.b)return row.opinion??0;
  if(row.a===observer)return row.opinion??0;
  if(row.b===observer)return row.reverseOpinion??row.opinion??0;
  return 0;
