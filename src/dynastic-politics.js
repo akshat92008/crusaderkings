@@ -786,10 +786,7 @@ export function resolveSuccessionWarEvent(g,world,choiceId){
   delete s.claimantCrisis;
   log(g,claimant.name+' was imprisoned over the disputed succession.');
  }else{
-  const members=Object.entries(g.politics.holdings).filter(([id,v])=>v.realm===ev.realm&&g.provinces[id]?.owner===ev.realm&&
-   !g.campaignWar?.occupations?.[id]&&v.lord!==s.ruler&&(v.lord===claimant.id||v.loyalty<45)&&
-   g.politics.people[v.lord]?.alive&&!isImprisoned(g,v.lord)).map(([id])=>id);
-  const rising=pressCrownChallenge(g,world,ev.realm,claimant.id,members);
+  const rising=pressCrownChallenge(g,world,ev.realm,claimant.id);
   f.stability=clamp(f.stability-8,0,100);
   if(ev.foreignBacker&&f.relations)f.relations[ev.foreignBacker]=clamp((f.relations[ev.foreignBacker]??0)-25,-100,100);
   if(rising){

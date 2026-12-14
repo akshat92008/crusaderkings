@@ -1,3 +1,4 @@
+import {claimantSupport} from './claimant-support.js';
 import {courtFeuds} from './family-legacies.js';
 import {activeCompact} from './household-plans.js';
 import {advancePledges,seekPledge,pledgeView} from './estate-pledges.js';
@@ -342,6 +343,10 @@ export function reignPanel(g,esc) {
   const buttons = (choices,subject='') => choices.map(([kind,label,cost]) =>
     '<button class="rowbtn" data-action="inner-court" data-type="'+kind+'" data-id="'+esc(subject)+
     '" data-ruler="'+esc(s.ruler)+'" '+(cost > 0 && g.factions[g.player].treasury < cost ? 'disabled' : '')+'>'+esc(label)+'</button>').join('');
+  const blocs=claimantSupport(g,s.realm,Object.entries(g.politics.holdings)).map(v=>{
+    const reasons=Object.entries(v.factors).filter(([,n])=>n).map(([k,n])=>k+' '+(n>0?'+':'')+n);
+    return g.politics.people[v.lord].name+' would back '+g.politics.people[v.claimant].name+' with '+v.members.length+' estate(s) · '+reasons.join(', ');
+  });
   const compacts=[],plans=[],ambitions=[],feuds=courtFeuds(g,ruler);
   for(const [id,x] of Object.entries(g.agency?.people||{})){
     const p=g.politics.people[id];
@@ -379,6 +384,7 @@ export function reignPanel(g,esc) {
       ledger?.active?.patron ? '<p>Outstanding grant · '+esc(ledger.active.pair.map(b=>g.politics.people[b.id]?.name).join(' over '))+' · review in '+(ledger.active.due-g.turn)+' months or sooner upon war or succession.</p>' : '')+
     (ledger?.history.length ? '<details><summary>Past grants</summary>'+ledger.history.map(t=>'<p>'+esc(t)+'</p>').join('')+'</details>' : '')+
     (compacts.length?'<h4>Household compacts</h4><p>Allies gain 6 political support with each other. Serious grievances can break their agreement.</p>'+compacts.map(t=>'<p>'+esc(t)+'</p>').join(''):'')+
+    (blocs.length?'<details><summary>Support for rival claimants</summary><p>Projected support before war. Positive scores favour a challenge. Each lord backs only their highest-scoring claimant.</p>'+blocs.map(t=>'<p>'+esc(t)+'</p>').join('')+'</details>':'')+
     (feuds.length?'<h4>Family disputes</h4><p>Resentment fades by two points a year. Settlements leave personal grievances intact.</p>'+feuds.map(f=>'<p>'+esc(f.story)+'</p>'+buttons(f.choices)).join(''):'')+
     (ambitions.length?'<details><summary>Long-term ambitions</summary>'+ambitions.map(t=>'<p>'+esc(t)+'</p>').join('')+'</details>':'')+
     (plans.length?'<details><summary>Recent household priorities</summary>'+plans.map(t=>'<p>'+esc(t)+'</p>').join('')+'</details>':'')+

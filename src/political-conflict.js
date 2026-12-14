@@ -1,3 +1,4 @@
+import {claimantSupport} from './claimant-support.js';
 import {humanControlsRealm} from './player-career.js';
 import {regencyPermission} from './regency-systems.js';
 import {claimDynasticSeat,validDynasticClaim} from './dynastic-ties.js';
@@ -313,6 +314,17 @@ function settleFaction(g,x,result,world){
  if(x.realm===g.player)note(g,'The '+x.kind+' faction ended: '+result+'.');
 }
 
+function refreshClaimants(g,x,local){
+ const votes=claimantSupport(g,x.realm,local).filter(v=>v.claimant===x.claimant);
+ const pledged=new Set(votes.flatMap(v=>v.members));
+ x.secretMembers=x.secretMembers.filter(sm=>pledged.has(sm.province)&&g.politics.holdings[sm.province]?.lord===sm.person);
+ const hidden=new Set(x.secretMembers.map(sm=>sm.province));
+ x.members=[...pledged].filter(id=>!hidden.has(id));
+ x.memberLords=[...new Set(x.members.map(id=>g.politics.holdings[id].lord))];
+ if(x.memberLords.length)x.leader=x.memberLords[0];
+ x.power=power(g,x.members);
+}
+
 function beginCivilWar(g,x,world=null){
  const c=initConflict(g),f=g.factions[x.realm];
  ensureFactionFields(g,x);
@@ -396,17 +408,19 @@ function campaignRound(g,x,boost=0,world){
 }
 
 // Use an existing coalition when its claimant openly rejects the succession.
-export function pressCrownChallenge(g,world,realm,person,members){
+export function pressCrownChallenge(g,world,realm,person){
  const c=initConflict(g);
  const existing=Object.values(c.factions).find(x=>x.realm===realm&&x.kind==='claimant'&&
   x.claimant===person&&ACTIVE_FACTION_STATUSES.includes(x.status));
  if(existing?.status==='civil war')return existing;
- const supporters=[...new Set([...(existing?.members||[]),...members])]
-  .filter(id=>g.provinces[id]?.owner===realm&&!g.campaignWar?.occupations?.[id]);
+ const supporters=claimantSupport(g,realm,holdings(g,realm)).filter(v=>v.claimant===person).flatMap(v=>v.members);
  if(!supporters.length)return null;
  const x=existing||createFaction(g,world,realm,'claimant',supporters,{leader:person,claimant:person,pressure:100});
  if(!x)return null;
  x.members=supporters;
+ x.secretMembers=[];
+ x.memberLords=[...new Set(supporters.map(id=>g.politics.holdings[id].lord))];
+ x.power=power(g,supporters);
  beginCivilWar(g,x,world);
  return x;
 }
@@ -486,6 +500,13 @@ export function conflictAction(g,world,action,id,extra){
  }
  if(!x||x.realm!==realm)return no('Select a faction in your realm.');
  ensureFactionFields(g,x);
+ if(x.kind==='claimant'&&action==='refuse'&&x.status==='ultimatum'){
+  refreshClaimants(g,x,holdings(g,realm));
+  if(!x.members.length&&!x.secretMembers.length){
+   settleFaction(g,x,'dissolved',world);
+   return ok('The last supporters withdrew and the challenge collapsed.');
+  }
+ }
  if(action==='accept'&&ACTIVE_FACTION_STATUSES.includes(x.status)){settleFaction(g,x,'concessions',world);return ok('Faction demands accepted.');}
  if(action==='refuse'&&x.status==='ultimatum'){beginCivilWar(g,x,world);return ok('Civil war has begun.');}
  if(action==='negotiate'&&['organizing','ultimatum'].includes(x.status)){
@@ -530,9 +551,15 @@ export function conflictAction(g,world,action,id,extra){
 function candidateFactionTypes(g,world,realm,s,f,local,disloyalIds){
  const out=[];
  const activeKinds=new Set(Object.values(g.conflict.factions).filter(x=>x.realm===realm&&ACTIVE_FACTION_STATUSES.includes(x.status)).map(x=>x.kind));
- const claimant=f.legitimacy<48||s.claimantCrisis?.active?claimantCandidates(g,realm).find(c=>g.politics.people[c.person]?.age>=18):null;
- if(claimant&&disloyalIds.length&&!activeKinds.has('claimant')){
-  out.push({kind:'claimant',members:disloyalIds,claimant:claimant.person});
+ if((f.legitimacy<48||s.claimantCrisis?.active)&&!activeKinds.has('claimant')){
+  const blocs=new Map();
+  for(const vote of claimantSupport(g,realm,local)){
+   if(!blocs.has(vote.claimant))blocs.set(vote.claimant,[]);
+   blocs.get(vote.claimant).push(...vote.members);
+  }
+  const strongest=[...blocs].map(([claimant,members])=>({claimant,members,power:power(g,members)}))
+   .sort((a,b)=>b.power-a.power||a.claimant.localeCompare(b.claimant))[0];
+  if(strongest)out.push({kind:'claimant',...strongest});
  }
  const separatists=independenceMembers(g,world,realm,disloyalIds);
  if(separatists.length&&!activeKinds.has('independence')){
@@ -636,7 +663,9 @@ export function tickConflict(g,world){
    }
 
    // Refresh membership for organizing/ultimatum factions.
-   if(x.kind==='popular'){
+   if(x.kind==='claimant'){
+    refreshClaimants(g,x,local);
+   }else if(x.kind==='popular'){
     x.members=Object.values(g.provinces).filter(p=>p.owner===realm&&p.unrest>=55).map(p=>p.id);
    }else if(x.kind==='independence'){
     x.members=independenceMembers(g,world,realm,disloyalIds);

@@ -528,3 +528,66 @@ test('awarding a contested estate creates political consequences that mediation 
   }
  }
 });
+
+import {claimantSupport} from '../src/claimant-support.js';
+import {addClaim} from '../src/feudal-systems.js';
+import {tickConflict,pressCrownChallenge} from '../src/political-conflict.js';
+
+function disputedCrown(){
+ const {g,p,q,z,head}=household(),realm=g.player;
+ const rows=Object.entries(g.politics.holdings).filter(([id,h])=>h.realm===realm&&g.provinces[id].owner===realm);
+ for(const [,h] of rows)Object.assign(h,{lord:head.id,loyalty:90});
+ for(const [,h] of rows.slice(0,2))Object.assign(h,{lord:p.id,loyalty:30});
+ for(const person of [p,q,z])person.house=person.id;
+ addClaim(g,q.id,realm);addClaim(g,z.id,realm);
+ g.factions[realm].legitimacy=30;
+ changeOpinion(g,p.id,z.id,85);
+ changeOpinion(g,q.id,p.id,90);
+ return {g,p,q,z,head,realm,rows};
+}
+
+test('one lord moves both estates between rival claims, with independent preferences and protected periods',()=>{
+ const {g,p,q,z,head,realm,rows}=disputedCrown();
+ const votes=()=>claimantSupport(g,realm,rows);
+ assert.equal(votes().length,1);
+ assert.equal(votes()[0].claimant,z.id);
+ assert.equal(votes()[0].members.length,2);
+ assert.match(reignPanel(g,String),/Support for rival claimants/);
+ p.noRebelUntil=6;
+ assert.deepEqual(votes(),[]);
+ g.turn=6;
+ changeOpinion(g,p.id,z.id,-150);
+ assert.equal(votes()[0].claimant,q.id);
+ changeOpinion(g,p.id,head.id,100);
+ assert.deepEqual(votes(),[]);
+ assert.equal(pressCrownChallenge(g,world,realm,q.id),null);
+});
+
+test('quarterly organizing follows the preferred pretender and collapses when the last backer leaves',()=>{
+ const {g,p,z,head,realm}=disputedCrown();
+ g.turn=3;
+ tickConflict(g,world);
+ const x=Object.values(g.conflict.factions).find(x=>x.realm===realm&&x.kind==='claimant');
+ assert.equal(x?.claimant,z.id);
+ assert.deepEqual(x.memberLords,[p.id]);
+ const saved=restoreGame(snapshot(g),world);
+ changeOpinion(saved,p.id,z.id,-150);
+ changeOpinion(saved,p.id,head.id,100);
+ saved.turn=6;
+ tickConflict(saved,world);
+ assert.equal(saved.conflict.factions[x.id].status,'dissolved');
+});
+
+import {conflictAction} from '../src/political-conflict.js';
+
+test('a last-minute change of heart can avert a civil war even after an ultimatum',()=>{
+ const {g,p,z,realm}=disputedCrown();
+ g.turn=3;
+ tickConflict(g,world);
+ const x=Object.values(g.conflict.factions).find(x=>x.realm===realm&&x.kind==='claimant');
+ x.status='ultimatum';
+ changeOpinion(g,p.id,z.id,-150);
+ assert.ok(conflictAction(g,world,'refuse',x.id).ok);
+ assert.equal(x.status,'dissolved');
+ assert.ok(!x.warId);
+});
