@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {changeOpinion} from '../src/opinions.js';
 import { createGame } from '../src/simulation.js';
 import { tickAgency, ensureCharacterSchema } from '../src/character-agency.js';
 import { initIntrigue, intrigueAction, tickIntrigue } from '../src/intrigue-systems.js';
@@ -23,7 +24,13 @@ test('Phase 4: Multi-stage character conspiracy recruits disgruntled peers, seek
   rival.house = head.house;
   g.factions.england.relations.france = -45;
   const h = Object.values(g.politics.holdings).find(x => x.realm === 'england');
-  if (h) { h.lord = vassal.id; h.loyalty = 40; }
+  assert.ok(h);
+  h.lord = vassal.id;
+  h.loyalty = 40;
+  // An unlanded organizer needs a willing estate holder to form a faction.
+  changeOpinion(g, vassal.id, head.id, -45);
+  changeOpinion(g, vassal.id, rival.id, 30);
+  g.factions.england.stability = 55;
 
   for (let i = 1; i <= 24; i++) {
     g.turn = i;

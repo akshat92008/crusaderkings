@@ -1,3 +1,4 @@
+import {changeOpinion} from '../src/opinions.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -217,7 +218,10 @@ test('100% CK2 Parity: cross-generational vendettas & ambitious uncle claimant c
 
  // Verify claimant uncle rallies disaffected noble via tickAgency
  const disloyalHolding = Object.values(g2.politics.holdings).find(h => h.realm === 'france' && h.lord !== minorChild.id && h.lord !== uncle.id);
- if (disloyalHolding) disloyalHolding.loyalty = 25;
+ assert.ok(disloyalHolding);
+ disloyalHolding.loyalty = 25;
+ changeOpinion(g2,disloyalHolding.lord,minorChild.id,-40);
+ changeOpinion(g2,disloyalHolding.lord,uncle.id,30);
  g2.turn += 6;
  for (let step = 0; step < 6; step++) {
   g2.turn++;

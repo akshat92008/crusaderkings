@@ -5,6 +5,7 @@ import {personalOpinion,changeOpinion} from './opinions.js';
 import {activeCompact} from './household-plans.js';
 import {houseAlliance} from './house-strategy.js';
 import {recordGrievance} from './character-agency.js';
+import {appointCouncillor} from './dynastic-politics.js';
 import {rivalCanSpend} from './campaign-balance.js';
 import {humanControlsRealm,humanControlsCharacter} from './player-career.js';
 import {feudalHierarchy} from './feudal-obligations.js';
@@ -15,6 +16,13 @@ import {controller} from './campaign-war.js';
 const cap=(x,a,b)=>Math.max(a,Math.min(b,x)),num=n=>Number.isFinite(n)?n:0;
 const live=(g,id)=>{const p=g.politics?.people?.[id];return p?.alive?p:null;};
 const free=(g,id)=>live(g,id)&&g.feudal?.prisoners?.[id]?.status!=='held';
+const petitionDemands={
+ tax:'Lower taxation',autonomy:'Greater autonomy',council:'Council appointment',relief:'Emergency relief'
+};
+const agendaLabels={
+ tax:'reduce tax burden',autonomy:'secure estate autonomy',council:'seek council office',relief:'restore order at home'
+};
+const reliefCost=90, reliefUnrest=12;
 const skills={chancellor:'diplomacy',marshal:'martial',steward:'stewardship',spymaster:'intrigue',scholar:'learning'};
 
 export function initVassalCourts(g){return g.vassalCourts??={version:1,courts:{},petitions:{},history:[],lastTick:-1};}
@@ -63,6 +71,17 @@ export function petitionTerms(g,x){
  const {realm,person,kind}=x;
  const crown=g.politics.realms[realm].ruler;
  const lord=live(g,person);
+ const holding=g.politics.holdings[x.province];
+ const province=g.provinces[x.province];
+ const cost=kind==='relief'?reliefCost:kind==='council'&&!Object.values(g.politics.realms[realm].council).includes(person)?80:0;
+ const slot=kind==='council'&&cost?councilSlot(g,realm,lord):null;
+ const grant=kind==='relief'?'Fund relief ('+cost+' gold)':kind==='council'?(cost?'Appoint '+(slot||'to council')+' ('+cost+' gold)':'Confirm council appointment'):'Guarantee for 5 years';
+ const effect=kind==='relief'?'Spend '+cost+' gold to reduce unrest in this province by up to '+reliefUnrest+'.':
+  kind==='council'?(slot?'Replace the current '+slot+' with '+lord.name+'.':cost?'No eligible seat available.':'Keep '+lord.name+' in office.'):
+  kind==='tax'?'Lower estate tax one step for five years.':'Raise estate autonomy one step for five years.';
+ const available=g.factions[realm].treasury>=cost&&
+  (kind!=='council'||!cost||Boolean(slot))&&(kind!=='tax'||holding.tax>0)&&
+  (kind!=='autonomy'||holding.autonomy<2)&&(kind!=='relief'||province.unrest>=15);
  const backers=[];
  const seen=new Set([person,crown]);
  for(const [id,h] of Object.entries(g.politics.holdings)){
@@ -74,7 +93,7 @@ export function petitionTerms(g,x){
   if(regard<0||loyalty>=45||feudStrength(g,peer,lord)||
      peer.grievances?.some(gr=>gr.against===person&&gr.severity>=30))continue;
   const ally=activeCompact(g,peer.id,person)||houseAlliance(g,peer,lord);
-  const shared=kind==='tax'?h.tax===2:kind==='autonomy'?h.autonomy<2:false;
+  const shared=kind==='tax'?h.tax>0:kind==='autonomy'?h.autonomy<2:kind==='relief'?g.provinces[id].unrest>=35:false;
   const prior=backsLeader(g,peer,lord);
   const endorsement=kind==='council'&&councilEndorsement(g,peer,lord,h,regard,loyalty);
   if(!ally&&!prior&&!endorsement&&!(shared&&h.loyalty<50&&regard>=loyalty))continue;
@@ -88,10 +107,10 @@ export function petitionTerms(g,x){
  const reasons=backers.map(b=>b.name+' ('+b.reason+')');
  if(greedy)reasons.push('greedy petitioner +25 gold');
  if(ambitious)reasons.push('ambition for office +30 gold');
- const summary=(reasons.length?reasons.join(', ')+'. ':'')+
+ const summary=(x.reasons?.length?x.reasons.join('. ')+'. ':'')+effect+' '+(reasons.length?reasons.join(', ')+'. ':'')+
   'Settlement costs 75 gold plus 15 per backer (up to 60 extra) and personal demands.';
  const swing=x.withdrawn?null:backers.find(b=>b.willing);
- return {backers,price,summary,swing};
+ return {backers,price,summary,swing,grant,available,cost,slot,demand:petitionDemands[kind]};
 }
 
 export function estateGuarantees(g,realm){
@@ -120,7 +139,7 @@ function reviewGuarantees(g,root){
 
 function organizeOpposition(g,x,terms){
  const lord=live(g,x.person);
- if(!terms.backers.length||lord.noRebelUntil>g.turn||humanControlsCharacter(g,lord.id))return;
+ if(x.kind==='relief'||!terms.backers.length||lord.noRebelUntil>g.turn||humanControlsCharacter(g,lord.id))return;
  const kind=x.kind==='tax'?'tax':x.kind==='council'?'council':'liberty';
  const members=[x.province,...terms.backers.map(b=>b.province)].filter(id=>{
   const h=g.politics.holdings[id];
@@ -162,16 +181,18 @@ export function resolveVassalPetition(g,r,id,choice){
   return {ok:true,msg};
  }
  if(choice==='accept'){
-  if((x.kind==='tax'&&h.tax<=0)||(x.kind==='autonomy'&&h.autonomy>=2))return {ok:false,msg:'This concession is already at its limit.'};
-  if(x.kind==='council'){
-   if(!Object.values(g.politics.realms[r].council).includes(p.id)){
-    const slot=councilSlot(g,r,p);
-    if(!slot||f.treasury<80)return {ok:false,msg:'Requires an appropriate council position and 80 gold.'};
-    f.treasury-=80;g.politics.realms[r].council[slot]=p.id;
-   }
-  }else if(x.kind==='tax'){h.tax=Math.max(0,h.tax-1);}
-  else if(x.kind==='autonomy'){h.autonomy=Math.min(2,h.autonomy+1);}
-  if(x.kind!=='council'){
+  if(!terms.available)return {ok:false,msg:'The requested concession is unavailable. Review the current terms.'};
+  if(terms.slot){
+   const appointment=appointCouncillor(g,r,terms.slot,p.id);
+   if(!appointment.ok)return appointment;
+  }else f.treasury-=terms.cost;
+  if(x.kind==='tax')h.tax--;
+  else if(x.kind==='autonomy')h.autonomy++;
+  else if(x.kind==='relief'){
+   const province=g.provinces[x.province];
+   province.unrest=Math.max(0,province.unrest-reliefUnrest);
+  }
+  if(x.kind==='tax'||x.kind==='autonomy'){
    root.guarantees??={};
    root.guarantees[x.province+'|'+x.kind]={realm:r,province:x.province,lord:p.id,house:p.house,
     signer:live(g,ruler).name,kind:x.kind,level:h[x.kind],until:g.turn+60};
@@ -209,26 +230,55 @@ export function resolveVassalPetition(g,r,id,choice){
  return {ok:true,msg:'Vassal petition '+(choice==='accept'?'accepted':choice==='reject'?'rejected':'settled')+'.'};
 }
 
-export function requestVassalPetition(g,r,id,province,kind){
+export function requestVassalPetition(g,r,id,province,kind,reasons=[]){
  const root=initVassalCourts(g),p=live(g,id),h=g.politics.holdings[province];
- if(!eligible(g,p)||p.realm!==r||!local(g,r,id).some(([key])=>key===province)||!['tax','autonomy','council'].includes(kind))return {ok:false,msg:'Select your controlled estate and a valid petition.'};
+ if(!eligible(g,p)||p.realm!==r||!local(g,r,id).some(([key])=>key===province)||!Object.hasOwn(petitionDemands,kind))return {ok:false,msg:'Select your controlled estate and a valid petition.'};
  const court=root.courts[id]??={realm:r,agenda:'maintain estates',lastInvestment:-120,lastPetition:-120};
  if(g.turn-court.lastPetition<36||pendingVassalPetitions(g,r).some(x=>x.person===id)||pendingVassalPetitions(g,r).length>=3)return {ok:false,msg:'Petitions require 36 months between requests and an available audience.'};
- if((kind==='tax'&&h.tax<=0)||(kind==='autonomy'&&h.autonomy>=2)||(kind==='council'&&!councilSlot(g,r,p)))return {ok:false,msg:'The requested concession is unavailable.'};
+ if((kind==='tax'&&h.tax<=0)||(kind==='autonomy'&&h.autonomy>=2)||(kind==='council'&&!councilSlot(g,r,p))||(kind==='relief'&&g.provinces[province].unrest<15))return {ok:false,msg:'The requested concession is unavailable.'};
  const key=id+':'+g.turn;
- root.petitions[key]={id:key,realm:r,person:id,kind,province,started:g.turn,deadline:g.turn+12,status:'pending'};
+ root.petitions[key]={id:key,realm:r,person:id,kind,province,reasons,started:g.turn,deadline:g.turn+12,status:'pending'};
  court.lastPetition=g.turn;
  note(g,r,id,p.name+' petitioned the crown for '+kind+'.');
  return {ok:true,msg:'Petition submitted; the crown will respond.'};
 }
 
+// Compare concrete demands using the personal agenda and conditions at each
+// estate. A discontented lord can still choose to conserve their influence.
 function chooseAgenda(g,r,row,p,holdings){
- const bad=holdings.find(([,h])=>h.tax===2&&h.loyalty<55);
- if(bad)return {kind:'tax',province:bad[0]};
- const aut=holdings.find(([,h])=>h.autonomy<2&&h.loyalty<42);
- if(aut)return {kind:'autonomy',province:aut[0]};
- if(row.grievance&&row.loyalty<60&&councilSlot(g,r,p))return {kind:'council',province:holdings[0][0]};
- return null;
+ const motive=g.agency?.people?.[p.id]?.agenda;
+ const opinion=personalOpinion(g,p.id,g.politics.realms[r].ruler);
+ const ambition=p.traits?.includes('ambitious')||motive==='seek influence';
+ const wealth=p.traits?.includes('greedy')||motive==='accumulate wealth';
+ const guard=motive==='secure household'||motive==='develop ability';
+ const caretaker=guard||p.traits?.some(t=>['just','generous','diligent'].includes(t));
+ const outstanding=g.vassalCourts.guarantees||{};
+ const candidates=[];
+ for(const [province,h] of holdings){
+  const pr=g.provinces[province];
+  const friction=Math.max(0,55-h.loyalty);
+  const poor=Math.max(0,180-num(h.wealth))/15;
+  const reasons=['Estate loyalty '+Math.round(h.loyalty)+'/100'];
+  if(h.tax>0&&h.loyalty<63&&!h.exemptions?.tax&&!outstanding[province+'|tax']){
+   candidates.push({kind:'tax',province,score:22*h.tax+friction*.6+poor+(wealth?24:0),
+    reasons:[...reasons,'Current tax tier '+h.tax+'/2',wealth?'Household seeks wealth':'Estate reserves '+Math.floor(num(h.wealth))+' gold']});
+  }
+  if(h.autonomy<2&&h.loyalty<62&&!outstanding[province+'|autonomy']){
+   candidates.push({kind:'autonomy',province,score:21*(2-h.autonomy)+friction*.75+Math.max(0,-opinion)*.3+(guard?15:0),
+    reasons:[...reasons,'Autonomy tier '+h.autonomy+'/2','Opinion of the ruler '+opinion]});
+  }
+  if(caretaker&&pr.unrest>=42&&h.loyalty<78&&num(h.wealth)<180){
+   candidates.push({kind:'relief',province,score:Math.min(38,pr.unrest*.65)+poor+(guard?10:4),
+    reasons:['Local unrest '+Math.round(pr.unrest)+'/100','Estate reserves '+Math.floor(num(h.wealth))+' gold']});
+  }
+ }
+ if(ambition&&row.grievance&&row.loyalty<60&&councilSlot(g,r,p)){
+  candidates.push({kind:'council',province:holdings[0][0],
+   score:45+Math.max(0,45-row.loyalty)*.55+Math.max(0,-opinion)*.15,
+   reasons:['The lord seeks influence','Estate loyalty '+Math.round(row.loyalty)+'/100','An eligible council seat is available']});
+ }
+ return candidates.filter(x=>x.score>=42).sort((a,b)=>b.score-a.score||
+  a.province.localeCompare(b.province)||a.kind.localeCompare(b.kind))[0]||null;
 }
 
 export function tickVassalCourts(g){
@@ -280,7 +330,7 @@ export function tickVassalCourts(g){
     terms=petitionTerms(g,x);
    }
    const pressure=row?.powerful||row?.loyalty<35||terms.backers.length>=2;
-   const canAccept=!needsSeat||(!contestedSeat&&rivalCanSpend(g,x.realm,80));
+   const canAccept=terms.available&&(!terms.cost||rivalCanSpend(g,x.realm,terms.cost));
    const canSettle=f.treasury>300&&rivalCanSpend(g,x.realm,terms.price);
    const choice=pressure&&canAccept?'accept':canSettle?'compromise':'reject';
    if(!resolveVassalPetition(g,x.realm,id,choice).ok)resolveVassalPetition(g,x.realm,id,'reject');
@@ -297,13 +347,8 @@ export function tickVassalCourts(g){
    court.realm=r;
    if(humanControlsCharacter(g,p.id))continue;
    const request=chooseAgenda(g,r,row,p,holdings);
-   court.agenda=request?(request.kind==='council'?'seek council office':request.kind==='tax'?'reduce tax burden':'seek autonomy'):(p.traits?.includes('ambitious')?'expand influence':p.traits?.includes('greedy')?'accumulate wealth':'develop estates');
-   if(request&&g.turn-court.lastPetition>=36&&!pendingVassalPetitions(g,r).some(x=>x.person===p.id)&&pendingVassalPetitions(g,r).length<3){
-    const id=p.id+':'+g.turn;
-    root.petitions[id]={id,realm:r,person:p.id,kind:request.kind,province:request.province,started:g.turn,deadline:g.turn+12,status:'pending'};
-    court.lastPetition=g.turn;
-    note(g,r,p.id,p.name+' has petitioned the crown for '+request.kind+'.');
-   }
+   court.agenda=request?agendaLabels[request.kind]:(p.traits?.includes('ambitious')?'expand influence':p.traits?.includes('greedy')?'accumulate wealth':'develop estates');
+   if(request&&g.turn-court.lastPetition>=36)requestVassalPetition(g,r,p.id,request.province,request.kind,request.reasons);
    // Autonomous vassal treasury & estate management (no crown treasury drained).
    if(!request&&g.turn-court.lastInvestment>=24){
     const invest=holdings.filter(([id,h])=>h.wealth>=180&&g.provinces[id].development<20).sort(([a],[b])=>g.provinces[a].development-g.provinces[b].development||a.localeCompare(b))[0];

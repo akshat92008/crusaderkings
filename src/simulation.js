@@ -53,6 +53,10 @@ export const BUILDINGS={farm:{name:'Farmstead',cost:180,icon:'🌾',desc:'+food 
 export const POLICY={tax:['Lenient','Moderate','Heavy'],levy:['Voluntary','Standard','Mass levy'],tolerance:['Restrictive','Pragmatic','Pluralist']};
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export function createGame(world,player='ottomans',campaignSeed){
+ // Preserve the campaign settings object accepted before explicit seeds.
+ const settings=campaignSeed&&typeof campaignSeed==='object'&&!Array.isArray(campaignSeed)&&
+  Object.keys(campaignSeed).some(key=>key==='difficulty'||key==='aiAggression'||key==='seed')?campaignSeed:null;
+ if(settings)campaignSeed=settings.seed;
  const factions=Object.fromEntries(world.factions.map(f=>[f.id,{...f,treasury:f.initialTreasury,prestige:f.initialPrestige,stability:75,legitimacy:65,food:350,policies:{tax:1,levy:1,tolerance:1},relations:{},treaties:{},tech:1}]));
  factions.independent={id:'independent',name:'Independent Polities',color:'#646c68',government:'Regional polities',treasury:0,prestige:0,stability:65,legitimacy:60,food:0,policies:{tax:1,levy:1,tolerance:1},relations:{},treaties:{},tech:1};
  const provinces=Object.fromEntries(world.provinces.map(p=>[p.id,{id:p.id,owner:p.owner,population:p.population,development:p.development,unrest:p.unrest,buildings:{farm:0,market:0,barracks:0,fort:Number(p.fort)},recruits:0}]));
@@ -72,6 +76,8 @@ export function createGame(world,player='ottomans',campaignSeed){
   game.courtSeed=campaignStream(campaignSeed,'court');
  }
  initializeKingdomSystems(game,world);
+ const difficulty=settings?.difficulty??settings?.aiAggression;
+ if(['peaceful','normal','hard'].includes(difficulty))game.kingdom.difficulty=difficulty;
  initDeepSystems(game,world);
  initDlcSystems(game,world);
  initCrossroads(game,world);

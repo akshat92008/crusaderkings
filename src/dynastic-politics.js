@@ -99,6 +99,21 @@ function sync(g,realm){
  old.marshal=isImprisoned(g,s.council.marshal)?1:live(p,s.council.marshal)?.skills.martial||1;
 }
 
+// Direct appointments and negotiated seats update the same court and advisors.
+export function appointCouncillor(g,realm,role,person){
+ const p=g.politics,s=p.realms[realm],candidate=live(p,person),f=g.factions[realm];
+ if(!Object.hasOwn(s.council,role)||!candidate||candidate.realm!==realm||
+    candidate.age<18||isImprisoned(g,person)||person===s.ruler||
+    Object.values(s.council).includes(person)||
+    Object.values(g.royalCourt?.realms?.[realm]?.offices||{}).some(o=>o.person===person)||
+    f.treasury<80)return {ok:false,msg:'Select an adult unassigned courtier and have 80 gold.'};
+ f.treasury-=80;
+ s.council[role]=person;
+ sync(g,realm);
+ if(realm===g.player)log(g,candidate.name+' appointed '+role+'.');
+ return {ok:true,msg:'Council appointment confirmed.'};
+}
+
 function newHolding(g,id){
  const p=g.politics,pr=g.provinces[id],realm=pr.owner;
  if(!p.realms[realm]){delete p.holdings[id];return;}
@@ -518,12 +533,7 @@ export function politicsAction(g,world,action,id,extra){
   if(a?.realm!==g.player||!marriageCandidates(g,g.player).some(x=>x.a===id&&x.b===extra))return {ok:false,msg:'Select an eligible royal pair.'};
   return marry(g,a,b,action==='marry-maternal'?'maternal':action==='marry-settlement'?'paternal_settlement':action==='marry-maternal-settlement'?'maternal_settlement':'paternal');
  }
- if(action==='appoint'){
-  const candidate=live(p,extra);
-  if(!Object.hasOwn(s.council,id)||!candidate||candidate.realm!==g.player||candidate.age<18||isImprisoned(g,candidate.id)||candidate.id===r.id||Object.values(s.council).includes(candidate.id)||Object.values(g.royalCourt?.realms[g.player]?.offices||{}).some(o=>o.person===candidate.id)||f.treasury<80)return {ok:false,msg:'Select an adult unassigned courtier and have 80 gold.'};
-  f.treasury-=80;s.council[id]=candidate.id;sync(g,g.player);log(g,candidate.name+' appointed '+id+'.');
-  return {ok:true,msg:'Council appointment confirmed.'};
- }
+ if(action==='appoint')return appointCouncillor(g,g.player,id,extra);
  if(action==='marriage-policy'){
   if(!Object.hasOwn(MARRIAGE_POLICIES,id)||id===marriagePolicy(g,g.player))return {ok:false,msg:'Choose a different marriage charter.'};
   if(!humanControlsRealm(g,g.player)||!r.alive||r.age<18||isImprisoned(g,r.id)||!councilPermission(g,g.player,'law')||f.legitimacy<65||f.treasury<150||g.turn-(s.lastMarriagePolicy??-120)<120)return {ok:false,msg:'Requires a free adult sovereign, council approval, 150 gold, 65 legitimacy and ten years between marriage reforms.'};

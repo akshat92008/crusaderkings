@@ -9,7 +9,6 @@ import {humanControlsRealm,humanControlsCharacter} from './player-career.js';
 import {changeOpinion,personalOpinion} from './chronicle-systems.js';
 import {startPersonalScheme} from './intrigue-systems.js';
 import {personalMarriage} from './dynastic-politics.js';
-import {requestVassalPetition} from './vassal-courts.js';
 import {characterHealth} from './living-systems.js';
 import {ACTIVE_FACTION_STATUSES,createFaction,joinFaction} from './political-conflict.js';
 import {claimantCandidates,addClaim} from './feudal-systems.js';
@@ -694,14 +693,15 @@ function advancePersonal(g,p,peers,rows,council,head){
   return true;
  }
  if(head&&head.id!==p.id&&estate.length&&headOpinion<=-35&&(has(p,'ambitious')||(p.personality?.boldness||0)>=30)){
-   const h=estate.find(([,v])=>v.autonomy<2);
-   if(h&&requestVassalPetition(g,r,p.id,h[0],'autonomy').ok){complete(g,p,'secure autonomy',head.id,1,2);note(g,p,p.name+' pressed the crown for autonomy.','political',head.id);return true;}
    if(num(p.wealth)>=40){p.wealth-=40;loyalty(rows,p,-8);bond(g,p,head,-10,10);complete(g,p,'organize opposition',head.id,1,3);note(g,p,p.name+' organized estate opposition to '+head.name+'.','political',head.id);return true;}
  }
  // Ambitious adult claimants exploit child regencies or weak legitimacy by rallying disaffected lords.
  const hasClaim=claimantCandidates(g,r).some(cl=>cl.person===p.id);
  if(head&&head.id!==p.id&&!(p.noRebelUntil>g.turn)&&hasClaim&&(head.age<18||num(g.factions?.[r]?.legitimacy)<55)&&(has(p,'ambitious')||(p.personality?.boldness||0)>=50)&&(personalOpinion(g,p.id,head.id)<15)){
-  const allyLord=coalitionPartner(g,p,peers,rows,head,{landed:true,available:q=>canInteract(g,p,q)&&preferredClaim(g,r,localEstate(g,rows,q))===p.id});
+  const openLords=new Set(peers.filter(q=>canInteract(g,p,q)).map(q=>q.id));
+  const support=claimantSupport(g,r,peers.flatMap(q=>localEstate(g,rows,q))).filter(v=>v.claimant===p.id&&openLords.has(v.lord));
+  support.sort((a,b)=>b.score-a.score||a.lord.localeCompare(b.lord));
+  const allyLord=live(g,support[0]?.lord);
   if(allyLord){
    relation(g,p,allyLord,15,true);
    const allyEst=localEstate(g,rows,allyLord).map(([pid])=>pid);
@@ -728,7 +728,11 @@ function advancePersonal(g,p,peers,rows,council,head){
    if(!group||group.realm!==r||group.status!=='organizing'){delete x.conspiracy;return false;}
   }
   if(stage==='scouting'&&num(p.wealth)>=30){
-   const disgruntled=coalitionPartner(g,p,peers,rows,head,{available:q=>canInteract(g,p,q)});
+   const disgruntled=coalitionPartner(g,p,peers,rows,head,{
+    landed:!estate.length,
+    available:q=>canInteract(g,p,q)&&(!hasClaimNow||!localEstate(g,rows,q).length||
+     preferredClaim(g,r,localEstate(g,rows,q))===p.id)
+   });
    if(disgruntled){p.wealth-=20;disgruntled.wealth=num(disgruntled.wealth)+20;relation(g,disgruntled,p,16);if(!x.conspiracy.allies.includes(disgruntled.id))x.conspiracy.allies.push(disgruntled.id);x.conspiracy.stage='recruiting';note(g,p,p.name+' sounded out '+disgruntled.name+' for a court conspiracy.','conspiracy',disgruntled.id);return true;}
   }else if(stage==='recruiting'){
    x.conspiracy.allies=x.conspiracy.allies.filter(id=>{
@@ -818,7 +822,7 @@ function advancePersonal(g,p,peers,rows,council,head){
    if(opinion<=-35&&num(p.wealth)>=70&&startPersonalScheme(g,p.id,target.id,localEstate(g,rows,target).length?'undermine':'discredit').ok){complete(g,p,'undermine rival',target.id,1,3);note(g,p,p.name+' began a personal scheme against '+target.name+'.','scheme',target.id);return true;}
    if(opinion>-90){relation(g,p,target,-16);loyalty(rows,target,-2);stress(target,5);complete(g,p,'undermine rival',target.id);note(g,p,p.name+' openly opposed '+target.name+'.','rivalry',target.id);return true;}
  }
- if(x.agenda==='seek influence'&&head&&head.id!==p.id&&estate.length&&!council.has(p.id)&&requestVassalPetition(g,r,p.id,estate[0][0],'council').ok){complete(g,p,'seek council office',head.id,1,2);return true;}
+
  if(x.agenda==='seek influence'&&head&&head.id!==p.id&&!council.has(p.id)&&g.royalCourt?.realms?.[r]&&!humanControlsRealm(g,r)){
   const rc=g.royalCourt.realms[r],f=g.factions[r],busy=new Set(Object.values(rc.offices||{}).map(o=>o.person));
   if(!busy.has(p.id)&&f&&rivalCanSpend(g,r,55)){

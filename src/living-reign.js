@@ -371,15 +371,13 @@ export function reignPanel(g,esc) {
   }
   const requests=pendingVassalPetitions(g,g.player).map(x=>{
     const lord=g.politics.people[x.person],terms=petitionTerms(g,x);
-    const seat=x.kind==='council';
-    const demand=seat?'a council seat':x.kind==='tax'?'lower taxes':'more autonomy';
     const actions=[
-      ['petition/accept/'+x.id,seat?'Grant seat (up to 80 gold)':'Guarantee for 5 years',0],
       ['petition/compromise/'+x.id+'/'+terms.price,'Settle for '+terms.price+' gold',terms.price],
       ['petition/reject/'+x.id,'Refuse',0]
     ];
+    if(terms.available)actions.unshift(['petition/accept/'+x.id,terms.grant,terms.cost]);
     if(terms.swing)actions.push(['petition/separate/'+x.id+'/'+terms.swing.id,'Grant '+terms.swing.name+' 40 gold to withdraw · petitioner opinion of them −15',40]);
-    return '<h4>'+esc(lord.name+' requests '+demand)+'</h4><p>'+esc(x.province+' · '+Math.max(0,x.deadline-g.turn)+' months left. '+terms.summary)+'</p>'+buttons(actions);
+    return '<h4>'+esc(lord.name+' · '+terms.demand)+'</h4><p>'+esc(x.province+' · '+Math.max(0,x.deadline-g.turn)+' months left. '+terms.summary)+'</p>'+buttons(actions);
   });
   const guarantees=estateGuarantees(g,g.player).map(d=>'<p>'+esc(d.signer+' pledged '+d.province+' '+d.kind+
     (d.kind==='tax'?' at most ':' at least ')+d.level+' · '+(d.until-g.turn)+' months left')+'</p>');
