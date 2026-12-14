@@ -1,3 +1,4 @@
+import {activeCompact,coalitionPartner,householdPlan,reviewCompacts} from './household-plans.js';
 import {opinionsOf,opinionFrom} from './opinions.js';
 import {rivalCanSpend} from './campaign-balance.js';
 import {humanControlsRealm,humanControlsCharacter} from './player-career.js';
@@ -590,13 +591,13 @@ function advancePersonal(g,p,peers,rows,council,head){
  if(health>=65)return false;
  const r=p.realm,headOpinion=head?.id===p.id?0:personalOpinion(g,p.id,head?.id);
  // Persistent grudges and severe grievances escalate from saving wealth and court solidarity to faction conspiracy.
+ if(x.conspiracy&&x.conspiracy.target!==head?.id)delete x.conspiracy;
  const severeGrievance=(p.grievances||[]).find(gr=>gr.severity>=45&&live(g,gr.against)?.alive&&live(g,gr.against)?.realm===r);
  if(severeGrievance){
   const targetEnemy=live(g,severeGrievance.against);
   evolveCharacterTraits(g,p,'vendetta');
   // Forge solidarity with other dissatisfied nobles across the court/realm.
-  const allies=peers.filter(q=>q.id!==severeGrievance.against&&canInteract(g,p,q)&&((q.grievances||[]).some(gr=>gr.against===severeGrievance.against)||personalOpinion(g,q.id,severeGrievance.against)<=-15||localEstate(g,rows,q).some(([,h])=>h.loyalty<55)));
-  const ally=allies[0];
+  const ally=coalitionPartner(g,p,peers,rows,targetEnemy,{available:q=>canInteract(g,p,q)});
   if(ally){
    relation(g,p,ally,18,true);
    if(!p.spouse&&!ally.spouse&&p.sex!==ally.sex&&p.age>=20&&ally.age>=20&&p.house!==ally.house&&hash(p.id+ally.id)%2===0){
@@ -604,7 +605,7 @@ function advancePersonal(g,p,peers,rows,council,head){
    }
   }
   // If the crown itself is the target of a severe grievance, push or join a claimant/liberty faction!
-  if(head&&severeGrievance.against===head.id&&estate.length){
+  if(head&&severeGrievance.against===head.id&&estate.length&&!(p.noRebelUntil>g.turn)){
    loyalty(rows,p,-14);
    const realmStab=num(g.factions?.[r]?.stability??60);
    if(realmStab<75||g.turn-(severeGrievance.turn??g.turn)>=3||severeGrievance.severity>=55){
@@ -653,12 +654,12 @@ function advancePersonal(g,p,peers,rows,council,head){
  }
  // Ambitious adult claimants exploit child regencies or weak legitimacy by rallying disaffected lords.
  const hasClaim=claimantCandidates(g,r).some(cl=>cl.person===p.id);
- if(head&&head.id!==p.id&&hasClaim&&(head.age<18||num(g.factions?.[r]?.legitimacy)<55)&&(has(p,'ambitious')||(p.personality?.boldness||0)>=50)&&(personalOpinion(g,p.id,head.id)<15)){
-  const allyLord=peers.find(q=>q.id!==head.id&&q.id!==p.id&&canInteract(g,p,q)&&localEstate(g,rows,q).some(([,v])=>v.loyalty<55));
+ if(head&&head.id!==p.id&&!(p.noRebelUntil>g.turn)&&hasClaim&&(head.age<18||num(g.factions?.[r]?.legitimacy)<55)&&(has(p,'ambitious')||(p.personality?.boldness||0)>=50)&&(personalOpinion(g,p.id,head.id)<15)){
+  const allyLord=coalitionPartner(g,p,peers,rows,head,{landed:true,available:q=>canInteract(g,p,q)});
   if(allyLord){
    relation(g,p,allyLord,15,true);
    const allyEst=localEstate(g,rows,allyLord).map(([pid])=>pid);
-   const existingClaimFx=Object.values(g.conflict?.factions||{}).find(fx=>fx.realm===r&&ACTIVE_FACTION_STATUSES.includes(fx.status)&&fx.kind==='claimant');
+   const existingClaimFx=Object.values(g.conflict?.factions||{}).find(fx=>fx.realm===r&&ACTIVE_FACTION_STATUSES.includes(fx.status)&&fx.kind==='claimant'&&(!fx.claimant||fx.claimant===p.id));
    if(existingClaimFx){
     for(const pid of allyEst)joinFaction(g,existingClaimFx.id,pid);
     existingClaimFx.claimant=existingClaimFx.claimant||p.id;
@@ -672,18 +673,30 @@ function advancePersonal(g,p,peers,rows,council,head){
   }
  }
  // Multi-turn autonomous conspiracy state machine for envious/ambitious rivals & claimants (runs before generic agendas).
- if(head&&head.id!==p.id&&(has(p,'ambitious')||has(p,'deceitful')||(p.personality?.boldness||0)>=45)&&(personalOpinion(g,p.id,head.id)<=-10||claimantCandidates(g,r).some(cl=>cl.person===p.id)||p.house===head.house)){
+ if(head&&head.id!==p.id&&!(p.noRebelUntil>g.turn)&&(has(p,'ambitious')||has(p,'deceitful')||(p.personality?.boldness||0)>=45)&&(personalOpinion(g,p.id,head.id)<=-10||claimantCandidates(g,r).some(cl=>cl.person===p.id)||p.house===head.house)){
   const stage=x.conspiracy?.stage||'scouting';
   const hasClaimNow=claimantCandidates(g,r).some(cl=>cl.person===p.id);
   x.conspiracy??={stage:'scouting',started:g.turn,target:head.id,allies:[]};
+  if(['foreign_pact','striking'].includes(stage)){
+   const group=g.conflict?.factions?.[x.conspiracy.faction];
+   if(!group||group.realm!==r||group.status!=='organizing'){delete x.conspiracy;return false;}
+  }
   if(stage==='scouting'&&num(p.wealth)>=30){
-   const disgruntled=peers.find(q=>q.id!==head.id&&q.id!==p.id&&canInteract(g,p,q)&&(personalOpinion(g,q.id,head.id)<15||localEstate(g,rows,q).some(([,v])=>v.loyalty<65)))||peers.find(q=>q.id!==head.id&&q.id!==p.id&&canInteract(g,p,q));
+   const disgruntled=coalitionPartner(g,p,peers,rows,head,{available:q=>canInteract(g,p,q)});
    if(disgruntled){p.wealth-=20;disgruntled.wealth=num(disgruntled.wealth)+20;relation(g,disgruntled,p,16);if(!x.conspiracy.allies.includes(disgruntled.id))x.conspiracy.allies.push(disgruntled.id);x.conspiracy.stage='recruiting';note(g,p,p.name+' sounded out '+disgruntled.name+' for a court conspiracy.','conspiracy',disgruntled.id);return true;}
   }else if(stage==='recruiting'){
+   x.conspiracy.allies=x.conspiracy.allies.filter(id=>{
+    const q=live(g,id);
+    return q&&coalitionPartner(g,p,[q],rows,head);
+   });
+   if(!x.conspiracy.allies.length||p.noRebelUntil>g.turn){delete x.conspiracy;return false;}
    const factionMembers=[...estate.map(([pid])=>pid),...x.conspiracy.allies.flatMap(aid=>localEstate(g,rows,live(g,aid)).map(([pid])=>pid))];
+   if(!factionMembers.length){delete x.conspiracy;return false;}
    const kind=hasClaimNow?'claimant':'liberty';
-   const fx=Object.values(g.conflict?.factions||{}).find(f=>f.realm===r&&ACTIVE_FACTION_STATUSES.includes(f.status)&&f.kind===kind)||createFaction(g,null,r,kind,factionMembers,{leader:p.id,claimant:hasClaimNow?p.id:null,pressure:32});
+   const fx=Object.values(g.conflict?.factions||{}).find(f=>f.realm===r&&ACTIVE_FACTION_STATUSES.includes(f.status)&&f.kind===kind&&(!hasClaimNow||f.claimant===p.id))||createFaction(g,null,r,kind,factionMembers,{leader:p.id,claimant:hasClaimNow?p.id:null,pressure:32});
    if(fx){for(const pid of factionMembers)joinFaction(g,fx.id,pid);fx.pressure=cap((fx.pressure||20)+15,0,100);fx.discontent=fx.pressure;}
+   if(!fx){delete x.conspiracy;return false;}
+   x.conspiracy.faction=fx.id;
    x.conspiracy.stage='foreign_pact';
    note(g,p,p.name+' organized conspirators into a '+kind+' cabal.','faction',head.id);
    return true;
@@ -692,23 +705,53 @@ function advancePersonal(g,p,peers,rows,council,head){
    if(hostileForeign){
     x.conspiracy.foreignBacker=hostileForeign;
     p.prestige=num(p.prestige)+6;
-    for(const fx of Object.values(g.conflict?.factions||{}))if(fx.realm===r&&ACTIVE_FACTION_STATUSES.includes(fx.status)){fx.pressure=cap((fx.pressure||20)+16,0,100);fx.discontent=fx.pressure;}
+    for(const fx of Object.values(g.conflict?.factions||{}))if(fx.id===x.conspiracy.faction&&fx.realm===r&&fx.status==='organizing'){fx.pressure=cap((fx.pressure||20)+16,0,100);fx.discontent=fx.pressure;}
     x.conspiracy.stage='striking';
     note(g,p,p.name+' secured secret backing from '+g.factions[hostileForeign].name+'.','conspiracy',head.id);
     return true;
    }
    x.conspiracy.stage='striking';
   }else if(stage==='striking'&&(head.age<18||num(g.factions?.[r]?.stability)<65||Object.values(g.conflict?.wars||{}).some(w=>w.status==='active'&&[w.attacker,w.defender].includes(r)))){
-   for(const fx of Object.values(g.conflict?.factions||{}))if(fx.realm===r&&ACTIVE_FACTION_STATUSES.includes(fx.status)){fx.pressure=cap((fx.pressure||20)+22,0,100);fx.discontent=fx.pressure;}
+   for(const fx of Object.values(g.conflict?.factions||{}))if(fx.id===x.conspiracy.faction&&fx.realm===r&&fx.status==='organizing'){fx.pressure=cap((fx.pressure||20)+22,0,100);fx.discontent=fx.pressure;}
    x.conspiracy.stage='recruiting';
    note(g,p,p.name+' escalated faction demands during crown weakness.','conspiracy',head.id);
    return true;
   }
  }
- if(x.agenda==='accumulate wealth'){
+ const plan=householdPlan(g,p,peers,rows,head,x.agenda,q=>canInteract(g,p,q));
+ if(plan){
+  const same=x.intention?.kind===plan.kind&&x.intention.target===plan.target;
+  x.intention={...plan,since:same?x.intention.since:g.turn,reviewed:g.turn};
+ }else delete x.intention;
+ if(plan?.kind==='aid'){
+  p.wealth-=40;g.factions[r].treasury+=40;
+  x.lastAid=g.turn;
+  relation(g,head,p,12);
+  note(g,p,p.name+' sent 40 personal gold to support '+head.name+' during the crisis.','aid',head.id);
+  return true;
+ }
+ if(plan?.kind==='invest'){
+  const h=g.politics.holdings[plan.target];
+  p.wealth-=60;h.wealth=num(h.wealth)+45;h.loyalty=cap(h.loyalty+5,0,100);
+  p.prestige=num(p.prestige)+3;
+  note(g,p,p.name+' spent 60 gold to '+plan.reason+' in '+plan.target+'.','estate',plan.target);
+  return true;
+ }
+ if(plan?.kind==='compact'){
+  const q=live(g,plan.target),y=record(g,q.id);
+  p.wealth-=25;
+  x.compact={partner:q.id,until:g.turn+60};
+  y.compact={partner:p.id,until:g.turn+60};
+  relation(g,p,q,12,true);
+  const msg=p.name+' and '+q.name+' pledged five years of political support.';
+  note(g,p,msg,'alliance',q.id);note(g,q,msg,'alliance',p.id);
+  return true;
+ }
+ if(plan?.kind==='save'&&x.agenda==='accumulate wealth'){
    const q=goal(g,p,'accumulate wealth');q.baseline??=num(p.wealth);q.progress=Math.max(0,num(p.wealth)-q.baseline);if(q.progress>=100)complete(g,p,'accumulate wealth',null,0,100);return false;
  }
- if(x.agenda==='develop ability'&&num(p.wealth)>=60){const skill=Object.keys(p.skills||{}).sort((a,b)=>num(p.skills[a])-num(p.skills[b])||a.localeCompare(b))[0];if(skill&&p.skills[skill]<5){p.wealth-=60;p.skills[skill]++;p.prestige=num(p.prestige)+2;complete(g,p,'develop ability',skill,1,2);note(g,p,p.name+' invested in '+skill+' training.','training');return true;}}
+
+ if(plan?.kind==='study'){const skill=Object.keys(p.skills||{}).sort((a,b)=>num(p.skills[a])-num(p.skills[b])||a.localeCompare(b))[0];if(skill&&p.skills[skill]<5){p.wealth-=60;p.skills[skill]++;p.prestige=num(p.prestige)+2;complete(g,p,'develop ability',skill,1,2);note(g,p,p.name+' invested in '+skill+' training.','training');return true;}}
  // Educate children / take wards when unguarded royal/noble youths need mentorship.
  if((p.skills?.learning||0)>=3||(p.skills?.martial||0)>=3){
   const child=(p.children||[]).map(id=>live(g,id)).find(c=>c?.alive&&c.realm===r&&c.age>=6&&c.age<18&&c.civic&&!c.civic.guardian);
@@ -750,18 +793,15 @@ function advancePersonal(g,p,peers,rows,council,head){
    if(rival){p.wealth-=30;relation(g,feud,rival,18,true);p.prestige=num(p.prestige)+4;note(g,p,p.name+' mediated a simmering court quarrel between '+feud.name+' and '+rival.name+'.','reconciliation',feud.id);return true;}
   }
  }
- if(num(p.wealth)>=45&&opinion>=25&&!(x.bonds[target.id]?.kind==='alliance')&&hash(p.id+':ally:'+g.turn)%4===0){
-  p.wealth-=25;bond(g,p,target,'alliance');relation(g,p,target,12,true);p.prestige=num(p.prestige)+3;note(g,p,p.name+' formed a household compact with '+target.name+'.','alliance',target.id);return true;
- }
- // Romantic attraction for high-sociability compatible peers
  if(opinion>=35&&target.sex!==p.sex&&!(p.lovers||[]).includes(target.id)&&(p.personality?.sociability||0)>=15&&hash(p.id+target.id+g.turn)%5===0){
    addRomance(g,p.id,target.id);return true;
  }
  if(opinion<0&&has(p,'just')&&num(p.wealth)>=25){p.wealth-=25;target.wealth=num(target.wealth)+25;relation(g,p,target,20,true);stress(p,-5);stress(target,-5);note(g,p,p.name+' reconciled with '+target.name+'.','reconciliation',target.id);return true;}
- if(num(p.wealth)>=35&&personalOpinion(g,target.id,p.id)<75){transfer(g,p,target,35,p);relation(g,target,p,15);x.influence=cap(x.influence+3,0,100);p.influence=x.influence;complete(g,p,x.agenda,target.id);if(opinion>=50&&personalOpinion(g,target.id,p.id)>=50)note(g,p,p.name+' became friends with '+target.name+'.','friendship',target.id);else note(g,p,p.name+' cultivated ties with '+target.name+'.','patronage',target.id);if(head?.id===target.id)loyalty(rows,p,5);return true;}
+ if(plan?.kind!=='save'&&num(p.wealth)>=35&&personalOpinion(g,target.id,p.id)<75){transfer(g,p,target,35,p);relation(g,target,p,15);x.influence=cap(x.influence+3,0,100);p.influence=x.influence;complete(g,p,x.agenda,target.id);if(opinion>=50&&personalOpinion(g,target.id,p.id)>=50)note(g,p,p.name+' became friends with '+target.name+'.','friendship',target.id);else note(g,p,p.name+' cultivated ties with '+target.name+'.','patronage',target.id);if(head?.id===target.id)loyalty(rows,p,5);return true;}
  return false;
 }
 export function tickAgency(g){const root=initAgency(g);if(root.lastTick===g.turn)return;root.lastTick=g.turn;
+ reviewCompacts(g,root);
  const groups=new Map(),rows=new Map(),land=new Set(Object.values(g.provinces||{}).map(p=>p.owner)),{landedSet,commanderSet}=roleSets(g);
  for(const p of Object.values(g.politics.people)){if(!p.alive)continue;ensureCharacterSchema(g,p,landedSet,commanderSet);const x=record(g,p.id);x.agenda=motive(p);if(!free(g,p)){reactToImprisonment(g,p);continue;}if(!groups.has(p.realm))groups.set(p.realm,[]);groups.get(p.realm).push(p);}
  for(const [id,h] of Object.entries(g.politics.holdings)){if(g.provinces[id]?.owner!==h.realm)continue;if(!rows.has(h.lord))rows.set(h.lord,[]);rows.get(h.lord).push([id,h]);}
@@ -789,7 +829,7 @@ export function playerLifeAction(g,actorId,action,target){const p=live(g,actorId
  else if(action==='befriend'||action==='reconcile'){if(!canInteract(g,p,q)||q.realm!==p.realm||p.wealth<35)return no('Requires a free adult local character, 35 personal gold and available contact.');transfer(g,p,q,35,p);relation(g,q,p,action==='reconcile'?25:18,action==='reconcile');stress(p,-3);note(g,p,p.name+' renewed ties with '+q.name+'.','friendship',q.id);}
  else return no('Unknown personal action.');x.lastPlayerAction=g.turn;return ok('Personal action completed.');}
 function reviewChosenGoal(g,p){const x=record(g,p.id),q=personalGoalStatus(g,p);if(!q||q.status!=='active')return;if(q.kind==='friend'&&!live(g,q.target)?.alive){x.chosenGoal.status='failed';return;}if(q.progress>=q.required){x.chosenGoal.status='completed';x.chosenGoal.ended=g.turn;x.goals['player:'+q.kind]=1;x.influence=cap(x.influence+8,0,100);stress(p,-8);note(g,p,p.name+' fulfilled '+q.label+'.','goal',q.target||null);}}
-export function personalPoliticalSupport(g,person,liege){const a=g.agency?.people?.[person]?.bonds?.[liege];return a?cap((num(a.trust)-num(a.grievance))*.08,-8,8):0;}
+export function personalPoliticalSupport(g,person,liege){const a=g.agency?.people?.[person]?.bonds?.[liege];return (a?cap((num(a.trust)-num(a.grievance))*.08,-8,8):0)+(activeCompact(g,person,liege)?6:0);}
 
 // Health, traits, and stress modify performed work, never the underlying trained skill.
 export function effectiveCharacterSkill(g,p,skill){

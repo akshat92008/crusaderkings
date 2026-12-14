@@ -896,10 +896,13 @@ export function snapshot(g){
    const compacted={};
    if(Number.isFinite(ax.influence)&&ax.influence!==10)compacted.influence=ax.influence;
    if(isPlayer&&ax.agenda)compacted.agenda=ax.agenda;
-   if(isPlayer&&Number.isFinite(ax.lastAction)&&ax.lastAction>-120)compacted.lastAction=ax.lastAction;
-   if(isPlayer&&Number.isFinite(ax.lastIncome)&&ax.lastIncome>-120)compacted.lastIncome=ax.lastIncome;
+   if(Number.isFinite(ax.lastAction)&&ax.lastAction>-120)compacted.lastAction=ax.lastAction;
+   if(Number.isFinite(ax.lastIncome)&&ax.lastIncome>-120)compacted.lastIncome=ax.lastIncome;
    if(ax.goal&&(isPlayer||ax.goal.progress>0))compacted.goal=ax.goal;
    if(ax.conspiracy)compacted.conspiracy=ax.conspiracy;
+   if(ax.compact)compacted.compact=ax.compact;
+   if(ax.intention)compacted.intention=ax.intention;
+   if(Number.isFinite(ax.lastAid))compacted.lastAid=ax.lastAid;
    if(ax.goals&&Object.keys(ax.goals).length)compacted.goals=ax.goals;
    if(ax.bonds){
     const bEntries=Object.entries(ax.bonds).filter(([,bv])=>bv&&(isPlayer?(bv.trust||bv.grievance):(Math.abs(bv.trust||0)>=10||(bv.grievance||0)>=10)));

@@ -1,3 +1,4 @@
+import {activeCompact} from './household-plans.js';
 import {advancePledges,seekPledge,pledgeView} from './estate-pledges.js';
 import {advanceRedress,redressHearing} from './court-redress.js';
 import {recordGrievance,recordLifeEvent} from './character-agency.js';
@@ -338,9 +339,22 @@ export function reignPanel(g,esc) {
   const buttons = (choices,subject='') => choices.map(([kind,label,cost]) =>
     '<button class="rowbtn" data-action="inner-court" data-type="'+kind+'" data-id="'+esc(subject)+
     '" data-ruler="'+esc(s.ruler)+'" '+(cost > 0 && g.factions[g.player].treasury < cost ? 'disabled' : '')+'>'+esc(label)+'</button>').join('');
+  const compacts=[],plans=[];
+  for(const [id,x] of Object.entries(g.agency?.people||{})){
+    const p=g.politics.people[id];
+    if(!p?.alive||p.realm!==g.player)continue;
+    const partner=x.compact?.partner;
+    if(partner&&id<partner&&activeCompact(g,id,partner)){
+      compacts.push(p.name+' and '+g.politics.people[partner].name+' · '+(x.compact.until-g.turn)+' months left');
+    }
+    if(x.intention&&g.turn-x.intention.reviewed<6){
+      plans.push(p.name+' · '+x.intention.reason);
+    }
+  }
   const waiting = s.nextAudience > g.turn;
   const members = audiences(g,s).map(({role,person,value,choices}) =>
-    '<details><summary>'+esc(person.name)+' · '+role+' · Their opinion of you '+value+' · Your opinion of them '+personalOpinion(g,s.ruler,person.id)+'</summary>'+
+    '<details><summary>'+esc(person.name)+' · '+role+' · Their opinion of you '+value+' · Your opinion of them '+personalOpinion(g,s.ruler,person.id)+
+    ''+'</summary>'+
     esc(person.traits.join(' · '))+(g.agency?.people?.[person.id]?.agenda ?
       '<p>Personal agenda · '+esc(g.agency.people[person.id].agenda)+'</p>' : '')+(waiting ? '' : buttons(choices,person.id))+'</details>').join('');
   const moods = Object.entries(g.causalPolitics.realms[g.player].blocs).map(([name,b]) =>
@@ -356,6 +370,8 @@ export function reignPanel(g,esc) {
     (grant ? '<h3>'+esc(grant.title)+'</h3><p>'+esc(grant.story)+'</p>'+buttons(grant.choices) :
       ledger?.active?.patron ? '<p>Outstanding grant · '+esc(ledger.active.pair.map(b=>g.politics.people[b.id]?.name).join(' over '))+' · review in '+(ledger.active.due-g.turn)+' months or sooner upon war or succession.</p>' : '')+
     (ledger?.history.length ? '<details><summary>Past grants</summary>'+ledger.history.map(t=>'<p>'+esc(t)+'</p>').join('')+'</details>' : '')+
+    (compacts.length?'<h4>Household compacts</h4><p>Allies gain 6 political support with each other. Serious grievances can break their agreement.</p>'+compacts.map(t=>'<p>'+esc(t)+'</p>').join(''):'')+
+    (plans.length?'<details><summary>Recent household priorities</summary>'+plans.map(t=>'<p>'+esc(t)+'</p>').join('')+'</details>':'')+
     '<h4>Private audiences</h4><p class="smallnote">'+(waiting ? 'Next audience in '+(s.nextAudience-g.turn)+' months.' :
       'One audience per year. Pensions also cost 4 noble approval.')+'</p>'+members+
     '<p class="smallnote">At +50 your spymaster checks for plots monthly. At −50 your chancellor leaks orders during war. Greedy stewards or rulers take 5% quarterly, up to 45 gold.</p>'+

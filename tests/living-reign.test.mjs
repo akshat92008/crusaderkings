@@ -370,3 +370,69 @@ test('steward votes from personal opinion and grievances, independently of royal
  assert.ok(vassalOpinionBreakdown(g,g.player,v).total<0);
  assert.equal(personalOpinion(g,r,v),95);
 });
+
+import {activeCompact,coalitionPartner,householdPlan} from '../src/household-plans.js';
+import {tickAgency,personalPoliticalSupport} from '../src/character-agency.js';
+
+function household(){
+ const g=game(),court=g.politics.realms[g.player],people=g.politics.people;
+ const [p,q,z,head]=[court.council.marshal,court.council.steward,court.council.scholar,court.ruler].map(id=>people[id]);
+ for(const person of [p,q,z]){
+  person.traits=['content'];person.personality={};person.wealth=100;
+  person.age=35;person.grievances=[];
+ }
+ return {g,p,q,z,head};
+}
+test('coalition recruitment respects the recruit, protected lords and changing allegiances',()=>{
+ const {g,p,q,z,head}=household(),rows=new Map();
+ changeOpinion(g,p.id,q.id,100);
+ changeOpinion(g,q.id,head.id,150);
+ changeOpinion(g,z.id,head.id,-150);
+ changeOpinion(g,z.id,p.id,70);
+ const choose=()=>coalitionPartner(g,p,[q,z],rows,head);
+ assert.equal(choose(),z);
+ z.noRebelUntil=g.turn+6;
+ assert.equal(choose(),undefined);
+ z.noRebelUntil=0;
+ changeOpinion(g,z.id,head.id,200);
+ assert.equal(choose(),undefined);
+ assert.equal(householdPlan(g,head,[p],rows,head,'seek influence'),null);
+});
+
+test('personal priorities respond to wealth, local hardship and a vulnerable crown',()=>{
+ const {g,p,head}=household(),estate={loyalty:20,wealth:30},rows=new Map([[p.id,[['seat',estate]]]]);
+ const choose=()=>householdPlan(g,p,[],rows,head,'accumulate wealth').kind;
+ changeOpinion(g,p.id,head.id,140);
+ g.factions[g.player].legitimacy=20;
+ assert.equal(choose(),'invest');
+ estate.loyalty=80;estate.wealth=80;
+ assert.equal(choose(),'aid');
+ p.wealth=10;
+ assert.equal(choose(),'save');
+});
+
+test('autonomous household compacts require reciprocal consent, survive saves and dissolve after betrayal',()=>{
+ const {g,p,q,head}=household();
+ changeOpinion(g,p.id,q.id,85);
+ const choose=()=>householdPlan(g,p,[q],new Map(),head,'seek influence');
+ assert.equal(choose(),null);
+ changeOpinion(g,q.id,p.id,85);
+ assert.equal(choose().target,q.id);
+ for(const person of Object.values(g.politics.people))if(person.id!==p.id)(g.agency.people[person.id]??={}).lastAction=6;
+ for(let t=1;t<=6&&!activeCompact(g,p.id,q.id);t++){g.turn=t;tickAgency(g);}
+ assert.ok(activeCompact(g,p.id,q.id));
+ assert.equal(p.wealth+q.wealth,175);
+ const saved=restoreGame(snapshot(g),world);
+ assert.ok(activeCompact(saved,q.id,p.id));
+ assert.match(reignPanel(saved,String),/Household compacts/);
+ const support=personalPoliticalSupport(saved,p.id,q.id);
+ const end=saved.agency.people[p.id].compact.until;
+ saved.turn=end;
+ assert.equal(activeCompact(saved,p.id,q.id),false);
+ assert.equal(support-personalPoliticalSupport(saved,p.id,q.id),6);
+ saved.turn=g.turn+1;
+ recordGrievance(saved,q.id,p.id,'betrayal',60);
+ tickAgency(saved);
+ assert.equal(saved.agency.people[p.id].compact,undefined);
+ assert.equal(saved.agency.people[q.id].compact,undefined);
+});
