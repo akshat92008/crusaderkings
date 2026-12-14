@@ -1,3 +1,4 @@
+import {backsLeader} from './estate-blocs.js';
 import {pendingVassalPetitions,petitionTerms,resolveVassalPetition,estateGuarantees} from './vassal-courts.js';
 import {houseAccount,houseAlliance} from './house-strategy.js';
 import {claimantSupport} from './claimant-support.js';
@@ -360,6 +361,14 @@ export function reignPanel(g,esc) {
   const present=new Set(Object.values(g.politics.people).filter(p=>p.alive&&p.realm===s.realm).map(p=>p.house));
   const budgets=[...present].map(h=>houseAccount(g,h)).filter(Boolean).sort((a,b)=>b.gold-a.gold);
   const alliances=Object.values(g.housePolitics?.bonds||{}).filter(b=>b.houses.some(h=>present.has(h))&&houseAlliance(g,{house:b.houses[0]},{house:b.houses[1]}));
+  const networks=[];
+  for(const bloc of Object.values(g.vassalCourts?.blocs||{})){
+    const leader=g.politics.people[bloc.leader];
+    if(bloc.realm!==s.realm||!leader?.alive)continue;
+    const allies=bloc.members.map(id=>g.politics.people[id]).filter(p=>p&&backsLeader(g,p,leader));
+    if(!allies.length)continue;
+    networks.push(leader.name+' · '+bloc.kind+' petition · '+(bloc.until-g.turn)+' months left. Backed by '+allies.map(p=>p.name).join(', ')+'.');
+  }
   const requests=pendingVassalPetitions(g,g.player).map(x=>{
     const lord=g.politics.people[x.person],terms=petitionTerms(g,x);
     const seat=x.kind==='council';
@@ -402,6 +411,7 @@ export function reignPanel(g,esc) {
   return '<section class="card"><div class="label">THE INNER COURT</div><h3>'+esc(ruler.name)+' · Year '+
     (1+Math.floor((g.turn-s.start)/12))+'</h3><p>'+esc((ruler.traits||[]).join(' · '))+'</p>'+
     (scruple(ruler,'discredit') ? '<p>Faith forbids slander.</p>' : '')+
+    (networks.length?'<details><summary>Political blocs</summary><p>Backers give their leader 12 extra points in elections and 15 when weighing rival claims. A feud can end support early.</p>'+networks.map(text=>'<p>'+esc(text)+'</p>').join('')+'</details>':'')+
     requests.join('')+
     (guarantees.length?'<details><summary>Estate guarantees</summary>'+guarantees.join('')+'<p>Breaking a guarantee costs 20 loyalty and 30 opinion and starts a family dispute.</p></details>':'')+
     (pledge ? '<h3>'+esc(pledge.title)+'</h3><p>'+esc(pledge.story)+'</p>'+buttons(pledge.choices) : '')+

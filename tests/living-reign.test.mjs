@@ -802,3 +802,60 @@ test('a rejected petition organizes disloyal signatories and respects a protecte
   else assert.deepEqual(g.conflict.factions[x.faction].memberLords,[p.id,q.id]);
  }
 });
+
+import {backsLeader} from '../src/estate-blocs.js';
+
+test('petition blocs carry into succession, expire and lose support over a family dispute',()=>{
+ const {g,p,q,x}=petitionCase();
+ assert.ok(decide(g,'petition/accept/'+x.id));
+ const saved=restoreGame(snapshot(g),world);
+ const leader=saved.politics.people[p.id],ally=saved.politics.people[q.id];
+ assert.ok(backsLeader(saved,ally,leader));
+ assert.match(reignPanel(saved,String),/Political blocs/);
+ addClaim(saved,leader.id,saved.player);
+ const estates=Object.entries(saved.politics.holdings).filter(([,h])=>h.lord===ally.id);
+ estates[0][1].loyalty=5;
+ const vote=claimantSupport(saved,saved.player,estates).find(v=>v.lord===ally.id);
+ assert.equal(vote?.factors['political bloc'],15);
+ recordGrievance(saved,ally.id,leader.id,'lost estate',55);
+ assert.equal(backsLeader(saved,ally,leader),false);
+ saved.turn++;
+ tickVassalCourts(saved);
+ assert.equal(saved.vassalCourts.blocs[p.id],undefined);
+ g.turn+=48;
+ tickVassalCourts(g);
+ assert.equal(backsLeader(g,q,p),false);
+});
+
+test('an excluded landholder can support a capable council candidate or pursue their own seat',()=>{
+ const {g,p,q,x}=petitionCase();
+ const council=g.politics.realms[g.player].council;
+ delete council.marshal;
+ delete council.steward;
+ x.kind='council';
+ p.skills.martial=5;
+ p.house='River';q.house='Hill';
+ q.personality={};q.traits=['content'];
+ if(g.agency.people[q.id])g.agency.people[q.id].agenda='maintain estates';
+ assert.equal(petitionTerms(g,x).backers[0]?.reason,'representation on council');
+ q.traits=['ambitious'];
+ assert.equal(petitionTerms(g,x).backers.length,0);
+ q.traits=[];
+ g.vassalCourts.petitions.rival={...x,id:'rival',person:q.id};
+ assert.equal(petitionTerms(g,x).backers.length,0);
+});
+
+test('a cash-constrained AI can split a joint petition while keeping its treasury reserve',()=>{
+ const {g,x,peer,q}=petitionCase();
+ const realm=g.player;
+ g.player='france';
+ g.factions[realm].treasury=165;
+ g.strategy.plans[realm]={readiness:{reserve:120}};
+ g.turn=6;
+ tickVassalCourts(g);
+ assert.equal(x.withdrawn,q.id);
+ assert.equal(x.status,'reject');
+ assert.equal(x.faction,undefined);
+ assert.equal(g.factions[realm].treasury,125);
+ assert.ok(peer.wealth>=70);
+});

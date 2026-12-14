@@ -1,3 +1,5 @@
+import {backsLeader,signPetition,reviewBlocs} from './estate-blocs.js';
+import {feudStrength} from './family-legacies.js';
 import {createFaction,joinFaction,ACTIVE_FACTION_STATUSES} from './political-conflict.js';
 import {personalOpinion,changeOpinion} from './opinions.js';
 import {activeCompact} from './household-plans.js';
@@ -41,6 +43,20 @@ function councilSlot(g,r,p){
 
 function changeLoyalty(g,r,id,amount){for(const [,h] of local(g,r,id))h.loyalty=cap(h.loyalty+amount,0,100);}
 
+function councilEndorsement(g,peer,lord,h,regard,loyalty){
+ const seats=Object.values(g.politics.realms[peer.realm].council);
+ if(seats.includes(peer.id)||seats.includes(lord.id))return;
+ const competing=Object.values(g.vassalCourts.petitions).some(x=>
+  x.person===peer.id&&x.kind==='council'&&x.status==='pending');
+ if(competing)return;
+ if(peer.house&&peer.house===lord.house)return 'family representation';
+ if(regard>=25&&regard>loyalty)return 'personal patronage';
+ const ambitious=peer.traits?.includes('ambitious')||g.agency?.people?.[peer.id]?.agenda==='seek influence';
+ if(ambitious)return;
+ const skill=Math.max(...Object.values(lord.skills||{}));
+ if(skill>=4&&h.loyalty<60&&regard>=loyalty)return 'representation on council';
+}
+
 // Backers reassess the petition at the audience. Each household gets one voice
 // per lord, regardless of the number of provinces held.
 export function petitionTerms(g,x){
@@ -55,13 +71,16 @@ export function petitionTerms(g,x){
   if(x.withdrawn===h.lord||!eligible(g,peer)||peer.realm!==realm||humanControlsCharacter(g,peer.id)||peer.noRebelUntil>g.turn)continue;
   const regard=personalOpinion(g,peer.id,person);
   const loyalty=personalOpinion(g,peer.id,crown);
-  if(regard<0||loyalty>=45)continue;
+  if(regard<0||loyalty>=45||feudStrength(g,peer,lord)||
+     peer.grievances?.some(gr=>gr.against===person&&gr.severity>=30))continue;
   const ally=activeCompact(g,peer.id,person)||houseAlliance(g,peer,lord);
   const shared=kind==='tax'?h.tax===2:kind==='autonomy'?h.autonomy<2:false;
-  if(!ally&&!(shared&&h.loyalty<50&&regard>=loyalty))continue;
+  const prior=backsLeader(g,peer,lord);
+  const endorsement=kind==='council'&&councilEndorsement(g,peer,lord,h,regard,loyalty);
+  if(!ally&&!prior&&!endorsement&&!(shared&&h.loyalty<50&&regard>=loyalty))continue;
   seen.add(peer.id);
-  backers.push({id:peer.id,name:peer.name,reason:ally?'alliance':'shared demand',
-   willing:!ally&&regard<35&&loyalty>=-15&&h.wealth<150&&h.loyalty>=25,province:id});
+  backers.push({id:peer.id,name:peer.name,reason:ally?'alliance':prior?'previous petition':endorsement||'shared demand',
+   willing:!ally&&!prior&&peer.house!==lord.house&&regard<35&&loyalty>=-15&&h.wealth<150&&h.loyalty>=25,province:id});
  }
  const greedy=lord.traits?.includes('greedy');
  const ambitious=kind==='council'&&lord.traits?.includes('ambitious');
@@ -174,6 +193,7 @@ export function resolveVassalPetition(g,r,id,choice){
   }
  }
  x.backers=terms.backers.map(b=>b.id);
+ signPetition(g,x);
  changeOpinion(g,p.id,ruler,choice==='reject'?-15:choice==='accept'?15:6);
  for(const b of terms.backers){
   const delta=choice==='reject'?-8:choice==='accept'?6:2;
@@ -216,6 +236,7 @@ export function tickVassalCourts(g){
  if(root.lastTick===g.turn)return;
  root.lastTick=g.turn;
  reviewGuarantees(g,root);
+ reviewBlocs(g);
  if(g.turn%6!==0){
   for(const x of Object.values(root.petitions)){
    if(x.status==='pending'&&g.turn>=x.deadline&&!resolveVassalPetition(g,x.realm,x.id,'reject').ok){
@@ -241,13 +262,27 @@ export function tickVassalCourts(g){
    const f=g.factions[x.realm],p=live(g,x.person),est=politicalEstates(g,x.realm,holdingsByRealm.get(x.realm)||[]),row=est.byLord[p.id];
    const needsSeat=x.kind==='council'&&!Object.values(g.politics.realms[x.realm].council).includes(p.id);
    let terms=petitionTerms(g,x);
-   if(terms.backers.length===2&&terms.swing&&!row?.powerful&&row?.loyalty>=35&&
+   const contestedSeat=needsSeat&&!councilSlot(g,x.realm,p);
+   // If a refusal could unite two disloyal estates, a smaller grant may
+   // avoid a faction while preserving the existing council or contract.
+   const vulnerable=terms.swing&&terms.backers.length===1&&
+    g.politics.holdings[terms.swing.province].loyalty<50&&
+    g.politics.holdings[x.province].loyalty<54;
+   const preserveSeat=needsSeat&&(contestedSeat||p.traits?.includes('ambitious')||
+    personalOpinion(g,g.politics.realms[x.realm].ruler,p.id)<0);
+   const avoidConcession=vulnerable&&(preserveSeat||!rivalCanSpend(g,x.realm,terms.price));
+   if(avoidConcession&&rivalCanSpend(g,x.realm,40)&&resolveVassalPetition(g,x.realm,id,'separate').ok){
+    resolveVassalPetition(g,x.realm,id,'reject');
+    continue;
+   }
+   if(terms.swing&&terms.backers.length===2&&!row?.powerful&&row?.loyalty>=35&&
       rivalCanSpend(g,x.realm,40+terms.price)&&resolveVassalPetition(g,x.realm,id,'separate').ok){
     terms=petitionTerms(g,x);
    }
-   const choice=row?.powerful||row?.loyalty<35||terms.backers.length>=2
-    ? (needsSeat&&!rivalCanSpend(g,x.realm,80)?'reject':'accept')
-    : (f.treasury>300&&rivalCanSpend(g,x.realm,terms.price)?'compromise':'reject');
+   const pressure=row?.powerful||row?.loyalty<35||terms.backers.length>=2;
+   const canAccept=!needsSeat||(!contestedSeat&&rivalCanSpend(g,x.realm,80));
+   const canSettle=f.treasury>300&&rivalCanSpend(g,x.realm,terms.price);
+   const choice=pressure&&canAccept?'accept':canSettle?'compromise':'reject';
    if(!resolveVassalPetition(g,x.realm,id,choice).ok)resolveVassalPetition(g,x.realm,id,'reject');
   }else if(g.turn>=x.deadline)resolveVassalPetition(g,x.realm,id,'reject');
  }

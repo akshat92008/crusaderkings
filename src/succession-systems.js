@@ -1,3 +1,4 @@
+import {backsLeader} from './estate-blocs.js';
 import {personalUnion} from './personal-unions.js';
 import {characterInfluence,personalPoliticalSupport} from './character-agency.js';
 
@@ -168,7 +169,7 @@ export function electionView(g,realm,titleId=null){
   if(!voter||!candidates.size)continue;
   const tanistryMod=p=>rawLaw==='tanistry'?((!directChildIds.has(p.id)&&p.age>=28?28:p.age<22?-10:0)+(p.house===head.house?12:0)+num(p.age)*.35):0;
   const patricianMod=p=>rawLaw==='patrician_elective'?(Math.min(40,Math.floor(num(p.wealth)/15))+num(p.prestige)*.6+num(p.skills?.stewardship)*4+num(p.age)*.8+num(g.dlcSystems?.patricianFunds?.[p.id])/12):0;
-  const score=p=>num(p.skills?.diplomacy)*3+num(p.skills?.martial)*2+num(p.skills?.stewardship)+characterInfluence(g,p.id)*.12+opinion(g,id,p.id)*.45+personalPoliticalSupport(g,id,p.id)+(heirs.has(p.id)?6:0)+(voter.house===p.house?8:0)+(p.traits?.includes('just')?4:0)-(p.traits?.includes('deceitful')?3:0)+(p.id===id?5:0)+tanistryMod(p)+patricianMod(p)+(p.id===nominee?(id===head.id?100:Math.max(0,opinion(g,id,head.id)*.12+4)):0);
+  const score=p=>num(p.skills?.diplomacy)*3+num(p.skills?.martial)*2+num(p.skills?.stewardship)+characterInfluence(g,p.id)*.12+opinion(g,id,p.id)*.45+personalPoliticalSupport(g,id,p.id)+(backsLeader(g,voter,p)?12:0)+(heirs.has(p.id)?6:0)+(voter.house===p.house?8:0)+(p.traits?.includes('just')?4:0)-(p.traits?.includes('deceitful')?3:0)+(p.id===id?5:0)+tanistryMod(p)+patricianMod(p)+(p.id===nominee?(id===head.id?100:Math.max(0,opinion(g,id,head.id)*.12+4)):0);
   const ranked=[...candidates.values()].map(p=>({id:p.id,score:score(p)})).sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id));
   const sworn=oath&&patron.id===id;
   const pick=sworn?ranked.find(x=>x.id===oath.heir):ranked[0];

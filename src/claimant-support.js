@@ -1,3 +1,4 @@
+import {backsLeader} from './estate-blocs.js';
 import {houseAlliance} from './house-strategy.js';
 import {personalOpinion} from './opinions.js';
 import {activeCompact} from './household-plans.js';
@@ -11,6 +12,7 @@ function affinity(g,lord,person){
   opinion:Math.round(personalOpinion(g,lord.id,person.id)*.55),
   kinship:lord.spouse===person.id?25:lord.house&&lord.house===person.house?14:0,
   'marriage alliance':houseAlliance(g,lord,person)?12:0,
+  'political bloc':backsLeader(g,lord,person)?15:0,
   compact:activeCompact(g,lord.id,person.id)?20:0,
   grievance:-Math.round(grudge*.5),
   feud:-Math.ceil(feudStrength(g,lord,person)/2)
