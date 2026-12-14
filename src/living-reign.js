@@ -372,12 +372,12 @@ export function reignPanel(g,esc) {
   const members = audiences(g,s).map(({role,person,value,choices}) =>
     '<details><summary>'+esc(person.name)+' · '+role+' · Their opinion of you '+value+' · Your opinion of them '+personalOpinion(g,s.ruler,person.id)+
     ''+'</summary>'+
-    esc(person.traits.join(' · '))+(g.agency?.people?.[person.id]?.agenda ?
+    esc((person.traits||[]).join(' · '))+(g.agency?.people?.[person.id]?.agenda ?
       '<p>Personal agenda · '+esc(g.agency.people[person.id].agenda)+'</p>' : '')+(waiting ? '' : buttons(choices,person.id))+'</details>').join('');
   const moods = Object.entries(g.causalPolitics.realms[g.player].blocs).map(([name,b]) =>
     '<div>'+esc(name)+' <meter min="-100" max="100" low="-25" high="25" optimum="80" value="'+b.approval+'"></meter> '+Math.round(b.approval)+'</div>').join('');
   return '<section class="card"><div class="label">THE INNER COURT</div><h3>'+esc(ruler.name)+' · Year '+
-    (1+Math.floor((g.turn-s.start)/12))+'</h3><p>'+esc(ruler.traits.join(' · '))+'</p>'+
+    (1+Math.floor((g.turn-s.start)/12))+'</h3><p>'+esc((ruler.traits||[]).join(' · '))+'</p>'+
     (scruple(ruler,'discredit') ? '<p>Faith forbids slander.</p>' : '')+
     (pledge ? '<h3>'+esc(pledge.title)+'</h3><p>'+esc(pledge.story)+'</p>'+buttons(pledge.choices) : '')+
     (pledges?.length ? '<details><summary>Estate pledges</summary>'+pledges.map(t=>'<p>'+esc(t)+'</p>').join('')+'</details>' : '')+
