@@ -1,3 +1,4 @@
+import {recordGrievance} from './character-agency.js';
 import {humanControlsRealm,humanControlsCharacter} from './player-career.js';
 // Intra-realm estate claims: subjects can contest titles without annexing sovereign territory.
 import {authorityLevel,estatePower,politicalEstates} from './realm-authority.js';
@@ -43,7 +44,14 @@ function maintainRetinues(g,root){
 }
 function retinueLoss(g,r,lord,fraction){for(const x of Object.values(g.estateConflicts?.retinues||{}))if(x.realm===r&&x.lord===lord&&x.troops>0)x.troops=Math.max(0,x.troops-Math.max(1,Math.round(x.troops*fraction)));}
 function transfer(g,x){const h=g.politics.holdings[x.target];h.lord=x.claimant;delete g.estateConflicts.retinues[x.target];h.loyalty=cap(h.loyalty+8,35,75);loyalty(g,x.realm,x.defender,-18);syncTitles(g);}
-function finish(g,x,result){x.status=result;x.ended=g.turn;note(g,x,'Estate claim '+result+' at '+x.target+'.');}
+function finish(g,x,result){
+ if(result==='recognized'||result==='claimant victory'){
+  recordGrievance(g,x.defender,x.claimant,'lost estate at '+x.target,55);
+  if(result==='recognized')recordGrievance(g,x.defender,g.politics.realms[x.realm].ruler,'crown awarded '+x.target+' to a rival',45);
+ }else if(result==='defender victory'){
+  recordGrievance(g,x.defender,x.claimant,'attack on '+x.target,45);
+ }
+ x.status=result;x.ended=g.turn;note(g,x,'Estate claim '+result+' at '+x.target+'.');}
 export function estateDisputeAction(g,r,id,choice){const root=initEstateConflicts(g),x=root.claims[id],f=g.factions[r];if(!x||x.realm!==r||!active(x)||!valid(g,x)||!['mediate','recognize','deny'].includes(choice))return no('No valid active estate dispute.');if(choice==='mediate'){if(f.treasury<90)return no('Mediation requires 90 gold.');f.treasury-=90;g.politics.holdings[x.origin].wealth+=45;g.politics.holdings[x.target].wealth+=45;loyalty(g,r,x.claimant,8);loyalty(g,r,x.defender,8);finish(g,x,'mediated');}else if(choice==='recognize'){if(f.legitimacy<55)return no('Recognizing a disputed claim requires 55 legitimacy.');f.legitimacy-=5;transfer(g,x);finish(g,x,'recognized');}else{loyalty(g,r,x.claimant,-12);finish(g,x,'denied');}return ok('Estate dispute resolved.');}
 function retinue(g,x,id){const e=politicalEstates(g,x.realm).byLord[id];const troops=(e?.holdings||[]).reduce((n,h)=>n+(estateRetinue(g,x.realm,id,h)?.troops||0),0);return ((e?.power||0)+troops)*(0.8+Math.min(.4,(live(g,id)?.skills?.martial||1)*.07));}
 function resolveFeud(g,x){const a=g.politics.holdings[x.origin],b=g.politics.holdings[x.target];const seed=[...x.id].reduce((n,c)=>(Math.imul(n,31)+c.charCodeAt(0))>>>0,0),out=borderBattleOutcome(retinue(g,x,x.claimant),retinue(g,x,x.defender),(seed%100)/100);retinueLoss(g,x.realm,x.claimant,out.attackerLoss);retinueLoss(g,x.realm,x.defender,out.defenderLoss);a.wealth=Math.max(0,a.wealth-Math.round(60+out.attackerLoss*80));b.wealth=Math.max(0,b.wealth-Math.round(60+out.defenderLoss*80));for(const id of [x.origin,x.target])g.provinces[id].unrest=cap(g.provinces[id].unrest+6,0,100);g.factions[x.realm].stability=cap(g.factions[x.realm].stability-2,0,100);if(out.victory){transfer(g,x);finish(g,x,'claimant victory');}else{loyalty(g,x.realm,x.claimant,-6);finish(g,x,'defender victory');}}

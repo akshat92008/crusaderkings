@@ -1,8 +1,9 @@
+import {feudStrength} from './family-legacies.js';
 import {personalOpinion} from './opinions.js';
 import {humanControlsCharacter,humanControlsRealm} from './player-career.js';
 
 const trait=(p,t)=>p.traits?.includes(t);
-const directed=(g,p,q)=>personalOpinion(g,p.id,q.id);
+const directed=(g,p,q)=>personalOpinion(g,p.id,q.id)-Math.ceil(feudStrength(g,p,q)/2);
 const loyalKin=(p,q)=>p.spouse===q.id || p.house && p.house===q.house;
 const free=(g,p)=>p?.alive && p.age>=18 && g.feudal?.prisoners?.[p.id]?.status!=='held';
 const player=(g,p)=>humanControlsCharacter(g,p.id) ||
@@ -34,7 +35,7 @@ export function coalitionPartner(g,p,peers,rows,target,{landed=false,available=(
      q.id===g.politics.realms[p.realm]?.ruler||q.noRebelUntil>g.turn||!available(q))continue;
   if(landed&&!rows.get(q.id)?.length)continue;
   const against=directed(g,q,target),toward=directed(g,q,p);
-  const wrong=grievance(q,target),unrest=discontent(rows,q.id);
+  const wrong=Math.max(grievance(q,target.id),feudStrength(g,q,target)),unrest=discontent(rows,q.id);
   if(toward<=-35||grievance(q,p.id)>=45||against>=40&&wrong<45)continue;
   const allied=activeCompact(g,p.id,q.id);
   if(!allied&&wrong<20&&unrest<10&&against>-10)continue;
@@ -54,6 +55,12 @@ export function householdPlan(g,p,peers,rows,head,agenda,available=()=>true){
  const current=g.agency?.people?.[p.id],prior=current?.intention;
  const wealth=p.wealth||0,options=[];
  function add(kind,target,score,reason){
+  const ambition=current?.ambition;
+  if(ambition&&ambition.ended==null){
+   if(kind==='compact'&&ambition.motive==='build friendships')score+=20;
+   if(kind==='study'&&ambition.motive==='develop ability')score+=20;
+   if(kind==='save'&&ambition.motive==='accumulate wealth')score+=12;
+  }
   if(prior?.kind===kind&&prior.target===target)score+=6;
   options.push({kind,target,score:Math.round(score),reason});
  }

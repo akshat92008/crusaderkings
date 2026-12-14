@@ -1,3 +1,4 @@
+import {rememberWrong,pruneFeuds,feudStrength,reviewAmbition} from './family-legacies.js';
 import {activeCompact,coalitionPartner,householdPlan,reviewCompacts} from './household-plans.js';
 import {opinionsOf,opinionFrom} from './opinions.js';
 import {rivalCanSpend} from './campaign-balance.js';
@@ -157,6 +158,10 @@ export function recordGrievance(g,personId,againstId,reason,severity=25,opts={})
  const existing=p.grievances.find(x=>x.against===againstId&&x.reason===reason);
  if(existing){existing.severity=cap(existing.severity+severity,0,100);existing.turn=g.turn;if(permanent)existing.permanent=true;}
  else{p.grievances.unshift({against:againstId,reason,severity:cap(severity,0,100),turn:g.turn,permanent});p.grievances=p.grievances.slice(0,20);}
+ if(!opts.inherited&&severity>=45){
+  initAgency(g);
+  rememberWrong(g,p,q,reason,severity);
+ }
  bond(g,p,q,-Math.round(severity/2),severity);
  return true;
 }
@@ -802,6 +807,7 @@ function advancePersonal(g,p,peers,rows,council,head){
 }
 export function tickAgency(g){const root=initAgency(g);if(root.lastTick===g.turn)return;root.lastTick=g.turn;
  reviewCompacts(g,root);
+ if(g.turn%12===0)pruneFeuds(g);
  const groups=new Map(),rows=new Map(),land=new Set(Object.values(g.provinces||{}).map(p=>p.owner)),{landedSet,commanderSet}=roleSets(g);
  for(const p of Object.values(g.politics.people)){if(!p.alive)continue;ensureCharacterSchema(g,p,landedSet,commanderSet);const x=record(g,p.id);x.agenda=motive(p);if(!free(g,p)){reactToImprisonment(g,p);continue;}if(!groups.has(p.realm))groups.set(p.realm,[]);groups.get(p.realm).push(p);}
  for(const [id,h] of Object.entries(g.politics.holdings)){if(g.provinces[id]?.owner!==h.realm)continue;if(!rows.has(h.lord))rows.set(h.lord,[]);rows.get(h.lord).push([id,h]);}
@@ -811,7 +817,10 @@ export function tickAgency(g){const root=initAgency(g);if(root.lastTick===g.turn
  }
  // Staggered monthly modulo cohorts without artificial 6-character realm bottleneck.
  const ready=people.filter(p=>!controlled(g,p)&&g.turn-record(g,p.id).lastAction>=6&&hash(p.id)%6===g.turn%6).sort((a,b)=>record(g,a.id).lastAction-record(g,b.id).lastAction||a.id.localeCompare(b.id));
- for(const p of ready){const x=record(g,p.id);x.lastAction=g.turn;advancePersonal(g,p,people.filter(q=>q.id!==p.id),rows,council,head);}
+ for(const p of ready){const x=record(g,p.id);x.lastAction=g.turn;
+  const result=reviewAmbition(g,p,x,x.agenda);
+  if(result)note(g,p,result,'ambition');
+  advancePersonal(g,p,people.filter(q=>q.id!==p.id),rows,council,head);}
  }
  syncCharacterRelationships(g);
  for(const [id,x] of Object.entries(root.dilemmas)){if(x.status==='pending'&&(x.deadline<g.turn||![x.actor,x.target,x.recipient].every(i=>live(g,i)?.alive))){x.status='lapsed';x.ended=g.turn;const p=live(g,x.actor),q=live(g,x.recipient);if(p?.alive&&q?.alive){relation(g,p,q,-8);stress(p,6);note(g,p,'An unanswered personal petition lapsed.','resolution',q.id);}}else if(x.ended!==undefined&&g.turn-x.ended>60)delete root.dilemmas[id];}
@@ -829,7 +838,7 @@ export function playerLifeAction(g,actorId,action,target){const p=live(g,actorId
  else if(action==='befriend'||action==='reconcile'){if(!canInteract(g,p,q)||q.realm!==p.realm||p.wealth<35)return no('Requires a free adult local character, 35 personal gold and available contact.');transfer(g,p,q,35,p);relation(g,q,p,action==='reconcile'?25:18,action==='reconcile');stress(p,-3);note(g,p,p.name+' renewed ties with '+q.name+'.','friendship',q.id);}
  else return no('Unknown personal action.');x.lastPlayerAction=g.turn;return ok('Personal action completed.');}
 function reviewChosenGoal(g,p){const x=record(g,p.id),q=personalGoalStatus(g,p);if(!q||q.status!=='active')return;if(q.kind==='friend'&&!live(g,q.target)?.alive){x.chosenGoal.status='failed';return;}if(q.progress>=q.required){x.chosenGoal.status='completed';x.chosenGoal.ended=g.turn;x.goals['player:'+q.kind]=1;x.influence=cap(x.influence+8,0,100);stress(p,-8);note(g,p,p.name+' fulfilled '+q.label+'.','goal',q.target||null);}}
-export function personalPoliticalSupport(g,person,liege){const a=g.agency?.people?.[person]?.bonds?.[liege];return (a?cap((num(a.trust)-num(a.grievance))*.08,-8,8):0)+(activeCompact(g,person,liege)?6:0);}
+export function personalPoliticalSupport(g,person,liege){const a=g.agency?.people?.[person]?.bonds?.[liege];return (a?cap((num(a.trust)-num(a.grievance))*.08,-8,8):0)+(activeCompact(g,person,liege)?6:0)-Math.ceil(feudStrength(g,live(g,person),live(g,liege))/8);}
 
 // Health, traits, and stress modify performed work, never the underlying trained skill.
 export function effectiveCharacterSkill(g,p,skill){

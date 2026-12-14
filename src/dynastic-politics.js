@@ -877,7 +877,7 @@ function death(g,world,c){
   estateHeir.wealth=(Number(estateHeir.wealth)||0)+inheritance;
   for(const gr of c.grievances||[]){
    if((gr.severity||0)>=45&&(gr.permanent||c.deathReason==='executed'||gr.reason==='execution'||gr.reason==='executed kin')){
-    recordGrievance(g,estateHeir.id,gr.against,gr.reason,Math.round((gr.severity||45)*0.7),{permanent:true});
+    recordGrievance(g,estateHeir.id,gr.against,gr.reason,Math.round((gr.severity||45)*0.7),{permanent:true,inherited:true});
    }
   }
  }

@@ -1,3 +1,4 @@
+import {feudStrength} from './family-legacies.js';
 import {relationshipRecord as record,personalOpinion,changeOpinion,changeMutualOpinion,opinionsOf} from './opinions.js';
 export {personalOpinion,changeOpinion,changeMutualOpinion} from './opinions.js';
 import {humanControlsRealm} from './player-career.js';
@@ -175,6 +176,8 @@ export function tickChronicles(g,world){const c=initChronicles(g,world);if(c.las
 // Political obligations and grievances affect the voter as well as the displayed breakdown.
 export function estateOpinionItems(g,realm,v,r){
  const items=[];
+ const feud=feudStrength(g,v,r);
+ if(feud)items.push({label:'Family dispute with '+r.house,delta:-Math.ceil(feud/3),type:'fading'});
  const held=Object.values(g.politics?.holdings||{}).filter(h=>h.realm===realm&&h.lord===v.id);
  if(held.some(h=>h.tax===2))items.push({label:'High estate taxation',delta:-15,type:'ongoing'});
  else if(held.some(h=>h.tax===0))items.push({label:'Low estate taxation',delta:10,type:'ongoing'});

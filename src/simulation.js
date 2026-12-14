@@ -902,6 +902,8 @@ export function snapshot(g){
    if(ax.conspiracy)compacted.conspiracy=ax.conspiracy;
    if(ax.compact)compacted.compact=ax.compact;
    if(ax.intention)compacted.intention=ax.intention;
+   if(ax.ambition)compacted.ambition=ax.ambition;
+   if(ax.chosenGoal)compacted.chosenGoal=ax.chosenGoal;
    if(Number.isFinite(ax.lastAid))compacted.lastAid=ax.lastAid;
    if(ax.goals&&Object.keys(ax.goals).length)compacted.goals=ax.goals;
    if(ax.bonds){

@@ -1,3 +1,4 @@
+import {courtFeuds} from './family-legacies.js';
 import {activeCompact} from './household-plans.js';
 import {advancePledges,seekPledge,pledgeView} from './estate-pledges.js';
 import {advanceRedress,redressHearing} from './court-redress.js';
@@ -307,7 +308,9 @@ export function innerCourtAction(g,kind,subject,token) {
       s.ruler !== g.politics.realms[g.player].ruler || token !== s.ruler)
     return refuse('This audience has ended.');
   const meeting = audiences(g,s).find(row => row.person.id === subject);
-  const event = kind?.startsWith('pledge-') ? pledgeView(g,s) : kind?.startsWith('redress-') ? redressHearing(g,s) : kind?.startsWith('grant-') ? hearing(g,s) : petition(g,s);
+  const event = kind?.startsWith('settle-house-') ?
+    courtFeuds(g,g.politics.people[s.ruler]).find(f=>f.choices.some(c=>c[0]===kind)) :
+    kind?.startsWith('pledge-') ? pledgeView(g,s) : kind?.startsWith('redress-') ? redressHearing(g,s) : kind?.startsWith('grant-') ? hearing(g,s) : petition(g,s);
   if (subject && (!meeting || s.nextAudience > g.turn)) return refuse('Audience unavailable.');
   const choice = (subject ? meeting : event)?.choices.find(row => row[0] === kind);
   if (!choice) return refuse('This petition has already changed.');
@@ -339,10 +342,15 @@ export function reignPanel(g,esc) {
   const buttons = (choices,subject='') => choices.map(([kind,label,cost]) =>
     '<button class="rowbtn" data-action="inner-court" data-type="'+kind+'" data-id="'+esc(subject)+
     '" data-ruler="'+esc(s.ruler)+'" '+(cost > 0 && g.factions[g.player].treasury < cost ? 'disabled' : '')+'>'+esc(label)+'</button>').join('');
-  const compacts=[],plans=[];
+  const compacts=[],plans=[],ambitions=[],feuds=courtFeuds(g,ruler);
   for(const [id,x] of Object.entries(g.agency?.people||{})){
     const p=g.politics.people[id];
     if(!p?.alive||p.realm!==g.player)continue;
+    const a=x.ambition;
+    if(a){
+      const status=a.ended==null?Math.min(a.progress,a.required)+'/'+a.required+' · '+Math.max(0,60-g.turn+a.started)+' months left':a.fulfilled?'fulfilled':'abandoned';
+      ambitions.push(p.name+' · '+a.label+' · '+status);
+    }
     const partner=x.compact?.partner;
     if(partner&&id<partner&&activeCompact(g,id,partner)){
       compacts.push(p.name+' and '+g.politics.people[partner].name+' · '+(x.compact.until-g.turn)+' months left');
@@ -371,6 +379,8 @@ export function reignPanel(g,esc) {
       ledger?.active?.patron ? '<p>Outstanding grant · '+esc(ledger.active.pair.map(b=>g.politics.people[b.id]?.name).join(' over '))+' · review in '+(ledger.active.due-g.turn)+' months or sooner upon war or succession.</p>' : '')+
     (ledger?.history.length ? '<details><summary>Past grants</summary>'+ledger.history.map(t=>'<p>'+esc(t)+'</p>').join('')+'</details>' : '')+
     (compacts.length?'<h4>Household compacts</h4><p>Allies gain 6 political support with each other. Serious grievances can break their agreement.</p>'+compacts.map(t=>'<p>'+esc(t)+'</p>').join(''):'')+
+    (feuds.length?'<h4>Family disputes</h4><p>Resentment fades by two points a year. Settlements leave personal grievances intact.</p>'+feuds.map(f=>'<p>'+esc(f.story)+'</p>'+buttons(f.choices)).join(''):'')+
+    (ambitions.length?'<details><summary>Long-term ambitions</summary>'+ambitions.map(t=>'<p>'+esc(t)+'</p>').join('')+'</details>':'')+
     (plans.length?'<details><summary>Recent household priorities</summary>'+plans.map(t=>'<p>'+esc(t)+'</p>').join('')+'</details>':'')+
     '<h4>Private audiences</h4><p class="smallnote">'+(waiting ? 'Next audience in '+(s.nextAudience-g.turn)+' months.' :
       'One audience per year. Pensions also cost 4 noble approval.')+'</p>'+members+

@@ -436,3 +436,95 @@ test('autonomous household compacts require reciprocal consent, survive saves an
  assert.equal(saved.agency.people[p.id].compact,undefined);
  assert.equal(saved.agency.people[q.id].compact,undefined);
 });
+
+import {feudStrength,reviewAmbition} from '../src/family-legacies.js';
+
+test('a house remembers a previous ruler across succession and reload, without reciprocal blame',()=>{
+ const {g,p,q,head}=household();
+ p.house=q.house='Estate family';
+ recordGrievance(g,p.id,head.id,'broken estate pledge',60);
+ assert.ok(removePoliticalCharacter(g,world,head.id));
+ advanceReign(g);
+ const saved=restoreGame(snapshot(g),world),people=saved.politics.people;
+ const heir=people[saved.livingReign.ruler],relative=people[q.id];
+ assert.equal(heir.house,head.house);
+ assert.equal(feudStrength(saved,relative,heir),45);
+ assert.equal(feudStrength(saved,heir,relative),0);
+ const support=personalPoliticalSupport(saved,q.id,heir.id);
+ saved.turn+=12*23;
+ assert.equal(feudStrength(saved,relative,heir),0);
+ assert.equal(personalPoliticalSupport(saved,q.id,heir.id)-support,6);
+});
+
+test('settling a family claim pays once, preserves personal blame and changes coalition consent',()=>{
+ const {g,p,q,z,head}=household();
+ p.house=q.house='Dispossessed family';
+ p.age=49;
+ const recruit=()=>coalitionPartner(g,z,[q],new Map(),head);
+ assert.equal(recruit(),undefined);
+ recordGrievance(g,p.id,head.id,'revoked title',60);
+ assert.equal(recruit(),q);
+ const key=reignPanel(g,String).match(/data-type="(settle-house-[^"]+)"/)[1];
+ const f=g.factions[g.player],prior=p.wealth;
+ f.treasury=129;
+ assert.ok(!decide(g,key));
+ f.treasury++;
+ assert.ok(decide(g,key));
+ assert.equal(p.wealth,prior+130);
+ assert.equal(f.treasury,0);
+ assert.ok(!decide(g,key));
+ assert.ok(p.grievances.some(x=>x.against===head.id));
+ assert.equal(recruit(),undefined);
+});
+
+test('long-term ambitions preserve their baseline through losses and reward success once',()=>{
+ const {g,p}=household();
+ const x=g.agency.people[p.id]??={};
+ reviewAmbition(g,p,x,'accumulate wealth');
+ p.wealth=10;
+ g.turn+=6;
+ reviewAmbition(g,p,x,'develop ability');
+ assert.equal(x.agenda,'accumulate wealth');
+ const copy=restoreGame(snapshot(g),world),c=copy.politics.people[p.id],a=copy.agency.people[p.id];
+ assert.equal(a.ambition.baseline,100);
+ assert.match(reignPanel(copy,String),/Long-term ambitions/);
+ c.wealth=160;
+ const before=c.prestige||0;
+ assert.match(reviewAmbition(copy,c,a,'develop ability'),/fulfilled/);
+ reviewAmbition(copy,c,a,'develop ability');
+ assert.equal(c.prestige,before+5);
+ copy.turn+=12;
+ reviewAmbition(copy,c,a,'build friendships');
+ copy.turn+=60;
+ assert.match(reviewAmbition(copy,c,a,'build friendships'),/abandoned/);
+ assert.equal(c.prestige,before+5);
+});
+
+import {openEstateClaim,estateDisputeAction} from '../src/estate-conflicts.js';
+
+test('awarding a contested estate creates political consequences that mediation avoids',()=>{
+ for(const resolution of ['mediate','recognize']){
+  const {g,p,q,head}=household(),r=g.player,h=g.politics.holdings;
+  const local=id=>h[id]?.realm===r&&g.provinces[id].owner===r;
+  const origin=world.provinces.find(v=>local(v.id)&&v.neighbors.some(local));
+  const target=origin.neighbors.find(local);
+  p.house='Claimant';q.house='Defender';p.traits=['ambitious'];
+  Object.assign(h[origin.id],{lord:p.id,autonomy:1,wealth:200});
+  h[target].lord=q.id;
+  Object.assign(g.factions[r],{treasury:500,legitimacy:90});
+  assert.ok(openEstateClaim(g,world,r,origin.id,target).ok);
+  const id=Object.keys(g.estateConflicts.claims)[0];
+  assert.ok(estateDisputeAction(g,r,id,resolution).ok);
+  const recognized=resolution==='recognize';
+  assert.equal(feudStrength(g,q,p)>0,recognized);
+  assert.equal(feudStrength(g,q,head)>0,recognized);
+  const vote=councilVotes(g,r).find(v=>v.id===q.id);
+  assert.equal(vote.reasons.some(s=>s.includes('Family dispute')),recognized);
+  if(recognized){
+   const key=reignPanel(g,String).match(/data-type="(settle-house-[^"]+)"[^>]*>Mediate/)[1];
+   assert.ok(decide(g,key));
+   assert.equal(feudStrength(g,q,p),0);
+   assert.ok(feudStrength(g,q,head)>0);
+  }
+ }
+});
