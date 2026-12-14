@@ -1,3 +1,4 @@
+import {readCampaignSeed} from './campaign-seed.js';
 import {reignPanel,innerCourtAction} from './living-reign.js';
 import {deccanPanel,deccanOrder} from './deccan.js';
 import {showYearReview} from './year-review.js';
@@ -91,6 +92,15 @@ import {resolveSuccessionBargain} from './succession-pipeline.js';
 import {renderTreatyConferencePanel,renderPolicyForecastNote,renderPowerBlocsPanel,renderSuccessionBargainPanel,renderCausalChroniclePanel} from './ui/grand-strategy-panels.js';
 const treatyDrafts={};
 const el=id=>document.getElementById(id);
+const seedField=document.createElement('input');
+seedField.id='campaign-seed';
+seedField.inputMode='numeric';
+seedField.placeholder='Random';
+seedField.size=10;
+const seedLabel=document.createElement('label');
+seedLabel.append('Campaign seed ',seedField);
+const difficultyField=el('start-difficulty');
+(difficultyField?.closest('label')||difficultyField)?.after(seedLabel);
 setupMenuVideo();
 const PAINTED_HUD_ICONS={gold:'painted-gold.png',grain:'painted-food.png',manpower:'painted-manpower.png',stability:'painted-stability.png',prestige:'painted-prestige.png',legitimacy:'painted-legitimacy.png'};
 for(const icon of document.querySelectorAll('[data-resource-art]')){const pf=PAINTED_HUD_ICONS[icon.dataset.resourceArt];icon.innerHTML=pf?`<img class="painted-hud-icon" src="assets/ui-v2/icons/${pf}" alt="" width="20" height="20">`:artIcon('resources',icon.dataset.resourceArt);}
@@ -199,7 +209,7 @@ function render(){if(!game)return;observeRecords(game);const f=player(),s=empire
  if(el('resource-food'))el('resource-food').textContent=fmt(f.food)+(netFood!==0?` (${netFood>0?'+':''}${netFood})`:'');
  const advEl=el('hud-steward-advice');if(advEl){const adv=career?[]:stewardAdvice(game,world,game.player);const topAdv=career?null:(adv[0]||{title:netFood<0?`Food deficit (${netFood}/mo)`:s.balance<0?`Treasury deficit (${fmt(s.balance)}g/mo)`:`Steward: +${fmt(s.balance)}g/mo`,detail:`Food ${fmt(f.food)} (${netFood>=0?'+':''}${netFood}/mo) · Open Steward Forecast`});advEl.hidden=!topAdv;if(topAdv){advEl.textContent='📜 '+topAdv.title;advEl.title=topAdv.detail;}}
  const rFam=realmArtRegion(game.player);document.body.dataset.cultureTheme=['northindia','southindia'].includes(rFam)?'indian':['ottoman','persian'].includes(rFam)?'islamic':['ming','japan','southeast'].includes(rFam)?'eastasian':'european';
- el('resource-prestige').textContent=fmt(f.prestige||0);el('resource-legitimacy').textContent=fmt(f.legitimacy||0)+'%';el('resource-gold').textContent=fmt(career?career.person?.wealth||0:f.treasury)+' ◈';el('resource-army').textContent=fmt(s.troops);el('resource-stability').textContent=fmt(f.stability)+'%';el('date-display').textContent=`${MONTHS[game.month].toUpperCase()} ${game.year}`;
+ el('resource-prestige').textContent=fmt(f.prestige||0);el('resource-legitimacy').textContent=fmt(f.legitimacy||0)+'%';el('resource-gold').textContent=fmt(career?career.person?.wealth||0:f.treasury)+' ◈';el('resource-army').textContent=fmt(s.troops);el('resource-stability').textContent=fmt(f.stability)+'%';el('date-display').title='Campaign seed '+(game.campaignSeed??'legacy');el('date-display').textContent=`${MONTHS[game.month].toUpperCase()} ${game.year}`;
  const ruler=career?career.person:game.politics?.people?.[game.politics?.realms?.[game.player]?.ruler],mark=portraitMark(ruler);el('hud-ruler').hidden=!ruler;el('hud-realm-name').textContent=f.name;el('hud-ruler-name').textContent=(ruler?.name||'—')+(ruler&&personalDilemmas(game,ruler.id).length?' · !':'');const succWarn=career?null:successionWarningSummary(game);const warnEl=el('hud-succession-warning');if(warnEl){warnEl.hidden=!succWarn;warnEl.textContent=succWarn?'⚠ '+succWarn.label:'';warnEl.title=succWarn?.detail||'';}el('hud-portrait').innerHTML=(portraitImage(ruler?{...ruler,_isRuler:true}:null)||esc(mark.initials)).replace('loading="lazy"','loading="eager"');el('hud-portrait').style.background=mark.color;
  el('hud-ruler').title=ruler?'Inspect '+ruler.name:'Inspect your sovereign';
  const emblem=realmEmblem(f);
@@ -501,7 +511,7 @@ function maybePopupEventModal(prevKeys,records){
   sound:()=>browserCampaignAudio.playSfx('chime')
  });
 }
-function start(id){if(!playable(id))return;el('hometown-screen').hidden=true;pageHistory.reset();characterId=null;tab='realm';deferredModalEvents.clear();closeEventModal();useWorld(atlasWorld);game=createGame(world,id);game.courtSeed=globalThis.crypto.getRandomValues(new Uint32Array(1))[0];game.kingdom.difficulty=el('start-difficulty').value;el('start-screen').hidden=true;document.body.classList.add('in-campaign');document.body.classList.remove('in-battle');document.body.dataset.state='playing';selected=capitalDistrict(world,id)?.id||null;map.setGame(game);if(selected)map.select(selected);const f=player();map.focus(...(staticById[selected]?.centroid||f.capital),3.2);browserCampaignAudio.unlock();browserCampaignAudio.playSfx('seal');render();onboarding?.render();save(false);syncAudioState();}
+function start(id){if(!playable(id))return;const seed=readCampaignSeed(seedField);if(seed===null)return;el('hometown-screen').hidden=true;pageHistory.reset();characterId=null;tab='realm';deferredModalEvents.clear();closeEventModal();useWorld(atlasWorld);game=createGame(world,id,seed);game.kingdom.difficulty=el('start-difficulty').value;el('start-screen').hidden=true;document.body.classList.add('in-campaign');document.body.classList.remove('in-battle');document.body.dataset.state='playing';selected=capitalDistrict(world,id)?.id||null;map.setGame(game);if(selected)map.select(selected);const f=player();map.focus(...(staticById[selected]?.centroid||f.capital),3.2);browserCampaignAudio.unlock();browserCampaignAudio.playSfx('seal');render();onboarding?.render();save(false);syncAudioState();}
 function updateSoundButton(){const b=el('battle-sound');b.setAttribute('aria-pressed',String(battleSound));b.textContent=battleSound?'Sound on':'Sound off';}
 function openBattle(desc){clearTimeout(toastTimer);el('toast').classList.remove('visible');el('hometown-screen').hidden=true;setDrawer(null);closeEventModal();onboarding?.mark('battle');desc.soundEnabled=battleSound;updateSoundButton();
  const fortLevel=desc.fortLevel??(game?.provinces?.[desc.to]?.buildings?.fort||0);

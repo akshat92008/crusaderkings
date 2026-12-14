@@ -1,3 +1,4 @@
+import {readCampaignSeed} from '../src/campaign-seed.js';
 import {removePoliticalCharacter} from '../src/dynastic-politics.js';
 import {advanceReign} from '../src/living-reign.js';
 import {pledgeView} from '../src/estate-pledges.js';
@@ -12,7 +13,7 @@ import {createBattleContract,resolveContractBattle} from '../src/battle-contract
 
 const el=id=>document.getElementById(id);
 const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-const start=(realm='vijayanagara')=>{const g=createGame(structuredClone(world),realm);g.courtSeed=crypto.getRandomValues(new Uint32Array(1))[0];return g;};
+const start=(realm='vijayanagara')=>createGame(structuredClone(world),realm,readCampaignSeed(el('campaign-seed')));
 let g=start(),quotes={},battle=null,notes=[],selected=null;
 const local=()=>selected&&g.provinces[selected]?.owner===g.player?selected:homeCapital(g,world);
 const meta=id=>world.provinces.find(p=>p.id===id);
@@ -65,7 +66,7 @@ function draw(message=''){
  el('realm').textContent=f.name;
  el('guide').textContent=g.player==='vijayanagara'?'Choose a minister, complete a capital project and settle the petition. Battles use formation orders.':'Open the inner court, choose your first oath and watch estate loyalty. The next ruler inherits your promises.';
  const army=Object.values(g.armies).filter(a=>a.owner===g.player&&a.province===id).reduce((n,a)=>n+armySize(a),0);
- el('stats').textContent=['Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[g.month]+' '+g.year,Math.floor(f.treasury)+' gold',Math.floor(f.food)+' food',army+' stationed'].join('   ·   ');
+ el('stats').textContent=['Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[g.month]+' '+g.year,Math.floor(f.treasury)+' gold',Math.floor(f.food)+' food',army+' stationed','Seed '+(g.campaignSeed??'legacy')].join('   ·   ');
  el('note').textContent=message;
  el('advance').disabled=!!battle;
  el('court').inert=!!battle;
@@ -118,7 +119,7 @@ document.addEventListener('click',e=>{
    if(k==='save'){localStorage.setItem('reign-deccan-v1',snapshot(g));msg='Saved on this device.';}
    else {const raw=localStorage.getItem('reign-deccan-v1');if(raw){g=restoreGame(raw,world);selected=null;}msg=raw?'Save restored.':'No local save yet.';}
   }catch{msg='Local storage unavailable or full.';}
- }else if(k==='restart'){if(!confirm('Replace the current campaign? Save first to keep it.'))return;const pick=el('choice').value;g=pick==='accession'?successionStart():start(pick);notes=[];selected=null;quotes={};}
+ }else if(k==='restart'){if(el('campaign-seed').value.trim()&&readCampaignSeed(el('campaign-seed'))===null)return;if(!confirm('Replace the current campaign? Save first to keep it.'))return;const pick=el('choice').value;g=pick==='accession'?successionStart():start(pick);notes=[];selected=null;quotes={};}
  else if(Object.hasOwn(quotes,k))msg=recruit(g,local(),k,quotes[k]).msg;
  else if(k?.startsWith('march-')||k?.startsWith('recall-')){
   const r=k.startsWith('march-')?startMarch(g,world,local(),k.slice(6)):startMarch(g,world,k.slice(7),local());

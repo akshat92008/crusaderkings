@@ -591,3 +591,28 @@ test('a last-minute change of heart can avert a civil war even after an ultimatu
  assert.equal(x.status,'dissolved');
  assert.ok(!x.warId);
 });
+
+import {createHash} from 'node:crypto';
+const fingerprint=g=>createHash('sha256').update(snapshot(g)).digest('hex');
+test('campaign seeds vary courts and independent streams and reproduce a fresh start',()=>{
+ const start=seed=>createGame(structuredClone(world),'ottomans',seed);
+ const a=start(0),b=start(4294967295);
+ assert.equal(fingerprint(a),fingerprint(start(0)));
+ assert.notDeepEqual(Object.values(a.politics.people).map(p=>p.traits),Object.values(b.politics.people).map(p=>p.traits));
+ for(const k of ['politics','economy','conflict','military','intrigue','civic','living','chronicles'])assert.notEqual(a[k].seed,b[k].seed);
+ assert.equal(restoreGame(snapshot(a),world).campaignSeed,0);
+ for(const bad of [-1,4294967296,1.1,NaN])assert.throws(()=>start(bad),RangeError);
+});
+test('seeded saves match uninterrupted play every month including births and memories',()=>{
+ const a=createGame(structuredClone(world),'ottomans',951);
+ for(let i=0;i<6;i++)advanceMonth(a,world);
+ const b=restoreGame(snapshot(a),world);
+ for(let i=0;i<18;i++){
+  advanceMonth(a,world);
+  advanceMonth(b,world);
+  if(fingerprint(a)!==fingerprint(b)){
+   const left=JSON.parse(snapshot(a)),right=JSON.parse(snapshot(b));
+   assert.fail('Month '+a.turn+' diverged in '+Object.keys(left).filter(k=>JSON.stringify(left[k])!==JSON.stringify(right[k])).join(', '));
+  }
+ }
+});

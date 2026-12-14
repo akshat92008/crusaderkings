@@ -674,3 +674,15 @@ export function allocatePopeName(g, seed = 0) {
  addUsed(reg, 'papacy', extra);
  return extra;
 }
+
+// Removed characters can still reserve names. Rebuilding from today's
+// population alone can change the next child's name after reload.
+export function snapshotNames(g){
+ const r=getNameRegistry(g);
+ return {seq:r.seq,full:[...r.usedFull],houses:[...r.usedHouses],
+  given:[...r.usedRealmGiven].map(([id,names])=>[id,[...names]])};
+}
+export function restoreNames(g,r){
+ REGISTRY_MAP.set(g,{seq:r.seq,usedFull:new Set(r.full),usedHouses:new Set(r.houses),
+  usedRealmGiven:new Map(r.given.map(([id,names])=>[id,new Set(names)]))});
+}

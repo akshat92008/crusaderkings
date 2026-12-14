@@ -42,7 +42,7 @@ const roll=p=>{p.seed=(Math.imul(p.seed,1664525)+1013904223)>>>0;return p.seed/4
 function log(g,s){g.log.unshift({date:g.year+' · month '+(g.month+1),text:s});g.log=g.log.slice(0,45);}
 
 function person(g,realm,age,opts={}){
- const p=g.politics,id='c'+p.next++,n=hash(realm+id),f=g.factions[realm];
+ const p=g.politics,id='c'+p.next++,n=hash(g.campaignSeed===undefined?realm+id:g.campaignSeed+'|'+realm+id),f=g.factions[realm];
  const sex=opts.sex||((n&1)?'female':'male');
  const assignedName=opts.name||allocateCharacterName(g,{realm,continent:f?.continent,culture:opts.culture||f?.culture,faith:opts.faith||f?.religion,sex,seed:`person:${realm}:${id}`});
  const c={

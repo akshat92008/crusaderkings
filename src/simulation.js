@@ -1,3 +1,5 @@
+import {snapshotNames,restoreNames} from './name-pools.js';
+import {campaignStream,validCampaignSeed} from './campaign-seed.js';
 import {advanceReign,highGroundObjection} from './living-reign.js';
 import {diplomaticGift} from './dynastic-ties.js';
 import {advanceDeccan,recordDeccanBattle} from './deccan.js';
@@ -50,7 +52,7 @@ export const MONTHS=['January','February','March','April','May','June','July','A
 export const BUILDINGS={farm:{name:'Farmstead',cost:180,icon:'🌾',desc:'+food and population growth'},market:{name:'Market Hall',cost:260,icon:'⚖',desc:'+tax and trade income'},barracks:{name:'Barracks',cost:320,icon:'⚔',desc:'stronger army recruitment'},fort:{name:'Fortification',cost:440,icon:'▣',desc:'larger defending army and advantage'}};
 export const POLICY={tax:['Lenient','Moderate','Heavy'],levy:['Voluntary','Standard','Mass levy'],tolerance:['Restrictive','Pragmatic','Pluralist']};
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
-export function createGame(world,player='ottomans'){
+export function createGame(world,player='ottomans',campaignSeed){
  const factions=Object.fromEntries(world.factions.map(f=>[f.id,{...f,treasury:f.initialTreasury,prestige:f.initialPrestige,stability:75,legitimacy:65,food:350,policies:{tax:1,levy:1,tolerance:1},relations:{},treaties:{},tech:1}]));
  factions.independent={id:'independent',name:'Independent Polities',color:'#646c68',government:'Regional polities',treasury:0,prestige:0,stability:65,legitimacy:60,food:0,policies:{tax:1,levy:1,tolerance:1},relations:{},treaties:{},tech:1};
  const provinces=Object.fromEntries(world.provinces.map(p=>[p.id,{id:p.id,owner:p.owner,population:p.population,development:p.development,unrest:p.unrest,buildings:{farm:0,market:0,barracks:0,fort:Number(p.fort)},recruits:0}]));
@@ -63,6 +65,12 @@ export function createGame(world,player='ottomans'){
   armies['a'+nextId]={id:'a'+nextId++,owner:faction.id,province:prov.id,...troopMix,experience:0.08,morale:78,commander:`Commander of ${faction.name}`,doctrine:militaryDoctrine(faction).id};
  }
  const game={version:1,mapVersion:world.meta?.mapVersion||'legacy',seed:1450,year:1450,month:0,player,paused:true,speed:1,factions,provinces,armies,nextId,log:[{date:'January 1450',text:'The world stands at a crossroads. Your reign begins.'}],wars:{},history:[],turn:0};
+ if(campaignSeed!==undefined){
+  if(!validCampaignSeed(campaignSeed))throw new RangeError('Invalid campaign seed');
+  game.campaignSeed=campaignSeed;
+  game.seed=campaignStream(campaignSeed,'world');
+  game.courtSeed=campaignStream(campaignSeed,'court');
+ }
  initializeKingdomSystems(game,world);
  initDeepSystems(game,world);
  initDlcSystems(game,world);
@@ -76,6 +84,12 @@ export function createGame(world,player='ottomans'){
  initSuccessionPipeline(game);
  initOperationalWarfare(game);
  initGreatPowerFlavor(game);
+ if(campaignSeed!==undefined){
+  for(const [name,system] of Object.entries(game)){
+   if(Number.isInteger(system?.seed))system.seed=campaignStream(campaignSeed,name);
+  }
+  game.replayVersion=1;
+ }
  advanceReign(game);
  recordTreasury(game);
  for(const a of Object.values(game.armies))a.commander=allocateCommanderName(game,a.owner,a.id);
@@ -851,6 +865,8 @@ function rehydrateSaveDefaults(o){
  }
 }
 export function snapshot(g){
+ // Compact legacy saves omit AI plans, court funds and small bonds.
+ if(g?.replayVersion===1)return JSON.stringify({...g,replayNames:snapshotNames(g)});
  if(!g||typeof g!=='object')return JSON.stringify(g);
  const shallow={...g};
  const realmCiv=g.civic?.realms||{};
@@ -980,6 +996,14 @@ export function snapshot(g){
 export function restoreGame(text,world){
  const o=JSON.parse(text);if(o.version!==1||!o.factions?.[o.player]||o.player==='independent'||!o.provinces||!o.armies)throw Error('Invalid or incompatible save file');
  if((o.mapVersion||'legacy')!==(world.meta?.mapVersion||'legacy')||Object.keys(o.provinces).length!==world.provinces.length||world.provinces.some(p=>!o.provinces[p.id]))throw Error('Map version mismatch');
+ if(o.replayVersion===1){
+  if(!validCampaignSeed(o.campaignSeed)||!validCampaignSeed(o.seed)||!validCampaignSeed(o.courtSeed)||
+     !o.politics?.realms?.[o.player]||!o.kingdom||!o.agency?.people||!o.feudal?.titles||!o.replayNames)
+   throw Error('Incomplete replay save');
+  restoreNames(o,o.replayNames);
+  delete o.replayNames;
+  return o;
+ }
  for(const f of Object.values(o.factions)){if(!f||typeof f!=='object')continue;f.treasury=Number.isFinite(f.treasury)?f.treasury:0;f.food=Number.isFinite(f.food)?clamp(f.food,-1000,50000):0;f.stability=Number.isFinite(f.stability)?clamp(f.stability,0,100):50;f.legitimacy=Number.isFinite(f.legitimacy)?clamp(f.legitimacy,0,100):50;f.prestige=Number.isFinite(f.prestige)?Math.max(0,f.prestige):0;}
  for(const p of Object.values(o.provinces)){if(!p||typeof p!=='object')continue;p.population=Number.isFinite(p.population)?clamp(p.population,1,2000):10;p.development=Number.isFinite(p.development)?clamp(p.development,0,30):1;p.unrest=Number.isFinite(p.unrest)?clamp(p.unrest,0,100):0;p.buildings??={farm:0,market:0,barracks:0,fort:0};}
  for(const a of Object.values(o.armies)){if(!a||typeof a!=='object')continue;for(const k of ['infantry','archers','cavalry'])a[k]=Number.isFinite(a[k])?Math.max(0,Math.round(a[k])):0;a.morale=Number.isFinite(a.morale)?clamp(a.morale,0,100):75;a.experience=Number.isFinite(a.experience)?clamp(a.experience,0,1):0;}
