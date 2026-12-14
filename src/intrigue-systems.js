@@ -1,3 +1,4 @@
+import {counterplot} from './house-strategy.js';
 import {scruple,trustedSpy,leakedOrders} from './living-reign.js';
 import {effectiveCharacterSkill,recordGrievance,rememberBereavement,actAgainstNatureStress} from './character-agency.js';
 import {humanControlsRealm,humanControlsCharacter} from './player-career.js';
@@ -124,7 +125,7 @@ export function plotOdds(g,p){
  const security=defense(g,target.realm),category=plotCategory(p.kind),preparation=cap(p.preparation||0,-20,25);
  const chance=category==='personal'?45+effectiveCharacterSkill(g,r,'diplomacy')*6+personalOpinion(g,target.id,r.id)*.25+power*.5+preparation:category==='defensive'?55+effectiveCharacterSkill(g,r,'intrigue')*6+(sp?.skills.intrigue||1)*3+preparation:35+effectiveCharacterSkill(g,r,'intrigue')*5+(sp?.skills.intrigue||1)*3+power-security-guard+courtModifiers(g,p.realm).scheme+roleplayModifiers(g,p.realm).scheme+preparation+(p.kind==='investigate'?18:p.kind==='assassinate'?-12:0);
  const approach=SCHEME_APPROACHES[p.approach];
- return {chance:Math.round(cap(chance+(approach?.chance||0)+(category==='hostile'&&leakedOrders(g,p.realm,target.realm)?15:0),8,90)),exposure:Math.round(cap((category==='personal'||category==='defensive'?10+Math.max(0,-personalOpinion(g,target.id,r.id))*.3:20+security+guard*.5+agents.length*5-(sp?.skills.intrigue||1)*4)+(p.discoveredAt!==undefined?15:0)+(approach?.exposure||0),8,85))};
+ return {chance:Math.round(cap(chance-(p.counterStrength||0)+(approach?.chance||0)+(category==='hostile'&&leakedOrders(g,p.realm,target.realm)?15:0),8,90)),exposure:Math.round(cap((category==='personal'||category==='defensive'?10+Math.max(0,-personalOpinion(g,target.id,r.id))*.3:20+security+guard*.5+agents.length*5-(sp?.skills.intrigue||1)*4)+(p.discoveredAt!==undefined?15:0)+(approach?.exposure||0),8,85))};
 }
 function start(g,r,kind,id){const s=initIntrigue(g),f=g.factions[r],d=PLOTS[kind],me=ruler(g,r);const objection=scruple(me,kind);if(objection)return objection;if(!d||!me||isImprisoned(g,me.id)||me.age<18||!land(g,r)||!canStartPlot(g,r,kind)||!plotTargets(g,r,kind).some(p=>p.id===id)||f.treasury<d.cost)return no('Requires an eligible target, adult ruler, funds and an available scheme category.');f.treasury-=d.cost;const pid='p'+s.next++;s.plots[pid]={id:pid,realm:r,actor:me.id,target:id,targetRealm:live(g,id).realm,kind,category:d.category,agents:[],started:g.turn,due:g.turn+d.months,status:'active',spent:d.cost,history:[{turn:g.turn,label:'Scheme begun',cost:d.cost}]};return ok(d.name+' plot begun.');}
 function network(g,r,create=false){
@@ -304,7 +305,14 @@ function autonomousScheme(g,r){
  const target=rival||seducePeer||peers.filter(p=>eligibleTarget(g,r,actor,p,'befriend')).sort((a,b)=>personalOpinion(g,actor.id,b.id)-personalOpinion(g,actor.id,a.id)||a.id.localeCompare(b.id))[0];
  if(!target)return;const kind=rival?'undermine':seducePeer?'seduce':'befriend';startPersonalScheme(g,actor.id,target.id,kind);
 }
-export function tickIntrigue(g,world,removeCharacter){const s=initIntrigue(g);if(s.lastTick===g.turn)return;s.lastTick=g.turn;for(const p of Object.values(s.plots)){if(p.status==='active'&&g.turn>=p.due)finish(g,world,p,removeCharacter);else if(p.status==='active')checkDiscovery(g,p,s);else if(p.ended!==undefined&&g.turn-p.ended>60)delete s.plots[p.id];}
+export function tickIntrigue(g,world,removeCharacter){const s=initIntrigue(g);if(s.lastTick===g.turn)return;s.lastTick=g.turn;for(const p of Object.values(s.plots)){if(p.status==='active'){
+  if(g.turn<p.due)checkDiscovery(g,p,s);
+  if(plotCategory(p.kind)==='hostile'&&!p.counteredBy){
+   counterplot(g,p,()=>random(s));
+   if(p.counteredBy)note(g,p.targetRealm,g.politics.people[p.counteredBy].name+' uncovered a plot against '+g.politics.people[p.target].name+' and organized a counterplot.');
+  }
+  if(g.turn>=p.due)finish(g,world,p,removeCharacter);
+ }else if(p.ended!==undefined&&g.turn-p.ended>60)delete s.plots[p.id];}
  for(const [id,h] of Object.entries(s.hooks))if(h.expires<=g.turn||!live(g,h.person))delete s.hooks[id];
  for(const [id,x] of Object.entries(s.secrets))if(!live(g,x.person)||x.exposed&&g.turn-x.exposedTurn>60){delete s.secrets[id];for(const [k,h] of Object.entries(s.hooks))if(h.secret===id)delete s.hooks[k];}
  if(s.protected)for(const [id,pr] of Object.entries(s.protected))if(pr.until<=g.turn||!live(g,id))delete s.protected[id];

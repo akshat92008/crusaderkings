@@ -626,3 +626,66 @@ test('a grievance uses the same preferred heir in faction planning and court pro
  assert.equal(plan.preferredKind,'claimant');
  assert.ok(reignPanel(g,String).includes(p.name+' would back '+z.name));
 });
+
+import {reviewHouses,houseAccount,houseAlliance,marriageInterest,sponsorMarriage,counterplot} from '../src/house-strategy.js';
+import {plotOdds} from '../src/intrigue-systems.js';
+
+function alliedFamilies(){
+ const {g,p,q,z,head}=household();
+ p.house=z.house='River';q.house='Hill';
+ const other=g.politics.people[g.politics.realms[g.player].council.chancellor];
+ other.house=q.house;
+ for(const person of [p,q,z,other]){
+  person.wealth=150;person.age=32;person.traits=[];
+ }
+ p.spouse=q.id;q.spouse=p.id;
+ g.turn=12;
+ reviewHouses(g);
+ return {g,p,q,z,other,head};
+}
+
+test('family contributions conserve gold, survive a death and cannot be collected twice',()=>{
+ const {g,p,z,head}=alliedFamilies(),h=houseAccount(g,p.house);
+ const gold=head.wealth;
+ assert.equal(h.gold,24);
+ assert.equal(p.wealth+z.wealth+h.gold,300);
+ reviewHouses(g);
+ assert.equal(h.gold,24);
+ assert.equal(head.wealth,gold);
+ assert.ok(removePoliticalCharacter(g,world,p.id));
+ const saved=restoreGame(snapshot(g),world);
+ assert.equal(houseAccount(saved,z.house).gold,24);
+ assert.match(reignPanel(saved,String),/Family funds and ambitions/);
+});
+
+test('a funded marriage changes the next generation’s political interests until expiry or feud',()=>{
+ const {g,p,q,z,other}=alliedFamilies();
+ const before=personalPoliticalSupport(g,z.id,other.id),interest=marriageInterest(g,z,other);
+ assert.ok(sponsorMarriage(g,p,q));
+ assert.equal(sponsorMarriage(g,p,q),false);
+ assert.equal(houseAccount(g,p.house).gold,9);
+ assert.equal(houseAccount(g,q.house).gold,9);
+ assert.equal(personalPoliticalSupport(g,z.id,other.id),before+4);
+ assert.ok(marriageInterest(g,z,other)<interest);
+ const copy=restoreGame(snapshot(g),world);
+ copy.turn+=144;
+ assert.ok(!houseAlliance(copy,z,other));
+ recordGrievance(g,z.id,other.id,'lost title',60);
+ assert.ok(!houseAlliance(g,z,other));
+});
+
+test('an allied courtier can discover a plot and pays only once for countermeasures',()=>{
+ const {g,p,q,z,head}=alliedFamilies();
+ sponsorMarriage(g,p,q);
+ z.skills.intrigue=5;
+ houseAccount(g,z.house).gold=35;
+ changeOpinion(g,z.id,q.id,95);
+ const plot={target:q.id,actor:head.id,realm:g.player,targetRealm:g.player,kind:'discredit',started:10,due:16,agents:[p.id]};
+ const before=plotOdds(g,plot).chance;
+ counterplot(g,plot,()=>0);
+ assert.equal(plot.counteredBy,z.id);
+ assert.equal(plot.discoveredAt,12);
+ assert.ok(plotOdds(g,plot).chance<before);
+ counterplot(g,plot,()=>0);
+ assert.equal(houseAccount(g,z.house).gold,15);
+});

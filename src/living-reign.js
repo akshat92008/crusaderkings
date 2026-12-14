@@ -1,3 +1,4 @@
+import {houseAccount,houseAlliance} from './house-strategy.js';
 import {claimantSupport} from './claimant-support.js';
 import {courtFeuds} from './family-legacies.js';
 import {activeCompact} from './household-plans.js';
@@ -347,6 +348,9 @@ export function reignPanel(g,esc) {
     const reasons=Object.entries(v.factors).filter(([,n])=>n).map(([k,n])=>k+' '+(n>0?'+':'')+n);
     return g.politics.people[v.lord].name+' would back '+g.politics.people[v.claimant].name+' with '+v.members.length+' estate(s) · '+reasons.join(', ');
   });
+  const present=new Set(Object.values(g.politics.people).filter(p=>p.alive&&p.realm===s.realm).map(p=>p.house));
+  const budgets=[...present].map(h=>houseAccount(g,h)).filter(Boolean).sort((a,b)=>b.gold-a.gold);
+  const alliances=Object.values(g.housePolitics?.bonds||{}).filter(b=>b.houses.some(h=>present.has(h))&&houseAlliance(g,{house:b.houses[0]},{house:b.houses[1]}));
   const compacts=[],plans=[],ambitions=[],feuds=courtFeuds(g,ruler);
   for(const [id,x] of Object.entries(g.agency?.people||{})){
     const p=g.politics.people[id];
@@ -384,6 +388,9 @@ export function reignPanel(g,esc) {
       ledger?.active?.patron ? '<p>Outstanding grant · '+esc(ledger.active.pair.map(b=>g.politics.people[b.id]?.name).join(' over '))+' · review in '+(ledger.active.due-g.turn)+' months or sooner upon war or succession.</p>' : '')+
     (ledger?.history.length ? '<details><summary>Past grants</summary>'+ledger.history.map(t=>'<p>'+esc(t)+'</p>').join('')+'</details>' : '')+
     (compacts.length?'<h4>Household compacts</h4><p>Allies gain 6 political support with each other. Serious grievances can break their agreement.</p>'+compacts.map(t=>'<p>'+esc(t)+'</p>').join(''):'')+
+    (budgets.length?'<details><summary>Family funds and ambitions</summary><p>Families review their goals each year. Contributions come from personal wealth above 90 gold. Each allied house gains 4 political support and 12 points when choosing a claimant.</p>'+
+     alliances.map(b=>'<p>'+esc(b.houses.join(' and ')+' · '+b.couple.join(' married ')+' · '+(b.until-g.turn)+' months left')+'</p>').join('')+
+     budgets.map(h=>'<details><summary>'+esc(h.name+' · '+h.gold+' gold · '+h.goal)+'</summary>'+h.entries.map(e=>'<p>'+esc('Month '+e.turn+' · '+e.reason+' ('+(e.amount>0?'+':'')+e.amount+' gold)')+'</p>').join('')+'</details>').join('')+'</details>':'')+
     (blocs.length?'<details><summary>Support for rival claimants</summary><p>Projected support before war. Positive scores favour a challenge. Each lord backs only their highest-scoring claimant.</p>'+blocs.map(t=>'<p>'+esc(t)+'</p>').join('')+'</details>':'')+
     (feuds.length?'<h4>Family disputes</h4><p>Resentment fades by two points a year. Settlements leave personal grievances intact.</p>'+feuds.map(f=>'<p>'+esc(f.story)+'</p>'+buttons(f.choices)).join(''):'')+
     (ambitions.length?'<details><summary>Long-term ambitions</summary>'+ambitions.map(t=>'<p>'+esc(t)+'</p>').join('')+'</details>':'')+

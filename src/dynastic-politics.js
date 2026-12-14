@@ -1,3 +1,4 @@
+import {marriageInterest,sponsorMarriage} from './house-strategy.js';
 import {rivalCanSpend} from './campaign-balance.js';
 import {personalUnionAction,reconcilePersonalUnions,unionJuniorDomain} from './personal-unions.js';
 import {allocateCharacterName,allocateHouseName} from './name-pools.js';
@@ -256,7 +257,8 @@ function arrangeAiBetrothals(g,heirs){
   const heir=children(p,p.people[state.ruler]).filter(betrothalAge).sort((a,b)=>b.age-a.age||a.id.localeCompare(b.id))[0];
   if(!heir)continue;
   if(humanControlsCharacter(g,heir.id))continue;
-  const best=betrothalCandidates(g,realm,heir.id).filter(x=>x.realm!==realm&&!humanControlsRealm(g,x.realm)&&!humanControlsCharacter(g,x.id)&&x.id!==heirs.get(x.realm)&&x.id!==p.realms[x.realm]?.ruler&&x.accepted&&x.score>=60).sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id))[0];
+  const priority=x=>x.score+marriageInterest(g,heir,p.people[x.id]);
+  const best=betrothalCandidates(g,realm,heir.id).filter(x=>x.realm!==realm&&!humanControlsRealm(g,x.realm)&&!humanControlsCharacter(g,x.id)&&x.id!==heirs.get(x.realm)&&x.id!==p.realms[x.realm]?.ruler&&x.accepted&&x.score>=60).sort((a,b)=>priority(b)-priority(a)||a.id.localeCompare(b.id))[0];
   if(best&&rivalCanSpend(g,realm,240))arrangeBetrothal(g,realm,heir,best,heir.sex==='female'?'maternal':'paternal');
  }
 }
@@ -373,6 +375,7 @@ export function personalMarriage(g,aId,bId){
  const p=g.politics,a=live(p,aId),b=live(p,bId);
  if(!adults(a,b)||!a||!b||a.realm!==b.realm||!compatible(g,a,b)||!faithPermitsMarriage(g,a,b)||activeBetrothal(g,aId)||activeBetrothal(g,bId)||humanControlsCharacter(g,aId)||humanControlsCharacter(g,bId)||p.realms[a.realm]?.ruler===aId||p.realms[b.realm]?.ruler===bId||a.wealth<90)return {ok:false,msg:'Personal marriage unavailable.'};
  a.wealth-=90;link(a,b);
+ sponsorMarriage(g,a,b);
  p.marriages.push({a:a.id,b:b.id,year:g.year,personal:true});
  recordLifeEvent(g,a,'marriage',b,a.name+' married '+b.name+'.');
  recordLifeEvent(g,b,'marriage',a,b.name+' married '+a.name+'.');
@@ -392,6 +395,7 @@ function marry(g,a,b,contract='paternal'){
  f.treaties??={};o.treaties??={};f.treasury-=180+settlement;
  if(settlement)b.wealth=(Number(b.wealth)||0)+settlement;
  link(a,b);a.marriageLineage=b.marriageLineage=lineage;
+ sponsorMarriage(g,a,b);
  p.marriages.push({a:a.id,b:b.id,year:g.year,turn:g.turn,lineage,settlement,contract,matrilineal:lineage==='maternal'});
  recordLifeEvent(g,a,'marriage',b,a.name+' married '+b.name+'.');
  recordLifeEvent(g,b,'marriage',a,b.name+' married '+a.name+'.');
@@ -1011,7 +1015,7 @@ export function tickPolitics(g,world){
    for(const a of [r,...children(p,r)]){
     if(humanControlsCharacter(g,a.id)||a.realm!==realm||a.age<18||a.spouse||isImprisoned(g,a.id)||activeBetrothal(g,a.id)||roll(p)>.45)continue;
     const geoScore=cand=>{
-     const base=cand.terms.score;
+     const base=cand.terms.score+marriageInterest(g,a,p.people[cand.b]);
      const allyProvinces=provCount.get(cand.realm)||0;
      const candRel=g.factions[cand.realm]?.relations||{};
      const sharedHostile=realmIds.some(riv=>riv!==realm&&riv!==cand.realm&&((realmRel[riv]??0)<=-25||warPairs.has(realm+'|'+riv))&&((candRel[riv]??0)<=-15));

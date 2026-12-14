@@ -1,3 +1,4 @@
+import {reviewHouses,marriageInterest,houseAlliance} from './house-strategy.js';
 import {claimantSupport} from './claimant-support.js';
 import {rememberWrong,pruneFeuds,feudStrength,reviewAmbition} from './family-legacies.js';
 import {activeCompact,coalitionPartner,householdPlan,reviewCompacts} from './household-plans.js';
@@ -768,7 +769,7 @@ function advancePersonal(g,p,peers,rows,council,head){
  }
  // Adults form their own households without commandeering royal diplomatic marriages.
  if(!p.spouse&&age>=20&&age<=45&&num(p.wealth)>=90&&p.id!==head?.id&&p.house!==head?.house&&hash(p.id+':marry:'+g.turn)%3===0){
-   const partner=peers.filter(q=>!controlled(g,q)&&q.id!==head?.id&&q.house!==head?.house&&q.sex!==p.sex&&!q.spouse&&q.age>=20&&q.age<=50&&Math.abs(q.age-age)<=18&&personalOpinion(g,p.id,q.id)>=0&&personalOpinion(g,q.id,p.id)>=0).sort((a,b)=>personalOpinion(g,p.id,b.id)-personalOpinion(g,p.id,a.id)||a.id.localeCompare(b.id)).find(q=>personalMarriage(g,p.id,q.id).ok);
+   const partner=peers.filter(q=>!controlled(g,q)&&q.id!==head?.id&&q.house!==head?.house&&q.sex!==p.sex&&!q.spouse&&q.age>=20&&q.age<=50&&Math.abs(q.age-age)<=18&&personalOpinion(g,p.id,q.id)>=0&&personalOpinion(g,q.id,p.id)>=0).sort((a,b)=>marriageInterest(g,p,b)-marriageInterest(g,p,a)+personalOpinion(g,p.id,b.id)-personalOpinion(g,p.id,a.id)||a.id.localeCompare(b.id)).find(q=>personalMarriage(g,p.id,q.id).ok);
    if(partner){relation(g,p,partner,20,true);p.prestige=num(p.prestige)+4;complete(g,p,'secure household',partner.id,1,1);return true;}
  }
  // Landed estate owners periodically reinvest personal wealth into estate prosperity.
@@ -810,6 +811,7 @@ function advancePersonal(g,p,peers,rows,council,head){
  return false;
 }
 export function tickAgency(g){const root=initAgency(g);if(root.lastTick===g.turn)return;root.lastTick=g.turn;
+ reviewHouses(g);
  reviewCompacts(g,root);
  if(g.turn%12===0)pruneFeuds(g);
  const groups=new Map(),rows=new Map(),land=new Set(Object.values(g.provinces||{}).map(p=>p.owner)),{landedSet,commanderSet}=roleSets(g);
@@ -842,7 +844,7 @@ export function playerLifeAction(g,actorId,action,target){const p=live(g,actorId
  else if(action==='befriend'||action==='reconcile'){if(!canInteract(g,p,q)||q.realm!==p.realm||p.wealth<35)return no('Requires a free adult local character, 35 personal gold and available contact.');transfer(g,p,q,35,p);relation(g,q,p,action==='reconcile'?25:18,action==='reconcile');stress(p,-3);note(g,p,p.name+' renewed ties with '+q.name+'.','friendship',q.id);}
  else return no('Unknown personal action.');x.lastPlayerAction=g.turn;return ok('Personal action completed.');}
 function reviewChosenGoal(g,p){const x=record(g,p.id),q=personalGoalStatus(g,p);if(!q||q.status!=='active')return;if(q.kind==='friend'&&!live(g,q.target)?.alive){x.chosenGoal.status='failed';return;}if(q.progress>=q.required){x.chosenGoal.status='completed';x.chosenGoal.ended=g.turn;x.goals['player:'+q.kind]=1;x.influence=cap(x.influence+8,0,100);stress(p,-8);note(g,p,p.name+' fulfilled '+q.label+'.','goal',q.target||null);}}
-export function personalPoliticalSupport(g,person,liege){const a=g.agency?.people?.[person]?.bonds?.[liege];return (a?cap((num(a.trust)-num(a.grievance))*.08,-8,8):0)+(activeCompact(g,person,liege)?6:0)-Math.ceil(feudStrength(g,live(g,person),live(g,liege))/8);}
+export function personalPoliticalSupport(g,person,liege){const a=g.agency?.people?.[person]?.bonds?.[liege];return (a?cap((num(a.trust)-num(a.grievance))*.08,-8,8):0)+(activeCompact(g,person,liege)?6:0)+(houseAlliance(g,live(g,person),live(g,liege))?4:0)-Math.ceil(feudStrength(g,live(g,person),live(g,liege))/8);}
 
 // Health, traits, and stress modify performed work, never the underlying trained skill.
 export function effectiveCharacterSkill(g,p,skill){
