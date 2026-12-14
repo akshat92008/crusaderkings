@@ -16,7 +16,19 @@ with sync_playwright() as pw:
         def chapter(k):
             return page.locator(f'[data-action="deccan"][data-type="{k}"]')
         page.on("dialog", lambda dialog: dialog.accept())
-        seed = "951" if width == 1280 else "0"
+        if width == 1280:
+            page.fill("#campaign-seed", "951")
+            order("restart")
+            chapter(route).click()
+            for _ in range(24):
+                if chapter("review").count():
+                    chapter("review").click()
+                if chapter("build").count():
+                    chapter("build").click()
+                order("advance")
+            assert "Capital project suspended" in page.locator("#court").inner_text()
+            assert not chapter("review").count()
+        seed = "1300426258"
         page.fill("#campaign-seed", seed)
         order("restart")
         assert "Seed " + seed in page.locator("#stats").inner_text()

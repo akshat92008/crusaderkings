@@ -64,7 +64,7 @@ function politics(){
 function draw(message=''){
  const f=g.factions[g.player],id=local(),p=g.provinces[id];
  el('realm').textContent=f.name;
- el('guide').textContent=g.player==='vijayanagara'?'Choose a minister, complete a capital project and settle the petition. Battles use formation orders.':'Open the inner court, choose your first oath and watch estate loyalty. The next ruler inherits your promises.';
+ el('guide').textContent=!homeCapital(g,world)?'Your capital is unavailable. Recover control to resume the project, or start a new reign.':g.player==='vijayanagara'?'Choose a minister, complete a capital project and settle the petition. Battles use formation orders.':'Open the inner court, choose your first oath and watch estate loyalty. The next ruler inherits your promises.';
  const army=Object.values(g.armies).filter(a=>a.owner===g.player&&a.province===id).reduce((n,a)=>n+armySize(a),0);
  el('stats').textContent=['Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[g.month]+' '+g.year,Math.floor(f.treasury)+' gold',Math.floor(f.food)+' food',army+' stationed','Seed '+(g.campaignSeed??'legacy')].join('   ·   ');
  el('note').textContent=message;
@@ -87,7 +87,10 @@ function draw(message=''){
   }).join('')+'<h4>Border marches</h4><p>Choose a neighbouring province to inspect the opposing force. Friendly marches move immediately.</p>'+
   meta(id).neighbors.map(to=>button('march-'+to,meta(to).name+' · '+g.factions[g.provinces[to].owner].name,!army)).join('')+
   '<h4>Field armies</h4>'+Object.values(g.armies).filter(a=>a.owner===g.player&&a.province!==id&&meta(a.province)?.neighbors.includes(id)).map(a=>button('recall-'+a.province,'Return from '+meta(a.province).name)).join('');
- }else el('army').textContent='The capital has fallen.';
+  }else{
+  const seats=world.provinces.filter(v=>g.provinces[v.id]?.owner===g.player);
+  el('army').innerHTML='<p>The capital has fallen.</p>'+(seats.length?'<h4>Remaining provinces</h4>'+seats.map(v=>button('seat-'+v.id,v.name)).join(''):'<p>No provinces remain. Choose New reign or load a save.</p>');
+ }
  el('ledger').innerHTML=g.log.slice(0,6).map(x=>'<p>'+esc(x.text)+'</p>').join('');
 }
 document.addEventListener('click',e=>{

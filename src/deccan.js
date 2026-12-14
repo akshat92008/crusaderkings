@@ -187,7 +187,7 @@ export function deccanPanel(g,world,esc){
   if(c.stage==='build'){
    const id=homeCapital(g,world);
    const quote=g.hometown?.realms?.[realm]&&id?homeProjectQuote(g,world,realm,'building',route.building,id):null;
-   body+=!quote?button('review','Review capital resources'):quote.ok?button('build','Upgrade '+route.building+' · '+Object.entries(quote.price).filter(([,v])=>v>0).map(([k,v])=>v+' '+k).join(' · ')):
+   body+=!id?'<p>Capital project suspended. Regain control of the capital to resume construction.</p>':!quote?button('review','Review capital resources'):quote.ok?button('build','Upgrade '+route.building+' · '+Object.entries(quote.price).filter(([,v])=>v>0).map(([k,v])=>v+' '+k).join(' · ')):
     '<p>'+esc(quote?.msg||'Open your Living Capital to review construction costs.')+'</p>';
   }
   if(c.stage==='building')body+='<p>Advance time while the capital project is built.</p>';
