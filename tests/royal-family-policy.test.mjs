@@ -98,17 +98,32 @@ test('the legal heir takes the crown even if a disinherited child inherits priva
 });
 
 
-test('diplomatic AI courts reserve a willing foreign match for an heir',()=>{
+function diplomaticMatch(brotherAge){
  const g=createGame(world,'ming');
  const he=children(g,'england').find(p=>p.sex==='male'),she=children(g,'france').find(p=>p.sex==='female');
  he.age=16;
  she.age=15;
+ children(g,'france').find(p=>p.sex==='male').age=brotherAge;
  g.factions.england.treasury=1000;
  g.factions.england.relations.france=75;
  g.factions.france.relations.england=75;
+ assert.ok(betrothalCandidates(g,"england",he.id).find(x=>x.id===she.id)?.accepted);
  g.strategy.plans.england={goal:'diplomacy'};
  g.turn=12;
  tickPolitics(g,world);
- assert.equal(activeBetrothal(g,he.id).b,she.id);
+ return {g,he,she};
+}
+
+test('diplomatic AI courts protect a foreign heir even when the match is acceptable',()=>{
+ const {g,he,she}=diplomaticMatch(7);
+ assert.equal(successionPreview(g,'france').id,she.id);
+ assert.notEqual(activeBetrothal(g,he.id)?.b,she.id);
+ assert.ok(!activeBetrothal(g,she.id));
+});
+
+test('diplomatic AI courts reserve a willing foreign match for an heir',()=>{
+ const {g,he,she}=diplomaticMatch(19);
+ assert.notEqual(successionPreview(g,'france').id,she.id);
+ assert.equal(activeBetrothal(g,he.id)?.b,she.id);
  assert.notEqual(g.factions.england.treaties.france,'marriage');
 });
