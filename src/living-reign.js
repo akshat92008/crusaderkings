@@ -1,3 +1,4 @@
+import {advancePledges,seekPledge,pledgeView} from './estate-pledges.js';
 import {advanceRedress,redressHearing} from './court-redress.js';
 import {recordGrievance,recordLifeEvent} from './character-agency.js';
 import {changeOpinion, personalOpinion} from './chronicle-systems.js';
@@ -263,6 +264,12 @@ export function advanceReign(g, restoring = false) {
     mood(g,'nobility',-5);
     remember(g,state,subject.name + ' withdrew their petition after a year of silence · opinion −' + loss + ', nobles −5.');
   }
+  const pledgeNotice=advancePledges(g,state);
+  if(pledgeNotice) remember(g,state,pledgeNotice);
+  else if(elapsed>=12 && elapsed%6===0){
+    const offer=seekPledge(g,state);
+    if(offer)remember(g,state,offer);
+  }
   advanceRivalry(g,state);
   const notice=advanceRedress(g,state);
   if (notice) remember(g,state,notice);
@@ -299,7 +306,7 @@ export function innerCourtAction(g,kind,subject,token) {
       s.ruler !== g.politics.realms[g.player].ruler || token !== s.ruler)
     return refuse('This audience has ended.');
   const meeting = audiences(g,s).find(row => row.person.id === subject);
-  const event = kind?.startsWith('redress-') ? redressHearing(g,s) : kind?.startsWith('grant-') ? hearing(g,s) : petition(g,s);
+  const event = kind?.startsWith('pledge-') ? pledgeView(g,s) : kind?.startsWith('redress-') ? redressHearing(g,s) : kind?.startsWith('grant-') ? hearing(g,s) : petition(g,s);
   if (subject && (!meeting || s.nextAudience > g.turn)) return refuse('Audience unavailable.');
   const choice = (subject ? meeting : event)?.choices.find(row => row[0] === kind);
   if (!choice) return refuse('This petition has already changed.');
@@ -322,6 +329,8 @@ export function reignPanel(g,esc) {
       s.ruler !== g.politics.realms[g.player].ruler) return '';
   const ruler = g.politics.people[s.ruler];
   const pending = petition(g,s);
+  const pledge=pledgeView(g,s);
+  const pledges=g.estatePledges?.[g.player]?.history;
   const plea=redressHearing(g,s);
   const records=g.redress?.[g.player]?.history;
   const grant = hearing(g,s);
@@ -340,6 +349,8 @@ export function reignPanel(g,esc) {
   return '<section class="card"><div class="label">THE INNER COURT</div><h3>'+esc(ruler.name)+' · Year '+
     (1+Math.floor((g.turn-s.start)/12))+'</h3><p>'+esc(ruler.traits.join(' · '))+'</p>'+
     (scruple(ruler,'discredit') ? '<p>Faith forbids slander.</p>' : '')+
+    (pledge ? '<h3>'+esc(pledge.title)+'</h3><p>'+esc(pledge.story)+'</p>'+buttons(pledge.choices) : '')+
+    (pledges?.length ? '<details><summary>Estate pledges</summary>'+pledges.map(t=>'<p>'+esc(t)+'</p>').join('')+'</details>' : '')+
     (pending ? '<h3>'+esc(pending.title)+'</h3><p>'+esc(pending.story)+'</p>'+buttons(pending.choices) : '')+
     (plea ? '<h3>'+esc(plea.title)+'</h3><p>'+esc(plea.story)+'</p>'+buttons(plea.choices) : '')+
     (records?.length ? '<details><summary>Judgments and appeals</summary>'+records.map(t=>'<p>'+esc(t)+'</p>').join('')+'</details>' : '')+

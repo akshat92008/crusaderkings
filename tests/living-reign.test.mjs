@@ -222,3 +222,75 @@ test('refusal, silence and death have distinct effects and never repeat',()=>{
     assert.equal(pleas(g).length,0);
   }
 });
+
+import {removePoliticalCharacter} from '../src/dynastic-politics.js';
+const pledgeButtons=g=>Array.from(reignPanel(g,String).matchAll(/data-type="(pledge-[^"]+)"/g),m=>m[1]);
+function pledged(){
+ const g=game();
+ assert.ok(decide(g,'guard'));
+ g.turn=12;
+ advanceReign(g);
+ const key=pledgeButtons(g)[0];
+ assert.ok(key?.endsWith('-sign'));
+ assert.ok(decide(g,key));
+ assert.ok(!decide(g,key));
+ return g;
+}
+function accession(g){
+ const former=g.livingReign.ruler;
+ assert.ok(removePoliticalCharacter(g,world,former));
+ advanceReign(g);
+ assert.notEqual(g.livingReign.ruler,former);
+ assert.equal(g.estatePledges[g.player].active.stage,'due');
+ return restoreGame(snapshot(g),world);
+}
+test('estate pledge follows the real crown succession and is paid exactly once',()=>{
+ const g=accession(pledged());
+ const c=g.estatePledges[g.player].active;
+ const p=g.politics.people[g.politics.holdings[c.id].lord];
+ const key=pledgeButtons(g)[0],f=g.factions[g.player],before=p.wealth||0;
+ f.treasury=c.price-1;
+ assert.ok(!decide(g,key));
+ f.treasury++;
+ assert.ok(decide(g,key));
+ assert.ok(!decide(g,key));
+ assert.equal(f.treasury,0);
+ assert.equal(p.wealth,before+c.price);
+});
+test('breaking the oath organizes opposition unless the lord is bound',()=>{
+ for(const blocked of [false,true]){
+  const g=accession(pledged()),c=g.estatePledges[g.player].active;
+  const h=g.politics.holdings[c.id],p=g.politics.people[h.lord];
+  g.conflict.factions={};
+  p.noRebelUntil=blocked?g.turn+24:0;
+  const old=h.loyalty;
+  assert.ok(decide(g,pledgeButtons(g).at(-1)));
+  assert.equal(h.loyalty,Math.max(0,old-30));
+  assert.ok(p.grievances.some(x=>x.reason==='broken estate pledge'));
+  assert.equal(Object.values(g.conflict.factions).some(x=>x.members.includes(c.id)),!blocked);
+ }
+});
+test('an estate successor may collect but an unrelated replacement cannot',()=>{
+ for(const family of [true,false]){
+  const g=pledged(),row=g.estatePledges[g.player],c=row.active;
+  const h=g.politics.holdings[c.id],p=g.politics.people[g.politics.realms[g.player].council.steward];
+  h.lord=p.id;p.house=family?c.house:'Unrelated';
+  g.turn++;advanceReign(g);
+  if(family){
+   assert.equal(c.inheritor,p.id);
+   const after=accession(g);
+   const key=pledgeButtons(after).find(k=>k.endsWith('-council'));
+   assert.ok(decide(after,key));
+   assert.equal(after.conflict.council[after.player],'binding');
+  }else assert.equal(row.active,undefined);
+ }
+});
+test('ignoring an inherited pledge settles it once at the one-year deadline',()=>{
+ const g=accession(pledged()),row=g.estatePledges[g.player];
+ g.turn=row.active.deadline;
+ advanceReign(g);
+ assert.equal(row.active,undefined);
+ assert.equal(row.history.length,1);
+ g.turn++;advanceReign(g);
+ assert.equal(row.history.length,1);
+});

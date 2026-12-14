@@ -39,5 +39,21 @@ with sync_playwright() as pw:
         assert not chapter("relief").count()
         assert not errors, errors
         print(width, route, page.locator("#note").inner_text())
+        page.on("dialog", lambda dialog: dialog.accept())
+        for realm in ["ming", "france", "ottomans", "accession"]:
+            page.select_option("#choice",realm)
+            order("restart")
+            assert page.locator("#realm").inner_text()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            if realm == "accession":
+                page.locator('[data-type^="pledge-"][data-type$="-break"]').click()
+                assert "repudiated" in page.locator("#note").inner_text()
+                page.locator('[data-order^="faction:"][data-order$=":negotiate"]').first.click()
+                assert "reduced" in page.locator("#note").inner_text()
+            else:
+                page.locator('[data-type="guard"]').click()
+                order("advance")
+            assert not errors, errors
+            print(width, realm, page.locator("#stats").inner_text())
         page.close()
     browser.close()
