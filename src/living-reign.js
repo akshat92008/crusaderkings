@@ -1,3 +1,4 @@
+import {pendingVassalPetitions,petitionTerms,resolveVassalPetition,estateGuarantees} from './vassal-courts.js';
 import {houseAccount,houseAlliance} from './house-strategy.js';
 import {claimantSupport} from './claimant-support.js';
 import {courtFeuds} from './family-legacies.js';
@@ -309,6 +310,14 @@ export function innerCourtAction(g,kind,subject,token) {
   if (!s || !humanControlsRealm(g,g.player) || s.realm !== g.player ||
       s.ruler !== g.politics.realms[g.player].ruler || token !== s.ruler)
     return refuse('This audience has ended.');
+  if(kind?.startsWith('petition/')){
+    const [,choice,id,price]=kind.split('/');
+    const request=pendingVassalPetitions(g,g.player).find(x=>x.id===id);
+    if(!request||subject)return refuse('This petition is closed.');
+    if(choice==='separate'&&price!==petitionTerms(g,request).swing?.id)return refuse('This backer has changed sides.');
+    if(choice==='compromise'&&Number(price)!==petitionTerms(g,request).price)return refuse('The terms changed. Review the new offer.');
+    return resolveVassalPetition(g,g.player,id,choice);
+  }
   const meeting = audiences(g,s).find(row => row.person.id === subject);
   const event = kind?.startsWith('settle-house-') ?
     courtFeuds(g,g.politics.people[s.ruler]).find(f=>f.choices.some(c=>c[0]===kind)) :
@@ -351,6 +360,20 @@ export function reignPanel(g,esc) {
   const present=new Set(Object.values(g.politics.people).filter(p=>p.alive&&p.realm===s.realm).map(p=>p.house));
   const budgets=[...present].map(h=>houseAccount(g,h)).filter(Boolean).sort((a,b)=>b.gold-a.gold);
   const alliances=Object.values(g.housePolitics?.bonds||{}).filter(b=>b.houses.some(h=>present.has(h))&&houseAlliance(g,{house:b.houses[0]},{house:b.houses[1]}));
+  const requests=pendingVassalPetitions(g,g.player).map(x=>{
+    const lord=g.politics.people[x.person],terms=petitionTerms(g,x);
+    const seat=x.kind==='council';
+    const demand=seat?'a council seat':x.kind==='tax'?'lower taxes':'more autonomy';
+    const actions=[
+      ['petition/accept/'+x.id,seat?'Grant seat (up to 80 gold)':'Guarantee for 5 years',0],
+      ['petition/compromise/'+x.id+'/'+terms.price,'Settle for '+terms.price+' gold',terms.price],
+      ['petition/reject/'+x.id,'Refuse',0]
+    ];
+    if(terms.swing)actions.push(['petition/separate/'+x.id+'/'+terms.swing.id,'Grant '+terms.swing.name+' 40 gold to withdraw · petitioner opinion of them −15',40]);
+    return '<h4>'+esc(lord.name+' requests '+demand)+'</h4><p>'+esc(x.province+' · '+Math.max(0,x.deadline-g.turn)+' months left. '+terms.summary)+'</p>'+buttons(actions);
+  });
+  const guarantees=estateGuarantees(g,g.player).map(d=>'<p>'+esc(d.signer+' pledged '+d.province+' '+d.kind+
+    (d.kind==='tax'?' at most ':' at least ')+d.level+' · '+(d.until-g.turn)+' months left')+'</p>');
   const compacts=[],plans=[],ambitions=[],feuds=courtFeuds(g,ruler);
   for(const [id,x] of Object.entries(g.agency?.people||{})){
     const p=g.politics.people[id];
@@ -379,6 +402,8 @@ export function reignPanel(g,esc) {
   return '<section class="card"><div class="label">THE INNER COURT</div><h3>'+esc(ruler.name)+' · Year '+
     (1+Math.floor((g.turn-s.start)/12))+'</h3><p>'+esc((ruler.traits||[]).join(' · '))+'</p>'+
     (scruple(ruler,'discredit') ? '<p>Faith forbids slander.</p>' : '')+
+    requests.join('')+
+    (guarantees.length?'<details><summary>Estate guarantees</summary>'+guarantees.join('')+'<p>Breaking a guarantee costs 20 loyalty and 30 opinion and starts a family dispute.</p></details>':'')+
     (pledge ? '<h3>'+esc(pledge.title)+'</h3><p>'+esc(pledge.story)+'</p>'+buttons(pledge.choices) : '')+
     (pledges?.length ? '<details><summary>Estate pledges</summary>'+pledges.map(t=>'<p>'+esc(t)+'</p>').join('')+'</details>' : '')+
     (pending ? '<h3>'+esc(pending.title)+'</h3><p>'+esc(pending.story)+'</p>'+buttons(pending.choices) : '')+

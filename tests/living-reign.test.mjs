@@ -742,3 +742,63 @@ test('foreign backing needs a willing solvent sponsor and discovery unwinds pres
  assert.equal(group.pressure,25);
  assert.equal(exposeSponsor(g,scheme),false);
 });
+
+import {petitionTerms,requestVassalPetition,tickVassalCourts} from '../src/vassal-courts.js';
+
+function petitionCase(){
+ const {g,p,q,head}=household();
+ const rows=Object.entries(g.politics.holdings).filter(([id,h])=>h.realm===g.player&&g.provinces[id].owner===g.player);
+ for(const [,h] of rows)h.lord=head.id;
+ const [[id,estate],[,peer]]=rows;
+ Object.assign(estate,{lord:p.id,tax:2,loyalty:40,wealth:30});
+ Object.assign(peer,{lord:q.id,tax:2,loyalty:40,wealth:30});
+ changeOpinion(g,q.id,head.id,-personalOpinion(g,q.id,head.id));
+ changeOpinion(g,q.id,p.id,10-personalOpinion(g,q.id,p.id));
+ changeOpinion(g,p.id,q.id,-personalOpinion(g,p.id,q.id));
+ g.factions[g.player].treasury=300;
+ assert.ok(requestVassalPetition(g,g.player,p.id,id,'tax').ok);
+ const x=Object.values(g.vassalCourts.petitions).find(x=>x.person===p.id);
+ return {g,p,q,head,estate,peer,x};
+}
+test('a separate estate settlement changes the coalition and invalidates the old price',()=>{
+ const {g,p,q,estate,peer,x}=petitionCase();
+ assert.equal(petitionTerms(g,x).price,90);
+ const key='petition/separate/'+x.id+'/'+q.id;
+ assert.ok(reignPanel(g,String).includes(key));
+ assert.ok(decide(g,key));
+ assert.ok(!decide(g,key));
+ assert.equal(peer.wealth,70);
+ assert.equal(personalOpinion(g,p.id,q.id),-15);
+ assert.ok(!decide(g,'petition/compromise/'+x.id+'/90'));
+ assert.ok(decide(g,'petition/compromise/'+x.id+'/75'));
+ assert.equal(estate.wealth,105);
+ assert.equal(g.factions[g.player].treasury,185);
+});
+test('an inherited estate guarantee remembers its signer and punishes a breach once',()=>{
+ const {g,p,head,x}=petitionCase();
+ assert.ok(decide(g,'petition/accept/'+x.id));
+ assert.ok(removePoliticalCharacter(g,world,head.id));
+ advanceReign(g);
+ const saved=restoreGame(snapshot(g),world);
+ const newRuler=saved.politics.realms[saved.player].ruler;
+ const estate=saved.politics.holdings[x.province];
+ assert.equal(estate.tax,1);
+ assert.match(reignPanel(saved,String),/Estate guarantees/);
+ estate.tax=2;
+ const before=estate.loyalty;
+ saved.turn++;tickVassalCourts(saved);
+ saved.turn++;tickVassalCourts(saved);
+ assert.equal(estate.loyalty,before-20);
+ assert.ok(saved.politics.people[p.id].grievances.some(row=>row.against===newRuler&&row.reason.includes('broken tax')));
+ assert.equal(Object.keys(saved.vassalCourts.guarantees).length,0);
+});
+
+test('a rejected petition organizes disloyal signatories and respects a protected lord',()=>{
+ for(const protectedLord of [false,true]){
+  const {g,p,q,x}=petitionCase();
+  if(protectedLord)q.noRebelUntil=12;
+  assert.ok(decide(g,'petition/reject/'+x.id));
+  if(protectedLord)assert.equal(x.faction,undefined);
+  else assert.deepEqual(g.conflict.factions[x.faction].memberLords,[p.id,q.id]);
+ }
+});
