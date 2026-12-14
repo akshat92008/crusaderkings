@@ -100,3 +100,47 @@ test('a named court obligation survives succession and save reload',()=>{
   assert.equal(g.courtObligations[0].resolved,'deny');
   assert.equal(innerCourtAction(g,'deny-obligation','',successor).ok,false);
 });
+
+const grants = g => Array.from(reignPanel(g,String).matchAll(/data-type="(grant-[^"]+)"/g),m=>m[1]);
+
+test('an inherited grant survives a save and cannot be paid twice',()=>{
+  let g=game();
+  const tick=t=>{g.turn=t;advanceReign(g);};
+  const act=k=>innerCourtAction(g,k,'',g.livingReign.ruler).ok;
+  tick(6);
+  const key=grants(g)[1];
+  g.factions[g.player].treasury=0;
+  assert.equal(act(key),false);
+  g.factions[g.player].treasury=500;
+  assert.ok(act(key));
+  assert.equal(act(key),false);
+  assert.equal(g.factions[g.player].treasury,420);
+  g=restoreGame(snapshot(g),world);
+  const court=g.politics.realms[g.player];
+  court.ruler=court.heir;
+  tick(7);
+  assert.equal(g.grantLedger[g.player].active.crisis,'succession');
+  const revoke=grants(g)[1];
+  assert.ok(act(revoke));
+  assert.equal(act(revoke),false);
+  assert.equal(g.factions[g.player].treasury,450);
+  tick(55);
+  assert.ok(grants(g).length);
+  tick(67);
+  assert.equal(grants(g).length,0);
+  assert.equal(g.grantLedger[g.player].history.length,2);
+});
+
+test('war reopens a contested grant early and sharing prevents a dispute',()=>{
+  for(const shared of [true,false]){
+    const g=game();
+    g.turn=6;
+    advanceReign(g);
+    g.factions[g.player].treasury=500;
+    assert.ok(innerCourtAction(g,grants(g)[shared?2:0],'',g.livingReign.ruler).ok);
+    g.conflict.wars.example={attacker:'enemy',defender:g.player,status:'active'};
+    g.turn++;
+    advanceReign(g);
+    assert.equal(g.grantLedger[g.player].active?.crisis,shared?undefined:'war');
+  }
+});

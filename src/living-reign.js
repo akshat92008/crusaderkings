@@ -261,6 +261,7 @@ export function advanceReign(g, restoring = false) {
     mood(g,'nobility',-5);
     remember(g,state,subject.name + ' withdrew their petition after a year of silence · opinion −' + loss + ', nobles −5.');
   }
+  advanceRivalry(g,state);
   const pending = petition(g,state);
   if (pending && pending.title !== state.announced) {
     state.announced = pending.title;
@@ -294,7 +295,7 @@ export function innerCourtAction(g,kind,subject,token) {
       s.ruler !== g.politics.realms[g.player].ruler || token !== s.ruler)
     return refuse('This audience has ended.');
   const meeting = audiences(g,s).find(row => row.person.id === subject);
-  const event = petition(g,s);
+  const event = kind?.startsWith('grant-') ? hearing(g,s) : petition(g,s);
   if (subject && (!meeting || s.nextAudience > g.turn)) return refuse('Audience unavailable.');
   const choice = (subject ? meeting : event)?.choices.find(row => row[0] === kind);
   if (!choice) return refuse('This petition has already changed.');
@@ -317,6 +318,8 @@ export function reignPanel(g,esc) {
       s.ruler !== g.politics.realms[g.player].ruler) return '';
   const ruler = g.politics.people[s.ruler];
   const pending = petition(g,s);
+  const grant = hearing(g,s);
+  const ledger = g.grantLedger?.[g.player];
   const buttons = (choices,subject='') => choices.map(([kind,label,cost]) =>
     '<button class="rowbtn" data-action="inner-court" data-type="'+kind+'" data-id="'+esc(subject)+
     '" data-ruler="'+esc(s.ruler)+'" '+(cost > 0 && g.factions[g.player].treasury < cost ? 'disabled' : '')+'>'+esc(label)+'</button>').join('');
@@ -332,6 +335,9 @@ export function reignPanel(g,esc) {
     (1+Math.floor((g.turn-s.start)/12))+'</h3><p>'+esc(ruler.traits.join(' · '))+'</p>'+
     (scruple(ruler,'discredit') ? '<p>Faith forbids slander.</p>' : '')+
     (pending ? '<h3>'+esc(pending.title)+'</h3><p>'+esc(pending.story)+'</p>'+buttons(pending.choices) : '')+
+    (grant ? '<h3>'+esc(grant.title)+'</h3><p>'+esc(grant.story)+'</p>'+buttons(grant.choices) :
+      ledger?.active?.patron ? '<p>Outstanding grant · '+esc(ledger.active.pair.map(b=>g.politics.people[b.id]?.name).join(' over '))+' · review in '+(ledger.active.due-g.turn)+' months or sooner upon war or succession.</p>' : '')+
+    (ledger?.history.length ? '<details><summary>Past grants</summary>'+ledger.history.map(t=>'<p>'+esc(t)+'</p>').join('')+'</details>' : '')+
     '<h4>Private audiences</h4><p class="smallnote">'+(waiting ? 'Next audience in '+(s.nextAudience-g.turn)+' months.' :
       'One audience per year. Pensions also cost 4 noble approval.')+'</p>'+members+
     '<p class="smallnote">At +50 your spymaster checks for plots monthly. At −50 your chancellor leaks orders during war. Greedy stewards or rulers take 5% quarterly, up to 45 gold.</p>'+
@@ -340,4 +346,139 @@ export function reignPanel(g,esc) {
     '<p class="smallnote">After 20 years or age 60, succession pressure erodes noble support annually. Below −25 approval you lose 2 legitimacy each year.'+
     (s.pressure ? ' Last pressure · −'+s.pressure : '')+'</p>'+
     '<details><summary>Memories of this reign</summary>'+s.memories.map(t => '<p>'+esc(t)+'</p>').join('')+'</details></section>';
+}
+
+// Keep a realm's unsettled business across ruler changes. No callbacks enter the save.
+const bids = {
+  marshal:['military','pay the widows of the levy'],
+  steward:['merchants','reopen the river warehouses'],
+  scholar:['clergy','house novices displaced by fire'],
+  chancellor:['nobility','redeem the estates of indebted families'],
+  spymaster:['guilds','protect the printers who exposed a forgery']
+};
+
+function closeCase(g,s,row,msg) {
+  row.history.unshift(g.year+' · '+g.politics.people[s.ruler].name+' · '+msg);
+  row.history.length=Math.min(8,row.history.length);
+  remember(g,s,msg);
+  delete row.active;
+  row.next=g.turn+48;
+}
+
+function advanceRivalry(g,s) {
+  const ledger=(g.grantLedger ??= {});
+  const row=(ledger[g.player] ??= {cycle:0,next:g.turn+6,history:[]});
+  const people=g.politics.people;
+  if (!row.active && g.turn>=row.next) {
+    const candidates=[];
+    for (const role of Object.keys(bids)) {
+      const p=officer(g,role);
+      if (!p || p.realm!==g.player || candidates.some(x=>x.id===p.id)) continue;
+      let h=(g.courtSeed ?? 1450) ^ Math.imul(row.cycle+1,2654435761);
+      for (const ch of g.player+role+p.id) h=Math.imul(h ^ ch.charCodeAt(0),16777619);
+      const support=g.causalPolitics.realms[g.player].blocs[bids[role][0]].approval;
+      const score=(h>>>0)/4294967296*60-support/4+regard(g,role)/5+
+        (has(p,'ambitious','greedy')?15:0);
+      candidates.push({role,id:p.id,score});
+    }
+    const [a,b]=candidates.sort((x,y)=>y.score-x.score);
+    if (!b) { row.next=g.turn+12; return; }
+    row.active={pair:[a,b],serial:++row.cycle,deadline:g.turn+12};
+    remember(g,s,people[a.id].name+' and '+people[b.id].name+' seek the same grant. Decide in Court within a year.');
+  }
+  const c=row.active;
+  if (!c) return;
+  for (const bid of c.pair) {
+    const p=people[bid.id];
+    if (p?.alive && p.realm===g.player && p.id!==s.ruler) continue;
+    const kin=p?.children?.map(id=>people[id]).find(k=>k?.alive && k.realm===g.player &&
+      k.age>=16 && k.id!==s.ruler && !c.pair.some(other=>other.id===k.id));
+    if (!kin) {
+      closeCase(g,s,row,(p?.name || 'A petitioner')+' left the dispute without a local successor. The case is closed.');
+      return;
+    }
+    remember(g,s,kin.name+' took up the petition of '+p.name+'.');
+    bid.predecessor=p.name;
+    bid.id=kin.id;
+  }
+  const [a,b]=c.pair.map(x=>people[x.id]);
+  if (c.patron && !c.crisis) {
+    const war=Object.values(g.conflict?.wars || {}).some(w=>w.status==='active' && [w.attacker,w.defender].includes(g.player));
+    if (s.ruler!==c.patron) c.crisis='succession';
+    else if (war) c.crisis='war';
+    else if (g.turn>=c.due) c.crisis=has(b,'deceitful','ambitious','greedy') ||
+      personalOpinion(g,b.id,s.ruler)<=-40 ? 'scandal' : 'peace';
+    if (c.crisis) {
+      c.deadline=g.turn+12;
+      remember(g,s,b.name+' reopened the grant awarded to '+a.name+'. Decide in Court within a year.');
+    }
+  } else if (g.turn>=c.deadline) {
+    if (!c.patron) {
+      for (const p of [a,b]) changeOpinion(g,p.id,s.ruler,-15);
+      closeCase(g,s,row,a.name+' and '+b.name+' withdrew their bids. Both lost 15 opinion of the crown.');
+    } else {
+      const bloc=bids[c.pair[1].role][0];
+      mood(g,bloc,-12);
+      changeOpinion(g,b.id,s.ruler,-20);
+      closeCase(g,s,row,b.name+' rallied the '+bloc+' against '+a.name+' after the crown stayed silent. Approval −12, opinion −20.');
+    }
+  }
+}
+
+function hearing(g,s) {
+  const row=g.grantLedger?.[g.player], c=row?.active;
+  if (!c) return;
+  const people=g.politics.people;
+  const [a,b]=c.pair.map(x=>people[x.id]);
+  if (![a,b].every(p=>p?.alive && p.realm===g.player && p.id!==s.ruler)) return;
+  const token='grant-'+c.serial+'-'+a.id+'-'+b.id+'-';
+  const name=i=>people[c.pair[i].id].name+(c.pair[i].predecessor?' (for '+c.pair[i].predecessor+')':'');
+  const time=' Decide within '+(c.deadline-g.turn)+' months.';
+  if (!c.patron) return {
+    title:'Two seals, one purse',
+    story:c.pair.map((bid,i)=>name(i)+' wants to '+bids[bid.role][1]+'.').join(' ')+
+      ' A sole award costs 80 gold. The winner gains 30 opinion, the loser loses 30 and their mutual opinion falls by 40. Silence costs 15 opinion with both.'+time,
+    choices:[...c.pair.map(({id,role},i)=>[token+i,'Back '+people[id].name+' · '+bids[role][0]+' +12',80,()=>{
+      if (i) c.pair.reverse();
+      c.patron=s.ruler;
+      c.due=g.turn+36;
+      changeOpinion(g,id,s.ruler,30);
+      changeOpinion(g,c.pair[1].id,s.ruler,-30);
+      changeOpinion(g,a.id,b.id,-40);
+      mood(g,bids[role][0],12);
+      recordLifeEvent(g,people[c.pair[1].id],'court-grant',people[id],people[id].name+' won the grant over '+people[c.pair[1].id].name+'.');
+    }]),[token+'share','Fund both · 170 gold, mutual opinion +25',170,()=>{
+      changeOpinion(g,a.id,b.id,25);
+      closeCase(g,s,row,a.name+' and '+b.name+' shared the grant.');
+    }]]
+  };
+  if (!c.crisis) return;
+  const first=bids[c.pair[0].role][0], second=bids[c.pair[1].role][0];
+  const stories={
+    succession:'At the accession, '+name(1)+' challenges the grant sealed by '+(people[c.patron]?.name || 'the former court')+'.',
+    war:name(1)+' offers emergency funds if you revoke the grant.',
+    scandal:name(1)+' circulates a second set of accounts alleging fraud.',
+    peace:name(1)+' brings a compromise signed by both households.'
+  };
+  const refund=c.crisis==='war'?65:30;
+  const cost=c.crisis==='peace'?25:110;
+  return {
+    title:'The disputed seal',
+    story:stories[c.crisis]+' '+name(0)+' holds the grant to '+bids[c.pair[0].role][1]+'. Silence costs 12 '+second+' approval and 20 opinion with '+b.name+'.'+time,
+    choices:[
+      [token+'uphold','Uphold · '+a.name+' +25, '+b.name+' −25, '+first+' +8',0,()=>{
+        changeOpinion(g,a.id,s.ruler,25); changeOpinion(g,b.id,s.ruler,-25); mood(g,first,8);
+        closeCase(g,s,row,a.name+' kept the seal against '+b.name+' ('+c.crisis+').');
+      }],
+      [token+'revoke','Revoke · +'+refund+' gold, '+a.name+' −45, '+b.name+' +35, '+first+' −15',0,()=>{
+        g.factions[g.player].treasury+=refund;
+        changeOpinion(g,a.id,s.ruler,-45); changeOpinion(g,b.id,s.ruler,35); mood(g,first,-15);
+        closeCase(g,s,row,b.name+' overturned the award to '+a.name+' ('+c.crisis+').');
+      }],
+      [token+'reconcile','Broker peace · mutual opinion +60, '+second+' +10 · '+cost+' gold',cost,()=>{
+        changeOpinion(g,a.id,b.id,60); mood(g,second,10);
+        closeCase(g,s,row,a.name+' and '+b.name+' reconciled after the '+c.crisis+' hearing.');
+      }]
+    ]
+  };
 }
