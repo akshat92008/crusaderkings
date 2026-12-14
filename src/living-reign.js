@@ -1,3 +1,4 @@
+import {recordLifeEvent} from './character-agency.js';
 import {changeOpinion, personalOpinion} from './chronicle-systems.js';
 import {successionCandidates} from './succession-systems.js';
 import {humanControlsRealm} from './player-career.js';
@@ -73,12 +74,50 @@ function courtHeir(g) {
   return candidate?.alive ? candidate : successionCandidates(g,g.player)[0];
 }
 
+// Unsettled obligations belong to the realm and can outlive the ruler who made them.
+function leaveObligation(g, subject, ruler, kind) {
+  const obligations = (g.courtObligations ??= []);
+  obligations.push({realm:g.player, subject:subject.id, ruler:ruler.id, kind, due:g.turn+48});
+  if (obligations.length > 48) obligations.shift();
+}
+
+function obligationPetition(g, ruler) {
+  const obligation = g.courtObligations?.find(row => row.realm === g.player && !row.resolved &&
+    row.due <= g.turn && g.politics.people[row.subject]?.alive &&
+    g.politics.people[row.subject].realm === g.player);
+  if (!obligation) return;
+  const subject = g.politics.people[obligation.subject];
+  const patron = g.politics.people[obligation.ruler]?.name || 'the former ruler';
+  const sameReign = ruler.id === obligation.ruler;
+  const favorable = obligation.kind === 'sponsor';
+  const close = (settlement, opinion, approval) => {
+    obligation.resolved = settlement;
+    changeOpinion(g,subject.id,ruler.id,opinion);
+    mood(g,'nobility',approval);
+    recordLifeEvent(g,subject,'court-obligation',ruler,
+      ruler.name + (settlement === 'honor' ? ' settled the obligation to ' : ' rejected the petition of ') + subject.name + '.');
+  };
+  return {
+    title:favorable ? 'A patron remembered' : 'The insult returns',
+    story:subject.name + (favorable
+      ? ' offers to bring their household into your service in return for a pension. '
+      : ' has rallied their household and demands a public settlement. ') +
+      (sameReign ? 'The petition recalls your decision four years ago.' : 'They trace the dispute back to ' + patron + '’s reign.') + ' The household will withdraw its petition a year after it was first presented.',
+    choices:[
+      ['honor-obligation','Settle publicly · 120 gold, opinion +45, nobles −8',120,()=>close('honor',45,-8)],
+      ['deny-obligation','Reject the petition · opinion −35, nobles +8',0,()=>close('deny',-35,8)]
+    ]
+  };
+}
+
 function petition(g, state) {
   const ruler = g.politics.people[state.ruler];
   const years = Math.floor((g.turn - state.start) / 12);
   const chief = officer(g, 'chancellor');
   const guardCost = has(ruler,'coward','craven','cautious') ? 90 : 0;
   const faithCost = has(ruler,'cynical','greedy') ? 90 : 0;
+  const obligation = obligationPetition(g,ruler);
+  if (obligation) return obligation;
   if (!state.oath) return {
     title:'The first seal', story:'Your captains want the first audience. The temple elders have already taken their seats.',
     choices:[
@@ -99,10 +138,12 @@ function petition(g, state) {
       title:'A place at your table', story:chief.name + ' asks you to sponsor their ' + kin + ' at court. The nobles insist the seat is theirs to fill.',
       choices:[
         ['sponsor','Sponsor the appointment · 90 gold, chancellor +40, nobles −10',90,() => {
-          state.patron = chief.id; changeOpinion(g,chief.id,ruler.id,40); mood(g,'nobility',-10);
+          state.patron = chief.id; changeOpinion(g,chief.id,ruler.id,40);
+          leaveObligation(g,daughter ?? chief,ruler,'sponsor'); mood(g,'nobility',-10);
         }],
         ['snub','Dismiss the petition in public · chancellor −60, nobles +12',0,() => {
-          state.patron = chief.id; changeOpinion(g,chief.id,ruler.id,-60); mood(g,'nobility',12);
+          state.patron = chief.id; changeOpinion(g,chief.id,ruler.id,-60);
+          leaveObligation(g,daughter ?? chief,ruler,'snub'); mood(g,'nobility',12);
         }]
       ]
     };
@@ -210,6 +251,16 @@ export function advanceReign(g, restoring = false) {
     remember(g,state,(restless ? heir.name + ' gathers supporters' : 'The nobles debate succession') +
       ' · nobles −' + state.pressure + (ambitious.length ? ', ambitious holdings −3 loyalty' : '') + (discontent ? ', legitimacy −2' : ''));
   }
+  for (const row of g.courtObligations || []) {
+    if (row.realm !== g.player || row.resolved || row.due + 12 > g.turn) continue;
+    const subject = g.politics.people[row.subject];
+    row.resolved = 'lapsed';
+    if (!subject?.alive || subject.realm !== g.player) continue;
+    const loss = row.kind === 'snub' ? 25 : 15;
+    changeOpinion(g,subject.id,ruler.id,-loss);
+    mood(g,'nobility',-5);
+    remember(g,state,subject.name + ' withdrew their petition after a year of silence · opinion −' + loss + ', nobles −5.');
+  }
   const pending = petition(g,state);
   if (pending && pending.title !== state.announced) {
     state.announced = pending.title;
@@ -254,6 +305,8 @@ export function innerCourtAction(g,kind,subject,token) {
   apply();
   if (subject) s.nextAudience = g.turn + 12;
   const msg = (subject ? meeting.person.name : event.title) + ' · ' + label;
+  recordLifeEvent(g,g.politics.people[s.ruler],'court-decision',subject,msg);
+  if (subject) recordLifeEvent(g,meeting.person,'court-audience',s.ruler,msg);
   remember(g,s,msg);
   return {ok:true,msg};
 }
@@ -271,7 +324,8 @@ export function reignPanel(g,esc) {
   const members = audiences(g,s).map(({role,person,value,choices}) =>
     '<details><summary>'+esc(person.name)+' · '+role+' · '+value+
     (value >= 50 ? ' · Friend' : value <= -50 ? ' · Rival' : '')+'</summary>'+
-    esc(person.traits.join(' · '))+(waiting ? '' : buttons(choices,person.id))+'</details>').join('');
+    esc(person.traits.join(' · '))+(g.agency?.people?.[person.id]?.agenda ?
+      '<p>Personal agenda · '+esc(g.agency.people[person.id].agenda)+'</p>' : '')+(waiting ? '' : buttons(choices,person.id))+'</details>').join('');
   const moods = Object.entries(g.causalPolitics.realms[g.player].blocs).map(([name,b]) =>
     '<div>'+esc(name)+' <meter min="-100" max="100" low="-25" high="25" optimum="80" value="'+b.approval+'"></meter> '+Math.round(b.approval)+'</div>').join('');
   return '<section class="card"><div class="label">THE INNER COURT</div><h3>'+esc(ruler.name)+' · Year '+

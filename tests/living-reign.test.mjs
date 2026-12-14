@@ -81,3 +81,22 @@ test('an uphill attack is refused before the army moves',()=>{
   assert.match(startMarch(g,map,from,to).msg,/uphill/);
   assert.equal(army.province,from);
 });
+
+test('a named court obligation survives succession and save reload',()=>{
+  let g = game();
+  const court = g.politics.realms[g.player];
+  const former = court.ruler;
+  assert.ok(innerCourtAction(g,'guard','',former).ok);
+  g.turn = 24;
+  advanceReign(g);
+  assert.ok(innerCourtAction(g,'snub','',former).ok);
+  const successor = court.council.marshal;
+  court.ruler = successor;
+  g.turn = 72;
+  advanceReign(g);
+  g = restoreGame(snapshot(g),world);
+  assert.match(reignPanel(g,String),/The insult returns/);
+  assert.ok(innerCourtAction(g,'deny-obligation','',successor).ok);
+  assert.equal(g.courtObligations[0].resolved,'deny');
+  assert.equal(innerCourtAction(g,'deny-obligation','',successor).ok,false);
+});
