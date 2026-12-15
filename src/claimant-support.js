@@ -41,11 +41,16 @@ export function claimantSupport(g,realm,local){
      humanControlsCharacter(g,id)||isImprisoned(g,id))continue;
   const loyalty=Math.round(rows.reduce((total,[,h])=>total+h.loyalty,0)/rows.length);
   const crown=affinity(g,lord,ruler);
+  const ag=g.agency?.people?.[id];
+  const oppositionBroker=ag?.careerArc?.path==='opposition';
+  const refusedRecent=(ag?.petitionMemory||[]).some(m=>m.choice==='reject'&&g.turn-m.turn<=48);
   let best=null;
   for(const c of claims){
    const challenger=people[c.person],ties=affinity(g,lord,challenger);
    const factors={discontent:42-loyalty};
    for(const k of Object.keys(ties))factors[k]=ties[k]-crown[k];
+   if(oppositionBroker)factors['opposition broker']=10;
+   if(refusedRecent)factors['spurned petition']=8;
    if(c.strength==='weak')factors['weak claim']=-12;
    if(id===c.person)factors['own claim']=200;
    const score=Object.values(factors).reduce((a,b)=>a+b,0);

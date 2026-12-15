@@ -21,7 +21,7 @@ import {ck2DlcEpicEvents} from './content/events-ck2-dlc-epics.js';
 import {ck2WorldCourtEvents} from './content/events-ck2-world-court.js';
 import {expandedMandates} from './content/mandates-decisions.js';
 import {marriageCandidates,negotiatedMarriage} from './dynastic-politics.js';
-import {initEmergent,tickEmergent,emergentAction,currentEmergentEvent,emergentDecisions,extendedEmergentDecisions,EMERGENT_EVENTS,EXTENDED_EMERGENT_EVENTS,EXTENDED_REACTIVE_EVENTS,EMERGENT_DECISIONS,EXTENDED_EMERGENT_DECISIONS} from './emergent-content.js';
+import {initEmergent,tickEmergent,emergentAction,currentEmergentEvent,formatEmergentChoicePreview,emergentDecisions,extendedEmergentDecisions,EMERGENT_EVENTS,EXTENDED_EMERGENT_EVENTS,EXTENDED_REACTIVE_EVENTS,EMERGENT_DECISIONS,EXTENDED_EMERGENT_DECISIONS} from './emergent-content.js';
 // Original alternate-history content. Effects operate on existing campaign state.
 // Rows are individually authored scenarios, not permutations counted as unique events.
 const event=(id,category,title,description,trigger,choices)=>({id,category,title,description,trigger,choices});
@@ -644,4 +644,4 @@ export function allContentStats(){
   totalDecisions: ALL_DECISIONS.length + EMERGENT_DECISIONS.length + EXTENDED_EMERGENT_DECISIONS.length
  };
 }
-export {initEmergent,tickEmergent,emergentAction,currentEmergentEvent,emergentDecisions,extendedEmergentDecisions};
+export {initEmergent,tickEmergent,emergentAction,currentEmergentEvent,formatEmergentChoicePreview,emergentDecisions,extendedEmergentDecisions};

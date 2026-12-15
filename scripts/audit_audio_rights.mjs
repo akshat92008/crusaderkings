@@ -130,7 +130,7 @@ export function runAudioRightsAudit() {
   clearedCommercialRuntimeBytes: ledger.filter(x => x.shipInCommercial).reduce((s, x) => s + x.bytes, 0),
   holdUnverifiedCount: ledger.filter(x => x.commercialStatus === 'HOLD_UNVERIFIED').length,
   sourceArchivesExcludedCount: ledger.filter(x => x.category === 'source_archive').length,
-  commercialCleanGuarantee: ledger.filter(x => x.shipInCommercial).every(x => ['CLEARED_CC0', 'CLEARED_NOTICE'].includes(x.commercialStatus)),
+  commercialCleanGuarantee: ledger.some(x=>x.shipInCommercial) && !ledger.some(x=>x.path.startsWith('assets/audio/sfx/kenney/') && !x.shipInCommercial) && ledger.filter(x => x.shipInCommercial).every(x => ['CLEARED_CC0', 'CLEARED_NOTICE'].includes(x.commercialStatus)),
   entries: ledger
  };
 
@@ -157,6 +157,7 @@ export function runAudioRightsAudit() {
   '|---|---:|---|---:|---|---|',
   ...ledger.map(e => `| \`${e.path}\` | ${e.bytes} | \`${e.commercialStatus}\` | ${e.shipInCommercial ? 'Yes' : 'No'} | ${e.license} | \`${e.sha256.slice(0, 16)}\` |`)
  ].join('\n') + '\n';
+ mkdirSync('docs/production', { recursive: true });
  writeFileSync('docs/production/AUDIO_RIGHTS_LEDGER.md', md, 'utf8');
  return summary;
 }

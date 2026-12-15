@@ -24,6 +24,7 @@ import {currentRegencyDrama,resolveRegencyDrama} from './regency-systems.js';
 import {currentFaithConversionChoice,resolveFaithConversionChoice} from './faith-institutions.js';
 import {currentAssimilationEvent,resolveAssimilationEvent} from './culture-systems.js';
 import {currentChaosEvent,resolveChaosEvent} from './chaos-events.js';
+import {currentNarrativeDrama,conveneRoyalAudience,resolveNarrativeDrama,startRoyalProgressAction,feudAction} from './narrative-drama.js';
 import {tradeRouteAction} from './trade-routes.js';
 import {personalUnion,unionPartners,unionTerms} from './personal-unions.js';
 import {CAREER_TABS,campaignTab,careerPriorities,renderCareerCharacter,renderCareerProvince,renderCareerLinks} from './campaign-access.js';
@@ -58,6 +59,7 @@ import {feudalAction} from './feudal-systems.js';
 import {renderCountySubholdings,syncSubholdingSeats} from './subholdings.js';
 import {chronicleAction} from './chronicle-systems.js';
 import {strategyAction,defenseSupport} from './strategic-ai.js';
+import {setRivalAiDifficulty,counterIntelligencePurge,divideCoalitionRival,mobilizeFrontierGarrisons} from './hegemon-rival-ai.js';
 import {dlcAction} from './ck2-dlc-systems.js';
 import {crossroadsAction} from './crossroads-eras.js';
 import {reignAction} from './reign-chapters.js';
@@ -79,7 +81,7 @@ import {eligibleMerchantPartner,courtDecision,resolveRoyalEvent,currentRoyalEven
 import {createGame,restoreGame,snapshot,MONTHS,BUILDINGS,POLICY,empireStats,controlled,armiesAt,armySize,advanceMonth,setPolicy,setEarlyRelief,build,recruit,recruitmentQuote,startMarch,concludeBattle,negotiate,ownerName} from './simulation.js';
 import {artIcon,setupMenuVideo,portraitImage,assetImage,eventImage} from './game-art.js';
 import {browserCampaignAudio} from './field-audio.js';
-import {allianceTerms,nonAggressionTerms,polityAction,setChildhoodFocus,setObligationLaw,grantViceroyalty,grantMinorTitle,revokeMinorTitle,callInFavor,assaultSiege} from './ck2-deep-systems.js';
+import {allianceTerms,nonAggressionTerms,polityAction,setChildhoodFocus,setObligationLaw,grantViceroyalty,grantMinorTitle,revokeMinorTitle,callInFavor,assaultSiege,joinSociety,advanceSocietyRank,societyMission,contributeToCrusade} from './ck2-deep-systems.js';
 import {civicEvent} from './civic-systems.js';
 import {politicalDispatch} from './dynastic-politics.js';
 import {activityIncident} from './heritage-systems.js';
@@ -227,13 +229,14 @@ function render(){if(!game)return;observeRecords(game);const f=player(),s=empire
  const dToggle=el('dispatch-toggle'),dBadge=el('dispatch-badge'),dDrawer=el('dispatch-drawer');
  if(dToggle){dToggle.hidden=!!career;const urgentCount=dispatchCards.filter(c=>c.level==='urgent'||c.level==='high').length||dispatchCards.length;if(dBadge){dBadge.hidden=!dispatchCards.length;dBadge.textContent=String(urgentCount);}if(dDrawer&&!dDrawer.hidden)dDrawer.innerHTML=renderCrownDispatchDrawerHtml({cards:dispatchCards,log:game.log,esc});}
  const strip=el('priority-strip');strip.hidden=!priorities.length;const alertCount=priorities.length||prompts.length;el('open-priorities').hidden=false;el('open-priorities').textContent=alertCount?'Alerts ('+alertCount+')':'Alerts';const petition=el('open-pending-event');if(petition){petition.hidden=true;petition.textContent=prompts.length?'Hear petition ('+prompts.length+')':'Hear petition';}strip.innerHTML=priorities.slice(0,3).map(p=>'<button class="priority-item '+p.level+'" data-priority-tab="'+esc(p.tab)+'" title="'+esc(p.detail)+'">'+esc(p.label)+'</button>').join('')+(priorities.length>3?'<small>+'+(priorities.length-3)+' more in Alerts</small>':'');
- const threat=game.kingdom?.threats?.[0],banner=el('invasion-alert');
+ const threats=game.kingdom?.threats||[],threat=threats.find(t=>t.status==='ready')||threats[0],banner=el('invasion-alert');
  banner.hidden=!threat||!!career;
  if(threat){
   const opponent=game.factions[threat.by]?.name||'An enemy kingdom';
+  const multiPrefix=threats.length>1?`${threats.length} SIMULTANEOUS FRONTS · `:'';
   el('invasion-text').textContent=threat.status==='ready'
-   ?`⚔ ${opponent} IS ATTACKING ${threat.province.toUpperCase()} — DEFEND YOUR REALM`
-   :`⚑ ${opponent} APPROACHES ${threat.province.toUpperCase()} · ${threat.eta} MONTH(S) LEFT`;
+   ?`⚔ ${multiPrefix}${opponent} IS ATTACKING ${threat.province.toUpperCase()} — DEFEND YOUR REALM`
+   :`⚑ ${multiPrefix}${opponent} APPROACHES ${threat.province.toUpperCase()} · ${threat.eta} MONTH(S) LEFT`;
   el('invasion-defend').hidden=threat.status!=='ready';
   el('invasion-auto').hidden=threat.status!=='ready';
  }
@@ -420,9 +423,43 @@ function effectChips(obj,cost=0){
  }
  return chips;
 }
+function dramaEffectParts(c){
+ const out=[];
+ if(c.cost)out.push(`−${c.cost}g`);
+ const ef=c.effects||{};
+ const labels={gold:'Treasury',food:'Granary',prestige:'Prestige',piety:'Piety',legitimacy:'Legitimacy',stability:'Stability',unrest:'Unrest',morale:'Morale',research:'Research',trade:'Trade',securityMonths:'Security',health:'Health strain'};
+ for(const [k,v] of Object.entries(ef)){
+  if(!v)continue;
+  out.push(`${v>0?'+':''}${Math.round(v)} ${labels[k]||k}`);
+ }
+ if(c.opinion)out.push(`${c.opinion>0?'+':''}${c.opinion} Opinion`);
+ if(c.rivalOpinion)out.push(`${c.rivalOpinion>0?'+':''}${c.rivalOpinion} Rival Opinion`);
+ if(c.bond)out.push(`Bond: ${c.bond.replace(/_/g,' ')}`);
+ if(c.hook)out.push('Gains Court Hook');
+ if(c.tyranny)out.push(`+${c.tyranny} Tyranny`);
+ if(c.devotion)out.push(`${c.devotion>0?'+':''}${c.devotion} Army Devotion`);
+ if(c.traitGain)out.push(`Trait: ${c.traitGain.replace(/-/g,' ')}`);
+ if(c.hasEcho)out.push('Plants Delayed Echo');
+ if(c.continuesArc)out.push('Continues Saga');
+ return out;
+}
 function collectEventPrompts(){
  if(!game||battle||vassalCareer(game))return [];
  const out=[],liveWorld=campaignWorld(game,world);
+ const nd=currentNarrativeDrama(game,liveWorld,game.player);
+ if(nd){
+  out.push({
+   key:'narrative:'+nd.id+':'+nd.started,
+   badge:nd.totalActs>1?`COURT SAGA · ACT ${nd.act} OF ${nd.totalActs}`:`COURT DRAMA · ${String(nd.category||'COURT').toUpperCase()}`,
+   tier:'royal',
+   title:nd.title,
+   desc:nd.body,
+   imgKey:nd.imgKey,
+   actor:nd.cast.actorId||null,
+   drama:nd,
+   choices:nd.choices.map(c=>({label:c.label,kind:'narrative-drama',id:c.id,chips:[],ready:c.ready,reason:c.reason,dramaChoice:c}))
+  });
+ }
  const r=currentRoyalEvent(game);
  if(r)out.push({key:'royal:'+r.id+':'+r.created,badge:'ROYAL EVENT',title:r.title,desc:r.description,imgKey:r.id,choices:r.choices.map((c,i)=>({label:c.label,kind:'royal',id:String(i),chips:effectChips(c,c.cost||0),ready:player().treasury>=(c.cost||0)}))});
  const em=currentEmergentEvent(game);
@@ -481,9 +518,78 @@ function collectEventPrompts(){
  return out;
 }
 function closeEventModal(){const m=el('event-modal');if(m){const wasOpen=!m.hidden;m.hidden=true;m.innerHTML='';if(wasOpen){map.setContextHighlight();syncAudioState();}}}
+function renderDramaChamberModal(evt){
+ const d=evt.drama;
+ const ruler=d.rulerId&&game?.politics?.people?.[d.rulerId];
+ const actorObj=d.cast.actorId&&game?.politics?.people?.[d.cast.actorId];
+ const rMark=ruler?portraitMark(ruler):{color:'#3a4745',initials:'SV'};
+ const aMark=actorObj?portraitMark(actorObj):{color:'#4d3e34',initials:'CT'};
+ const actNames=['Act I · Spark','Act II · Escalation','Act III · Reckoning'];
+ const actTrack=d.totalActs>1
+  ?'<div class="drama-act-track" aria-label="Saga progression">'+Array.from({length:d.totalActs},(_,i)=>'<span class="drama-act-step '+(i+1<d.act?'done':i+1===d.act?'current':'upcoming')+'">'+esc(actNames[i]||('Act '+(i+1)))+'</span>').join('<span class="drama-act-sep" aria-hidden="true">›</span>')+'</div>'
+  :'';
+ const priorHtml=d.priorChoiceLabel
+  ?'<div class="drama-prior-quote"><span>Previous chapter · '+esc(d.priorTitle||'Earlier Act')+'</span><strong>You chose: “'+esc(d.priorChoiceLabel)+'”</strong></div>'
+  :'';
+ const stressTone=d.rulerStress.tone||'neutral';
+ const opTone=d.actorOpinion>=15?'pos':d.actorOpinion<=-15?'neg':'neutral';
+ return '<div class="event-card drama-chamber-card" data-testid="drama-chamber-modal">'
+  +'<div class="event-modal-head"><span class="drama-kicker">'+esc(evt.badge)+'</span><span class="event-date">'+esc(MONTHS[game.month])+' '+game.year+'</span><button type="button" id="event-modal-defer" class="smallbtn" aria-label="Defer drama to Royal Drama Hall">Later ×</button></div>'
+  +'<div class="drama-banner">'+eventImage({id:d.imgKey,title:d.title,category:d.category},game.player)+actTrack+'</div>'
+  +'<div class="drama-stage">'
+   +'<div class="drama-fighter">'
+    +'<span class="portrait-mark ui-portrait-frame" style="background:'+rMark.color+'">'+(ruler?portraitImage({...ruler,_isRuler:true})||esc(rMark.initials):esc(rMark.initials))+'</span>'
+    +'<div class="drama-fighter-meta">'
+     +'<span class="drama-role-label">SOVEREIGN'+(d.rulerEpithet?' · '+esc(d.rulerEpithet.title.toUpperCase()):'')+'</span>'
+     +'<strong>'+esc(d.rulerName)+'</strong>'
+     +'<small class="drama-traits-line">'+esc((d.rulerTraits||[]).slice(0,4).join(' · ')||'Steadfast')+'</small>'
+     +'<div class="drama-stress-row"><span>Stress '+d.rulerStress.value+'/300 · '+esc(d.rulerStress.label)+'</span><div class="drama-stress-bar tone-'+esc(stressTone)+'"><i style="width:'+d.rulerStress.pct+'%"></i></div></div>'
+    +'</div>'
+   +'</div>'
+   +'<div class="drama-fighter">'
+    +'<span class="portrait-mark ui-portrait-frame" style="background:'+aMark.color+'">'+(actorObj?portraitImage(actorObj)||esc(aMark.initials):esc(aMark.initials))+'</span>'
+    +'<div class="drama-fighter-meta">'
+     +'<span class="drama-role-label">'+esc(d.cast.actorRole||'Court Figure')+'</span>'
+     +'<strong>'+esc(d.cast.actorName)+'</strong>'
+     +'<small class="drama-traits-line">'+esc(d.cast.actorHouse||'Royal Court')+(d.cast.provinceName?' · '+esc(d.cast.provinceName):'')+'</small>'
+     +'<div class="drama-opinion-line tone-'+opTone+'">Regard toward Crown: '+(d.actorOpinion>0?'+':'')+d.actorOpinion+'</div>'
+    +'</div>'
+   +'</div>'
+  +'</div>'
+  +'<h2 id="event-modal-title" class="drama-title">'+esc(d.title)+'</h2>'
+  +priorHtml
+  +'<p class="event-body drama-body">'+esc(d.body)+'</p>'
+  +'<div class="drama-choices" role="group" aria-label="Sovereign rulings">'+evt.choices.map((ch,idx)=>{
+   const dc=ch.dramaChoice;
+   const parts=dramaEffectParts(dc);
+   const resText=dc.resonanceSummary||'Measured royal decree · 0 Stress';
+   return '<button type="button" class="drama-choice-card'+(dc.isSignature?' signature':'')+'" data-modal-choice="'+idx+'" data-modal-kind="narrative-drama" data-modal-id="'+esc(dc.id)+'"'+(dc.ready?'':' disabled')+'>'
+    +(dc.isSignature?'<span class="drama-sig-kicker">✦ SIGNATURE RULING · '+esc(dc.unlockedBy||'Trait Unlocked')+'</span>':'')
+    +'<span class="drama-choice-head"><b>'+esc(dc.label)+'</b>'+(dc.cost?'<span class="drama-choice-cost">−'+dc.cost+'g</span>':'')+'</span>'
+    +(dc.flavor?'<span class="drama-choice-flavor">'+esc(dc.flavor)+'</span>':'')
+    +'<span class="drama-resonance tone-'+esc(dc.resonanceTone||'neutral')+'">'+esc(resText)+'</span>'
+    +(parts.length?'<span class="drama-choice-effects">'+esc(parts.join(' · '))+'</span>':'')
+    +(dc.ready?'':'<span class="drama-choice-blocked">'+esc(dc.reason||'Requires additional treasury reserves')+'</span>')
+    +'</button>';
+  }).join('')+'</div>'
+  +'<div class="event-modal-foot"><span class="event-seal-mark"><img src="assets/ui-v2/buttons/wax-seal.svg" alt="" width="24" height="24"><span>Illuminated Chancery · '+d.monthsLeft+'m to decree</span></span><span>Traits govern sovereign stress &amp; unlocked rulings</span></div>'
+  +'</div>';
+}
 function renderEventModal(evt){
  const m=el('event-modal');if(!m||!evt){closeEventModal();return;}
  el('toast')?.classList.remove('visible');
+ if(evt.drama){
+  m.innerHTML=renderDramaChamberModal(evt);
+  m._eventKey=evt.key;
+  m.dataset.tier='royal';
+  m.hidden=false;
+  if(evt.actor)map.setContextHighlight(contextProvinceIds(game,'character',evt.actor));
+  el('event-modal-defer')?.focus();
+  browserCampaignAudio.playSfx('parchment');
+  if(evt.drama.audioCue&&evt.drama.audioCue!=='parchment')browserCampaignAudio.playSfx(evt.drama.audioCue);
+  syncAudioState();
+  return;
+ }
  const actor=evt.actor&&game?.politics?.people?.[evt.actor];
  const mark=actor?portraitMark(actor):null;
  const tier=eventPresentationTier(evt);
@@ -873,13 +979,32 @@ document.addEventListener('click',e=>{const unit=e.target.closest('[data-unit]')
  if(vassalCareer(game))return;
  if(action==='landless'){clickResult(landlessAction(game,campaignWorld(game,world),type,btn.dataset.id));return;}
  if(action==='march'){setDrawer(null);marchFrom=selected;map.setMarchOrigin(selected);el('cancel-march').hidden=false;el('map-target-help').textContent='⚔ SELECT ADJACENT DESTINATION';message('Choose an adjacent district. Foreign territory may allow transit or lead to a battle, depending on treaties.');}
- if(action==='recruit'){const order=recruit(game,selected,type,JSON.parse(btn.dataset.quote||'null'));if(!order.ok)render();clickResult(order);if(order.ok)browserCampaignAudio.playSfx('coin');}
- if(action==='build'){clickResult(build(game,selected,type));browserCampaignAudio.playSfx('coin');}
+ if(action==='recruit'){const order=recruit(game,selected,type,JSON.parse(btn.dataset.quote||'null'));if(!order.ok)render();clickResult(order);if(order.ok)browserCampaignAudio.playSfx('coin_clink');}
+ if(action==='build'){clickResult(build(game,selected,type));browserCampaignAudio.playSfx('coin_clink');}
  if(['gift','alliance','insult','trade','marriage'].includes(action))clickResult(negotiate(game,action==='trade'&&btn.dataset.partner||diplomaticTarget,action,world));
  if(action==='causal-fiscal'){clickResult(fiscalCrisisAction(game,game.player,type));return;}
  if(action==='power-bloc'){clickResult(blocAction(game,game.player,btn.dataset.id,type));return;}
  if(action==='succession-bargain'){clickResult(resolveSuccessionBargain(game,campaignWorld(game,world),game.player,type));return;}
  if(action==='great-power-decision'){clickResult(enactGreatPowerDecision(game,game.player,btn.dataset.id));return;}
+ if(action==='hegemon-ai'){
+  let r={ok:false,msg:'Unknown War Room order.'};
+  if(type==='set-difficulty'){
+   r=setRivalAiDifficulty(game,btn.dataset.id);
+   if(r.ok&&el('start-difficulty'))el('start-difficulty').value=btn.dataset.id;
+   if(r.ok)browserCampaignAudio.playSfx(btn.dataset.id==='ruthless'?'war_horn':'seal');
+  }else if(type==='counter-intel'){
+   r=counterIntelligencePurge(game,game.player);
+   if(r.ok)browserCampaignAudio.playSfx('seal');
+  }else if(type==='divide-coalition'){
+   r=divideCoalitionRival(game,btn.dataset.id||null,game.player);
+   if(r.ok)browserCampaignAudio.playSfx('coin_clink');
+  }else if(type==='mobilize-garrisons'){
+   r=mobilizeFrontierGarrisons(game,game.player);
+   if(r.ok)browserCampaignAudio.playSfx('war_horn');
+  }
+  clickResult(r);
+  return;
+ }
  if(action==='treaty-clause-toggle'&&diplomaticTarget){
   const dr=(treatyDrafts[diplomaticTarget]??={types:[],provinceId:''});
   const set=new Set(dr.types);
@@ -919,9 +1044,26 @@ document.addEventListener('click',e=>{const unit=e.target.closest('[data-unit]')
   else if(type==='grant-minor-title')r=grantMinorTitle(game,val,btn.dataset.id,game.player);
   else if(type==='revoke-minor-title')r=revokeMinorTitle(game,btn.dataset.id,game.player);
   else if(type==='child-focus')r=setChildhoodFocus(game,btn.dataset.id,val);
-  else if(type==='polity'){r=polityAction(game,btn.dataset.id,val);if(val==='raid'||val==='subjugate')browserCampaignAudio.playSfx('horn');}
-  else if(type==='assault-siege'){r=assaultSiege(game,btn.dataset.id);browserCampaignAudio.playSfx('horn');}
+  else if(type==='polity'){r=polityAction(game,btn.dataset.id,val);if(val==='raid'||val==='subjugate')browserCampaignAudio.playSfx('war_horn');}
+  else if(type==='assault-siege'){r=assaultSiege(game,btn.dataset.id);browserCampaignAudio.playSfx('siege_drums');}
   else if(type==='call-favor')r=callInFavor(game,game.politics?.realms?.[game.player]?.ruler,btn.dataset.id,val||'council_vote');
+  else if(type==='join-society')r=joinSociety(game,btn.dataset.id);
+  else if(type==='advance-society')r=advanceSocietyRank(game);
+  else if(type==='society-mission')r=societyMission(game);
+  else if(type==='crusade-supply'){
+   const pf=game.factions?.[game.player];
+   if(!pf||pf.treasury<120)r={ok:false,msg:'Need 120 gold to dispatch Crusade war supplies.'};
+   else{
+    pf.treasury-=120;
+    const okContrib=contributeToCrusade(game,game.player,25);
+    if(!okContrib){pf.treasury+=120;r={ok:false,msg:'Requires an active Great Holy War you have pledged to.'};}
+    else{
+     const pr=game.politics?.people?.[game.politics?.realms?.[game.player]?.ruler];
+     if(pr)pr.piety=(pr.piety||0)+12;
+     r={ok:true,msg:'Dispatched Crusade supply train (+25 war-chest contribution, +12 piety).'};
+    }
+   }
+  }
   clickResult(r);return;
  }
  if(action==='court-decision')clickResult(courtDecision(game,world,type));
@@ -942,7 +1084,7 @@ document.addEventListener('click',e=>{const unit=e.target.closest('[data-unit]')
  if(action==='heritage'){const input=btn.dataset.input?el(btn.dataset.input):null,guest=btn.dataset.guest?el(btn.dataset.guest):null;clickResult(heritageAction(game,world,type,btn.dataset.id,input?.value??btn.dataset.extra,guest?.value));}
  if(action==='diplomatic-agreement'){const input=btn.dataset.input?el(btn.dataset.input):null;clickResult(diplomacyAction(game,campaignWorld(game,world),type,btn.dataset.id,input?.value??btn.dataset.extra));}
  if(action==='casus-belli'){clickResult(declareCasusBelliWar(game,campaignWorld(game,world),game.player,btn.dataset.id,type,btn.dataset.extra||null));}
- if(action==='institution'){const first=btn.dataset.input?el(btn.dataset.input):null,second=btn.dataset.second?el(btn.dataset.second):null;clickResult(governmentAction(game,campaignWorld(game,world),first?.value??btn.dataset.id,second?.value));}
+ if(action==='institution'){const first=btn.dataset.input?el(btn.dataset.input):null,second=btn.dataset.second?el(btn.dataset.second):null;clickResult(governmentAction(game,campaignWorld(game,world),first?.value??btn.dataset.id,second?.value??btn.dataset.extra));}
  if(action==='civic'){const input=btn.dataset.input?el(btn.dataset.input):null;clickResult(civicAction(game,world,type,btn.dataset.id,input?.value??btn.dataset.extra));}
  if(action==='dlc'){const input=btn.dataset.input?el(btn.dataset.input):null,extraEl=btn.dataset.extra?el(btn.dataset.extra):null;clickResult(dlcAction(game,campaignWorld(game,world),type,input?.value??btn.dataset.id,extraEl?.value??btn.dataset.extra));}
  if(action==='crossroads'){const input=btn.dataset.input?el(btn.dataset.input):null;clickResult(crossroadsAction(game,campaignWorld(game,world),type,input?.value??btn.dataset.id));}
@@ -979,6 +1121,65 @@ document.addEventListener('click',e=>{const unit=e.target.closest('[data-unit]')
  if(action==='intrigue'){const input=btn.dataset.input?el(btn.dataset.input):null;clickResult(intrigueAction(game,campaignWorld(game,world),type,btn.dataset.id,input?.value??btn.dataset.extra));}
  if(action==='conflict'){const input=btn.dataset.input?el(btn.dataset.input):null;clickResult(conflictAction(game,campaignWorld(game,world),type,btn.dataset.id,input?.value??btn.dataset.extra));}
  if(action==='royal-choice')clickResult(resolveRoyalEvent(game,world,Number(btn.dataset.choice)));
+ if(action==='audio-preview'){
+  browserCampaignAudio.unlock();
+  const sfx=type||'parchment';
+  browserCampaignAudio.playSfx(sfx);
+  message(`Audio atmosphere cue: ${sfx.replace(/_/g,' ')}`);
+  return;
+ }
+ if(action==='narrative'){
+  const liveW=campaignWorld(game,world);
+  if(type==='audience'){
+   const r=conveneRoyalAudience(game,liveW);
+   if(r.ok){
+    browserCampaignAudio.playSfx('parchment');
+    render();save(false);
+    const prompt=collectEventPrompts().find(p=>p.key.startsWith('narrative:'));
+    if(prompt)renderEventModal(prompt);
+    else message(r.msg);
+   }else message(r.msg);
+   return;
+  }
+  if(type==='open-chamber'){
+   const prompt=collectEventPrompts().find(p=>p.key.startsWith('narrative:'));
+   if(prompt)renderEventModal(prompt);
+   else message('No active court drama awaiting decree.');
+   return;
+  }
+  if(type==='start-progress'){
+   const r=startRoyalProgressAction(game,liveW,btn.dataset.id);
+   if(r.ok){
+    browserCampaignAudio.playSfx('coronation_fanfare');
+    render();save(false);
+    const prompt=collectEventPrompts().find(p=>p.key.startsWith('narrative:'));
+    if(prompt)renderEventModal(prompt);
+    else message(r.msg);
+   }else message(r.msg);
+   return;
+  }
+  if(type==='feud-escalate'||type==='feud-truce'){
+   const mode=type==='feud-escalate'?'escalate':'truce';
+   const r=feudAction(game,btn.dataset.id,mode);
+   clickResult(r);
+   if(r?.ok&&r.audioCue)browserCampaignAudio.playSfx(r.audioCue);
+   return;
+  }
+  if(type==='resolve'){
+   const r=resolveNarrativeDrama(game,liveW,btn.dataset.id);
+   clickResult(r);
+   if(r?.ok){
+    if(r.breakTriggered)browserCampaignAudio.playSfx('stress_crack');
+    else if(r.audioCue)browserCampaignAudio.playSfx(r.audioCue);
+    else browserCampaignAudio.playSfx('wax_seal');
+   }
+   if(r?.ok&&r.breakTriggered){
+    const sbPrompt=collectEventPrompts().find(x=>x.key.startsWith('stress:'));
+    if(sbPrompt)renderEventModal(sbPrompt);
+   }
+   return;
+  }
+ }
  if(action==='chronicle-endscreen'){openChronicleEndScreen(el('chronicle-endscreen-modal'),game,esc,message,replayGreatestBattle);return;}
  if(action==='replay-greatest-battle'){replayGreatestBattle(game?.chronicles?.greatestBattle);return;}
  if(action==='coa-save'||action==='coa-random'){
@@ -986,7 +1187,9 @@ document.addEventListener('click',e=>{const unit=e.target.closest('[data-unit]')
   const readVal=k=>studio.querySelector(`[data-coa-field="${k}"]`)?.value;
   let coa=normalizeCoA({pattern:readVal('pattern'),primary:readVal('primary'),secondary:readVal('secondary'),charge:readVal('charge'),chargeTincture:readVal('chargeTincture'),motto:readVal('motto')},game,game.player);
   if(action==='coa-random'){
-   const pick=arr=>arr[Math.floor(Math.random()*arr.length)].id;
+   let h=((Number(studio.dataset.coaSeed)||((game?.seed||1450)+((game?.turn||0)*31)))+1)>>>0;
+   studio.dataset.coaSeed=String(h);
+   const pick=arr=>{h=(Math.imul(h^0x9e3779b1,0x85ebca6b)>>>0);h=(Math.imul(h^(h>>>13),0xc2b2ae35)>>>0);return arr[((h^(h>>>16))>>>0)%arr.length].id;};
    coa=normalizeCoA({pattern:pick(COA_PATTERNS),primary:pick(COA_TINCTURES),secondary:pick(COA_TINCTURES),charge:pick(COA_CHARGES),chargeTincture:pick(COA_TINCTURES),motto:coa.motto},game,game.player);
    for(const [k,v] of Object.entries(coa)){const inp=studio.querySelector(`[data-coa-field="${k}"]`);if(inp)inp.value=v;}
   }
@@ -1024,6 +1227,7 @@ document.addEventListener('click',e=>{
   const kind=mc.dataset.modalKind,id=mc.dataset.modalId;
   let r={ok:false,msg:'Could not resolve event'};
   if(kind==='royal')r=resolveRoyalEvent(game,world,Number(id));
+  else if(kind==='narrative-drama')r=resolveNarrativeDrama(game,campaignWorld(game,world),id);
   else if(kind==='expanded')r=expandedAction(game,campaignWorld(game,world),'resolve-event',id);
   else if(kind==='emergent')r=expandedAction(game,campaignWorld(game,world),'emergent-resolve',id);
   else if(kind==='civic')r=civicAction(game,world,'event',id);
@@ -1052,10 +1256,16 @@ document.addEventListener('click',e=>{
   }
   closeEventModal();
   if(r?.ok){
-   browserCampaignAudio.playSfx('seal');
+   const resolveSfx=kind==='narrative-drama'
+    ?(r.breakTriggered?'stress_crack':(r.audioCue||'wax_seal'))
+    :kind==='stress-break'?'stress_crack':'wax_seal';
+   browserCampaignAudio.playSfx(resolveSfx);
    clickResult(r);
    const nextPrompts=collectEventPrompts();
-   if(kind==='stress-break'){
+   if(kind==='narrative-drama'&&r.breakTriggered){
+    const sbPrompt=nextPrompts.find(x=>x.key.startsWith('stress:'));
+    if(sbPrompt)renderEventModal(sbPrompt);
+   }else if(kind==='stress-break'){
     const stage2=nextPrompts.find(x=>x.key.startsWith('stress:'));
     if(stage2)renderEventModal(stage2);
    }else if(kind==='succession-war'){

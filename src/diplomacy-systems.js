@@ -18,7 +18,7 @@ const troops=a=>(a.infantry||0)+(a.archers||0)+(a.cavalry||0);
 const alive=(g,id)=>g.politics?.people?.[id]?.alive?g.politics.people[id]:null;
 
 export function initDiplomacy(g){
- const d=g.diplomacy??={version:1,pacts:{},guarantees:{},aid:{},passage:{},tributes:{},hostages:{},coalitions:{},threat:{},history:[],lastTick:-1};
+ const d=g.diplomacy??={version:1,pacts:{},guarantees:{},aid:{},passage:{},tributes:{},hostages:{},coalitions:{},threat:{},detenteCooldown:{},history:[],lastTick:-1};
  d.pacts??={};
  d.guarantees??={};
  d.aid??={};
@@ -27,6 +27,7 @@ export function initDiplomacy(g){
  d.hostages??={};
  d.coalitions??={};
  d.threat??={};
+ d.detenteCooldown??={};
  d.history??=[];
  return d;
 }
@@ -144,6 +145,75 @@ export function coalitionPartners(g,realm,aggressor){
  const c=coalitionAgainst(g,aggressor);
  if(!c||!c.members.includes(realm))return [];
  return c.members.filter(id=>id!==realm&&!war(g,id,realm)&&!allied(g,id,aggressor));
+}
+
+export function diplomaticThreatView(g,realmId=g?.player){
+ const d=g?.diplomacy||{};
+ const threat=Math.round(diplomaticThreat(g,realmId));
+ const tier=threat>=60?'Alarming':threat>=35?'Containment Risk':threat>=15?'Watched':'Calm';
+ const coalition=coalitionAgainst(g,realmId);
+ const members=(coalition?.members||[]).map(id=>({
+  id,
+  name:g?.factions?.[id]?.name||id,
+  relations:Math.round(relation(g,id,realmId))
+ }));
+ const memberSet=new Set(coalition?.members||[]);
+ const credibility=Math.round(g?.treaty?.credibility?.[realmId]??100);
+ const activeGuarantees=Object.values(d.guarantees||{}).filter(x=>x&&x.until>(g?.turn||0)&&(x.guarantor===realmId||x.protected===realmId)&&land(g,x.guarantor)&&land(g,x.protected)).map(x=>({
+  guarantor:x.guarantor,
+  guarantorName:g?.factions?.[x.guarantor]?.name||x.guarantor,
+  protected:x.protected,
+  protectedName:g?.factions?.[x.protected]?.name||x.protected,
+  monthsLeft:Math.max(1,x.until-(g?.turn||0))
+ }));
+ const detenteTargets=Object.keys(g?.factions||{})
+  .filter(id=>id!==realmId&&id!=='independent'&&land(g,id)&&!war(g,realmId,id))
+  .map(id=>{
+   const cd=Math.max(0,(d.detenteCooldown?.[realmId+':'+id]||0)-(g?.turn||0));
+   return {
+    id,
+    name:g.factions[id]?.name||id,
+    inCoalition:memberSet.has(id),
+    relations:Math.round(relation(g,id,realmId)),
+    cooldownLeft:cd
+   };
+  })
+  .sort((a,b)=>(Number(b.inCoalition)-Number(a.inCoalition))||(a.relations-b.relations)||a.id.localeCompare(b.id))
+  .slice(0,12);
+ const canDetente=Boolean((g?.factions?.[realmId]?.treasury||0)>=100&&detenteTargets.some(t=>t.cooldownLeft===0));
+ const joinedCoalitions=Object.entries(d.coalitions||{})
+  .filter(([t,c])=>t!==realmId&&c&&c.expires>(g?.turn||0)&&(c.members||[]).includes(realmId))
+  .map(([t,c])=>({target:t,targetName:g?.factions?.[t]?.name||t,membersCount:c.members.length}));
+ return {realmId,threat,tier,coalition,members,credibility,activeGuarantees,detenteTargets,canDetente,joinedCoalitions};
+}
+
+export function sendDetenteEnvoy(g,realmId,targetId){
+ const d=initDiplomacy(g),f=g.factions[realmId],o=g.factions[targetId];
+ if(!f||!o||realmId===targetId||targetId==='independent'||!land(g,realmId)||!land(g,targetId))return no('Choose a valid independent court for a detente envoy.');
+ if(war(g,realmId,targetId))return no('Cannot dispatch a detente envoy while at active war.');
+ const cdKey=realmId+':'+targetId;
+ if((d.detenteCooldown?.[cdKey]||0)>g.turn){
+  return no(`Envoy cooldown active for ${o.name} (${d.detenteCooldown[cdKey]-g.turn} mo left).`);
+ }
+ const cost=100;
+ if((f.treasury||0)<cost)return no(`Need ${cost} gold to dispatch a Grand Detente Envoy.`);
+ f.treasury-=cost;
+ const prevThreat=d.threat[realmId]||0;
+ d.threat[realmId]=Math.max(0,prevThreat-12);
+ o.relations??={};f.relations??={};
+ o.relations[realmId]=cap(relation(g,targetId,realmId)+14,-100,100);
+ f.relations[targetId]=cap(relation(g,realmId,targetId)+14,-100,100);
+ d.detenteCooldown[cdKey]=g.turn+6;
+ recordDiplomaticHonor(g,realmId,`dispatched a conciliatory detente envoy to ${o.name}`,4);
+ let leftCoalition=false;
+ const coal=coalitionAgainst(g,realmId);
+ if(coal&&coal.members.includes(targetId)&&(o.relations[realmId]>=10||d.threat[realmId]<25)){
+  leaveCoalition(g,targetId,realmId);
+  leftCoalition=true;
+ }
+ const msg=`Detente envoy reached ${o.name}: −${prevThreat-d.threat[realmId]} Threat, +14 relations, +4 credibility${leftCoalition?` — and ${o.name} withdrew from the containment coalition!`:'.'}`;
+ note(g,realmId,msg);
+ return {ok:true,msg,threat:d.threat[realmId],relations:o.relations[realmId],leftCoalition};
 }
 
 // --- Tribute System ---
@@ -581,6 +651,7 @@ export function diplomacyAction(g,world,action,id,extra){
  if(action==='marriage-treaty')return signMarriageTreaty(g,r,id);
  if(action==='coalition-join')return joinCoalition(g,r,id);
  if(action==='coalition-leave')return leaveCoalition(g,r,id);
+ if(action==='detente-envoy')return sendDetenteEnvoy(g,r,id);
  if(action==='call-to-arms')return callToArms(g,world,r,g.conflict?.wars?.[id],extra);
  if(action==='field-aid'){
   const w=g.conflict.wars[id],offer=fieldAidOptions(g,world,r,w).find(x=>x.donor===extra);
@@ -669,12 +740,17 @@ export function tickDiplomacy(g,world){
    continue;
   }
   const plan=g.strategy?.plans[r];
-  const neighbors=[...(neighborsByRealm.get(r)||[])].filter(id=>!humanControlsRealm(g,id)&&!war(g,r,id));
-  // Reactive defensive coalition formation against high-threat expanding realms.
-  for(const n of neighbors){
-   if(diplomaticThreat(g,n)>=30&&!allied(g,r,n)&&!nonAggression(g,r,n)&&relation(g,r,n)<15){
-    const pact=coalitionAgainst(g,n);
-    if(!pact?.members.includes(r)||pact.expires<=g.turn+6)joinCoalition(g,r,n);
+  const allNeighbors=[...(neighborsByRealm.get(r)||[])].filter(id=>!war(g,r,id));
+  const neighbors=allNeighbors.filter(id=>!humanControlsRealm(g,id));
+  // Reactive defensive coalition formation against high-threat expanding realms (including the human player!).
+  const diff=g.kingdom?.difficulty||'normal';
+  const coalThreshold=diff==='ruthless'?14:diff==='hard'?22:30;
+  if(diff!=='peaceful'){
+   for(const n of allNeighbors){
+    if(diplomaticThreat(g,n)>=coalThreshold&&!allied(g,r,n)&&!nonAggression(g,r,n)&&relation(g,r,n)<(diff==='ruthless'?20:15)){
+     const pact=coalitionAgainst(g,n);
+     if(!pact?.members.includes(r)||pact.expires<=g.turn+6)joinCoalition(g,r,n);
+    }
    }
   }
   if(f.treasury<450||g.turn%12!==0)continue;

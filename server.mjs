@@ -36,6 +36,22 @@ const MIME_TYPES = {
   '.txt': 'text/plain; charset=utf-8'
 };
 
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  'Permissions-Policy': 'geolocation=(), microphone=(), camera=()'
+};
+
+const PUBLIC_ROOT_FILES = new Set([
+  'index.html',
+  'styles.css',
+  'manifest.webmanifest',
+  'sw.js',
+  'ui-gallery.html'
+]);
+
+const PUBLIC_DIR_PREFIXES = ['src/', 'assets/', 'data/'];
+
 function safeResolve(urlPath) {
   let decoded;
   try {
@@ -44,24 +60,32 @@ function safeResolve(urlPath) {
     return null;
   }
   const clean = decoded.split('?')[0].split('#')[0];
-  const rel = clean === '/' ? 'index.html' : clean.replace(/^\/+/, '');
-  if (rel.split(/[\\/]/).some(part => part.startsWith('.'))) return null;
+  const rel = (clean === '/' ? 'index.html' : clean.replace(/^\/+/, '')).replace(/\\/g, '/');
+  if (!rel || rel.split('/').some(part => !part || part.startsWith('.'))) return null;
+  const isAllowed = PUBLIC_ROOT_FILES.has(rel) || PUBLIC_DIR_PREFIXES.some(prefix => rel.startsWith(prefix));
+  if (!isAllowed) return null;
   const resolved = path.resolve(__dirname, rel);
-  if (!resolved.startsWith(__dirname + path.sep) && resolved !== __dirname) return null;
+  if (!resolved.startsWith(__dirname + path.sep)) return null;
   return resolved;
 }
 
 const server = http.createServer((req, res) => {
   if (!req.url) {
-    res.writeHead(400);
+    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS });
     res.end('Bad Request');
+    return;
+  }
+
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.writeHead(405, { 'Content-Type': 'text/plain; charset=utf-8', 'Allow': 'GET, HEAD', ...SECURITY_HEADERS });
+    res.end('Method Not Allowed');
     return;
   }
 
   let filePath = safeResolve(req.url);
   if (!filePath) {
-    res.writeHead(403);
-    res.end('Forbidden');
+    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS });
+    res.end(req.method === 'HEAD' ? undefined : 'Forbidden');
     return;
   }
 
@@ -71,16 +95,16 @@ const server = http.createServer((req, res) => {
         filePath = path.join(filePath, 'index.html');
         fs.stat(filePath, (err2, stats2) => {
           if (err2 || !stats2.isFile()) {
-            res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-            res.end('Not Found');
+            res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS });
+            res.end(req.method === 'HEAD' ? undefined : 'Not Found');
             return;
           }
           serveFile(req, res, filePath, stats2);
         });
         return;
       }
-      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-      res.end('Not Found');
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS });
+      res.end(req.method === 'HEAD' ? undefined : 'Not Found');
       return;
     }
     serveFile(req, res, filePath, stats);
@@ -106,7 +130,8 @@ function serveFile(req, res, filePath, stats) {
           'Content-Range': `bytes ${start}-${end}/${stats.size}`,
           'Accept-Ranges': 'bytes',
           'Content-Length': end - start + 1,
-          'Cache-Control': cacheControl
+          'Cache-Control': cacheControl,
+          ...SECURITY_HEADERS
         });
         if (req.method === 'HEAD') {
           res.end();
@@ -122,7 +147,8 @@ function serveFile(req, res, filePath, stats) {
     'Content-Type': contentType,
     'Content-Length': stats.size,
     'Accept-Ranges': 'bytes',
-    'Cache-Control': cacheControl
+    'Cache-Control': cacheControl,
+    ...SECURITY_HEADERS
   });
   if (req.method === 'HEAD') {
     res.end();

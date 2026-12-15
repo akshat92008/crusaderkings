@@ -861,6 +861,23 @@ export const DLC_EMERGENT_EVENTS=[
  E('em_dlc_warrior_trial','Warfare','The Honour Field Trial','A decorated champion challenges royal marshals to test the army’s mettle in single combat.','army',[
   C('Take the field personally to inspire the host',0,{prestige:14,morale:10,health:4}),
   C('Designate a sworn household champion',50,{prestige:8,morale:6})
+ ]),
+ // 3-Act CK2 Signature Story Arc: The Blood-Feud Vendetta
+ E('em_dlc_blood_vendetta','Vendetta','Act I: Blood on the Hunting Trail','A bitter slight during the royal hunt ends with steel drawn between noble retainers and a sworn blood-oath of vengeance.','vassal',[
+  C('Demand formal blood-price and royal mediation',90,{stability:6,loyalty:6},'em_dlc_blood_vendetta_act2_accord'),
+  C('Back your favored house and humiliate the challenger',0,{prestige:10,loyalty:-6},'em_dlc_blood_vendetta_act2_feud')
+ ]),
+ E('em_dlc_blood_vendetta_act2_accord','Vendetta','Act II: The Oath at the Chapel Steps','Under royal escort, both houses meet on sacred ground to weigh restitution against ancestral pride.','followup',[
+  C('Seal a perpetual Sworn Alliance with royal dowry',110,{loyalty:12,stability:8,prestige:8},'em_dlc_blood_vendetta_act3'),
+  C('Compel silent submission under crown writ',0,{legitimacy:6,stress:4},'em_dlc_blood_vendetta_act3')
+ ]),
+ E('em_dlc_blood_vendetta_act2_feud','Vendetta','Act II: Torches Along the Border','Retaliatory night raids burn border barns as rival kinsmen rally to avenge the wounded pride.','followup',[
+  C('Ride personally to arrest the ringleaders',70,{legitimacy:10,morale:6},'em_dlc_blood_vendetta_act3'),
+  C('Let the feud burn out while taxing emergency escorts',0,{gold:120,stability:-5},'em_dlc_blood_vendetta_act3')
+ ]),
+ E('em_dlc_blood_vendetta_act3','Vendetta','Act III: The Reckoning of Houses','The long vendetta reaches its final court judgment — forging an enduring Sworn Ally or an implacable Blood Nemesis.','followup',[
+  C('Swear a Blood-Brotherhood Compact in open court',80,{loyalty:14,prestige:12,stress:-8}),
+  C('Declare eternal Crown Enmity against the defiant house',0,{prestige:10,legitimacy:8,loyalty:-8})
  ])
 ];
 
@@ -930,13 +947,159 @@ export function initEmergent(g){
  return s;
 }
 
+export function bindEmergentCast(g,r,def){
+ const rId=g.politics?.realms?.[r]?.ruler;
+ const people=Object.values(g.politics?.people||{}).filter(p=>p?.alive&&p.realm===r&&p.age>=18&&p.id!==rId);
+ const holdings=Object.entries(g.politics?.holdings||{}).filter(([pid,h])=>h.realm===r&&g.provinces?.[pid]?.owner===r);
+ const lordIds=new Set(holdings.filter(([,h])=>h.lord&&h.lord!==rId).map(([,h])=>h.lord));
+ const lords=people.filter(p=>lordIds.has(p.id)).sort((a,b)=>{
+  const al=holdings.find(([,h])=>h.lord===a.id)?.[1]?.loyalty??50;
+  const bl=holdings.find(([,h])=>h.lord===b.id)?.[1]?.loyalty??50;
+  return al-bl||a.id.localeCompare(b.id);
+ });
+ const others=people.filter(p=>!lordIds.has(p.id)).sort((a,b)=>a.id.localeCompare(b.id));
+ const pool=[...lords,...others];
+ const id=String(def?.id||'');
+ let actor=null;
+ if(id.includes('pretender')||id.includes('claimant')){
+  const cl=Object.values(g.feudal?.claimants||{}).find(c=>c.realm===r&&g.politics?.people?.[c.person]?.alive);
+  actor=cl?g.politics.people[cl.person]:null;
+ }else if(id.includes('blackmail')||id.includes('conspiracy')){
+  actor=lords.find(p=>(p.traits||[]).some(t=>['deceitful','ambitious','greedy'].includes(t)))||lords[0]||null;
+ }
+ actor=actor||pool[0]||null;
+ const rival=pool.find(p=>p.id!==actor?.id&&(actor?.rivals?.includes(p.id)||lordIds.has(p.id)))||pool.find(p=>p.id!==actor?.id)||null;
+ const ownedProvs=Object.values(g.provinces||{}).filter(p=>p.owner===r).sort((a,b)=>a.id.localeCompare(b.id));
+ let prov=null;
+ if(id.includes('heret')||id.includes('heresy')){
+  prov=ownedProvs.find(p=>g.identity?.heresies?.[p.id])||ownedProvs[0]||null;
+ }else if(id.includes('trade')||id.includes('guild')||id.includes('merchant')){
+  prov=ownedProvs.slice().sort((a,b)=>(b.development||1)-(a.development||1)||a.id.localeCompare(b.id))[0]||null;
+ }else if(actor){
+  const actorPid=holdings.find(([,h])=>h.lord===actor.id)?.[0];
+  prov=(actorPid&&g.provinces?.[actorPid])||ownedProvs[0]||null;
+ }else{
+  prov=ownedProvs[0]||null;
+ }
+ return {
+  actorId:actor?.id||null,
+  actorName:actor?.name||null,
+  actorHouse:actor?.house||null,
+  rivalId:rival?.id||null,
+  rivalName:rival?.name||null,
+  rivalHouse:rival?.house||null,
+  provinceId:prov?.id||null,
+  provinceName:prov?.name||prov?.id||null
+ };
+}
+
+const EFFECT_LABELS=Object.freeze({
+ gold:'Gold',food:'Food',prestige:'Prestige',piety:'Piety',legitimacy:'Legitimacy',stability:'Stability',
+ stress:'Stress',health:'Illness',securityMonths:'Counterespionage (m)',research:'Research',trade:'Trade Influence',
+ tax:'Tax Revenue',unrest:'Provincial Unrest',trust:'Local Trust',development:'Development',
+ experience:'Army Experience',loyalty:'Vassal Loyalty',morale:'Army Morale'
+});
+
+export function formatEmergentChoicePreview(choice,cast=null,eventId='',choiceIdx=0){
+ const parts=[];
+ if(choice?.cost)parts.push(`Costs ${choice.cost}g`);
+ for(const [k,v] of Object.entries(choice?.effects||{})){
+  if(!v)continue;
+  const lbl=EFFECT_LABELS[k]||k;
+  parts.push(`${v>0?'+':''}${v} ${lbl}`);
+ }
+ if(eventId==='emergent_blackmail_whispers'&&choiceIdx===0&&cast?.actorName){
+  parts.push(`Gains Weak Hook on ${cast.actorName}`);
+ }else if(eventId==='emergent_boundary_duel'&&cast?.actorName&&cast?.rivalName){
+  if(choiceIdx===0)parts.push(`Favors ${cast.actorName} over ${cast.rivalName}`);
+  else if(choiceIdx===1)parts.push(`Favors ${cast.rivalName} over ${cast.actorName}`);
+  else parts.push(`Mediates between ${cast.actorName} & ${cast.rivalName}`);
+ }else if((eventId==='emergent_pretender_shadow'||eventId==='emergent_noble_conspiracy')&&cast?.actorName){
+  parts.push(`Affects standing of ${cast.actorName}`);
+ }else if((eventId==='emergent_heretical_preacher'||eventId==='ext_heresy_crisis')&&cast?.provinceName){
+  parts.push(`Impacts ${cast.provinceName}`);
+ }
+ if(choice?.next)parts.push('Storyline continues');
+ return parts.length?parts.join(' · '):'No direct mechanical cost';
+}
+
+function chainDepth(def,depth=1,seen=new Set()){
+ if(!def||seen.has(def.id))return depth;
+ seen.add(def.id);
+ let best=depth;
+ for(const c of def.choices||[]){
+  if(c.next){
+   const nd=findEmergentDef(c.next);
+   if(nd)best=Math.max(best,chainDepth(nd,depth+1,seen));
+  }
+ }
+ return best;
+}
+
+export function recordStoryBond(g,aId,bId,kind,reason=''){
+ if(!g||!aId||!bId||aId===bId)return null;
+ g.chronicles??={};
+ g.chronicles.bonds??=[];
+ const existing=g.chronicles.bonds.find(x=>(x.a===aId&&x.b===bId)||(x.a===bId&&x.b===aId));
+ const entry={a:aId,b:bId,kind,reason,year:g.year||1450,turn:g.turn||0};
+ if(existing){
+  Object.assign(existing,entry);
+ }else{
+  g.chronicles.bonds.unshift(entry);
+  if(g.chronicles.bonds.length>80)g.chronicles.bonds.length=80;
+ }
+ const pa=g.politics?.people?.[aId],pb=g.politics?.people?.[bId];
+ if(pa&&pb){
+  if(kind==='sworn_ally'){
+   pa.friends=[...new Set([...(pa.friends||[]),bId])];
+   pb.friends=[...new Set([...(pb.friends||[]),aId])];
+   pa.rivals=(pa.rivals||[]).filter(x=>x!==bId);
+   pb.rivals=(pb.rivals||[]).filter(x=>x!==aId);
+  }else if(kind==='blood_nemesis'){
+   pa.rivals=[...new Set([...(pa.rivals||[]),bId])];
+   pb.rivals=[...new Set([...(pb.rivals||[]),aId])];
+   pa.friends=(pa.friends||[]).filter(x=>x!==bId);
+   pb.friends=(pb.friends||[]).filter(x=>x!==aId);
+  }
+ }
+ return entry;
+}
+
+export function characterBonds(g,personId){
+ if(!g?.chronicles?.bonds||!personId)return [];
+ return g.chronicles.bonds
+  .filter(b=>b.a===personId||b.b===personId)
+  .map(b=>{
+   const otherId=b.a===personId?b.b:b.a;
+   const other=g.politics?.people?.[otherId];
+   return {
+    otherId,
+    otherName:other?.name||otherId,
+    otherAlive:Boolean(other?.alive),
+    kind:b.kind,
+    label:b.kind==='sworn_ally'?'Sworn Ally':'Blood Nemesis',
+    reason:b.reason||'',
+    year:b.year||1450
+   };
+  })
+  .filter(b=>b.otherAlive);
+}
+
 export function currentEmergentEvent(g,r=g.player){
  const s=initEmergent(g);
  const active=s.realms[r]?.active;
  if(!active||g.turn>=active.expires)return null;
  const def=findEmergentDef(active.id);
  if(!def)return null;
- return {...def,...active};
+ const cast=active.cast||bindEmergentCast(g,r,def);
+ const castBits=[];
+ if(cast.actorName)castBits.push(cast.actorName+(cast.actorHouse?' of '+cast.actorHouse:''));
+ if(cast.rivalName&&['emergent_boundary_duel','emergent_noble_conspiracy','emergent_royal_feud','em_dlc_blood_vendetta'].some(k=>def.id.startsWith(k)))castBits.push(cast.rivalName+(cast.rivalHouse?' of '+cast.rivalHouse:''));
+ if(cast.provinceName)castBits.push(cast.provinceName);
+ const castSummary=castBits.length?`Involving ${castBits.join(' · ')}.`:'';
+ const act=active.act||(def.trigger==='followup'?2:1);
+ const totalActs=Math.max(act,active.totalActs||(act-1+chainDepth(def)));
+ return {...def,...active,act,totalActs,priorChoiceLabel:active.priorChoiceLabel||null,priorTitle:active.priorTitle||null,cast,castSummary};
 }
 
 export function emergentDecisions(g,world,r=g.player){
@@ -1004,6 +1167,53 @@ function applyEmergentEffects(g,r,effects){
  }
 }
 
+function applyCastConsequences(g,r,eventId,choiceIdx,cast){
+ if(!cast)return;
+ const rId=g.politics?.realms?.[r]?.ruler;
+ const shiftLordLoyalty=(lordId,delta)=>{
+  if(!lordId)return;
+  for(const [pid,h] of Object.entries(g.politics?.holdings||{})){
+   if(h.realm===r&&h.lord===lordId&&g.provinces?.[pid]?.owner===r){
+    h.loyalty=cap((h.loyalty||50)+delta,0,100);
+   }
+  }
+ };
+ if(eventId==='emergent_blackmail_whispers'&&choiceIdx===0&&cast.actorId&&g.politics?.people?.[cast.actorId]?.alive){
+  g.intrigue??={version:1,next:1,seed:145063,plots:{},secrets:{},hooks:{},security:{},history:[],lastTick:-1};
+  g.intrigue.hooks??={};
+  const hkey=r+':'+cast.actorId;
+  if(!g.intrigue.hooks[hkey]||g.intrigue.hooks[hkey].expires<=g.turn){
+   g.intrigue.hooks[hkey]={realm:r,person:cast.actorId,kind:'patronage',strength:2,tier:'weak',expires:g.turn+36};
+  }
+ }else if(eventId==='emergent_blackmail_whispers_honor'&&choiceIdx===0&&rId&&cast.actorId){
+  recordStoryBond(g,rId,cast.actorId,'sworn_ally','Spared incriminating letters and swore court friendship');
+ }else if(eventId==='emergent_court_romance_pursued'&&choiceIdx===0&&rId&&cast.actorId){
+  recordStoryBond(g,rId,cast.actorId,'sworn_ally','Devoted clandestine court romance');
+ }else if(eventId==='emergent_grand_tournament_climax'&&choiceIdx===0&&rId&&cast.actorId){
+  recordStoryBond(g,rId,cast.actorId,'sworn_ally','Knighted champion of the Grand Tournament');
+ }else if(eventId==='emergent_boundary_duel'&&cast.actorId&&cast.rivalId){
+  if(choiceIdx===0){shiftLordLoyalty(cast.actorId,10);shiftLordLoyalty(cast.rivalId,-8);}
+  else if(choiceIdx===1){shiftLordLoyalty(cast.rivalId,10);shiftLordLoyalty(cast.actorId,-8);}
+  else{shiftLordLoyalty(cast.actorId,4);shiftLordLoyalty(cast.rivalId,4);}
+ }else if(eventId==='emergent_boundary_duel_fought'&&cast.actorId&&cast.rivalId){
+  if(choiceIdx===1)recordStoryBond(g,cast.actorId,cast.rivalId,'blood_nemesis','Unappeased blood spilled in the lists');
+ }else if(eventId==='emergent_royal_feud_enforced'&&choiceIdx===0&&cast.actorId&&cast.rivalId){
+  recordStoryBond(g,cast.actorId,cast.rivalId,'sworn_ally','Reconciled before the throne');
+ }else if(eventId==='emergent_royal_feud_neglected'&&cast.actorId&&cast.rivalId){
+  recordStoryBond(g,cast.actorId,cast.rivalId,'blood_nemesis','Manors burned in an unchecked vendetta');
+ }else if(eventId==='em_dlc_blood_vendetta_act3'&&rId&&cast.actorId){
+  if(choiceIdx===0)recordStoryBond(g,rId,cast.actorId,'sworn_ally','Sworn Blood-Brotherhood Compact in open court');
+  else recordStoryBond(g,rId,cast.actorId,'blood_nemesis','Declared eternal Crown Enmity during the Blood Vendetta');
+ }else if((eventId==='emergent_pretender_shadow'||eventId==='emergent_noble_conspiracy')&&cast.actorId){
+  shiftLordLoyalty(cast.actorId,choiceIdx===0?-6:6);
+  const p=g.politics?.people?.[cast.actorId];
+  if(p){p.memories??=[];p.memories.unshift(`Court reckoning in ${g.year} (${eventId.replace(/^emergent_/,'').replace(/_/g,' ')})`);p.memories=p.memories.slice(0,12);}
+ }else if((eventId==='emergent_heretical_preacher'||eventId==='ext_heresy_crisis')&&cast.provinceId){
+  const h=g.identity?.heresies?.[cast.provinceId];
+  if(h&&choiceIdx===0){h.severity=Math.max(10,(h.severity||45)-18);}
+ }
+}
+
 export function emergentAction(g,world,action,id,extra){
  const s=initEmergent(g);
  const r=g.player;
@@ -1020,11 +1230,24 @@ export function emergentAction(g,world,action,id,extra){
   if(f&&(f.treasury||0)<choice.cost)return no('Requires '+choice.cost+' gold.');
   if(f&&choice.cost)f.treasury-=choice.cost;
   applyEmergentEffects(g,r,choice.effects);
+  applyCastConsequences(g,r,active.id,idx,active.cast);
   let follow=null;
   if(choice.next){
    const nextDef=findEmergentDef(choice.next);
    if(nextDef){
-    follow={id:nextDef.id,started:g.turn,availableAt:g.turn+3,expires:g.turn+12};
+    const nextAct=(active.act||1)+1;
+    const totalActs=Math.max(nextAct,active.totalActs||nextAct);
+    follow={
+     id:nextDef.id,
+     started:g.turn,
+     availableAt:g.turn+3,
+     expires:g.turn+12,
+     act:nextAct,
+     totalActs,
+     priorTitle:active.title,
+     priorChoiceLabel:choice.label,
+     cast:active.cast||bindEmergentCast(g,r,nextDef)
+    };
    }
   }
   rs.active=follow;
@@ -1070,14 +1293,19 @@ export function tickEmergent(g,world){
    }else if(!humanControlsRealm(g,r)&&g.turn>=(rs.active.availableAt??rs.active.started)){
     const ev=findEmergentDef(rs.active.id);
     if(ev){
-     const pick=ev.choices.find(c=>rivalCanSpend(g,r,c.cost));
-     if(!pick)continue; // Reconsider next quarter until expiry.
+     const pickIdx=ev.choices.findIndex(c=>rivalCanSpend(g,r,c.cost));
+     if(pickIdx<0)continue; // Reconsider next quarter until expiry.
+     const pick=ev.choices[pickIdx];
      f.treasury-=pick.cost;
      applyEmergentEffects(g,r,pick.effects);
+     applyCastConsequences(g,r,ev.id,pickIdx,rs.active.cast);
      let follow=null;
      if(pick.next){
       const nextDef=findEmergentDef(pick.next);
-      if(nextDef)follow={id:nextDef.id,started:g.turn,availableAt:g.turn+3,expires:g.turn+12};
+      if(nextDef){
+       const nextAct=(rs.active.act||1)+1;
+       follow={id:nextDef.id,started:g.turn,availableAt:g.turn+3,expires:g.turn+12,act:nextAct,totalActs:Math.max(nextAct,rs.active.totalActs||nextAct),priorTitle:ev.title,priorChoiceLabel:pick.label,cast:rs.active.cast||bindEmergentCast(g,r,nextDef)};
+      }
      }
      rs.active=follow;
      rs.lastEvent=g.turn;
@@ -1095,10 +1323,11 @@ export function tickEmergent(g,world){
     root=roots[Math.floor(rand(s)*roots.length)];
    }
    if(root){
-    rs.active={id:root.id,started:g.turn,availableAt:g.turn,expires:g.turn+9};
+    const cast=bindEmergentCast(g,r,root);
+    rs.active={id:root.id,started:g.turn,availableAt:g.turn,expires:g.turn+9,act:1,totalActs:chainDepth(root),cast};
     rs.lastEvent=g.turn;
     if(r===g.player&&g.log){
-     g.log.unshift({date:`${g.year} · month ${g.month+1}`,text:`New storyline: ${root.title}`});
+     g.log.unshift({date:`${g.year} · month ${g.month+1}`,text:`New storyline: ${root.title}`+(cast.actorName?` (${cast.actorName})`:'')});
     }
    }
   }

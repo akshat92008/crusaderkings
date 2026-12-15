@@ -8,6 +8,7 @@ import {controller,captureProvince,occupation} from './campaign-war.js';
 import {embarked} from './naval-systems.js';
 import {armyReadiness,onArmyMarch,syncRegiments,applyFortDamage,resolveBattleCommanders,retreatArmy} from './military-systems.js';
 import {hasTruce,recordCampaignBattle,activeWar} from './political-conflict.js';
+import {playerHegemonProfile} from './hegemon-rival-ai.js';
 
 /**
  * Enemy-initiated wars for the existing Crown of Nations campaign.
@@ -95,17 +96,28 @@ export function findInvasionOptions(g,world,stagedOnlyInPeace=false){
 }
 
 export function planEnemyInvasion(g,world,fiscal=null){
- if(g.kingdom.threats.length||g.kingdom.difficulty==='peaceful'||(g.kingdom.nextInvasionTurn||0)>g.turn)return null;
+ const diff=g.kingdom.difficulty||'normal';
+ if(diff==='peaceful')return null;
+ const profile=playerHegemonProfile(g,world,g.player);
+ const maxThreats=Math.max(1,profile.maxSimultaneousThreats||1);
+ const existing=g.kingdom.threats||[];
+ if(existing.length>=maxThreats)return null;
+ // Respect global cooldown unless a second/third distinct coalition/wartime front is joining a multi-front dogpile
+ const allowMultiFront=maxThreats>1&&existing.length>0;
+ if(!allowMultiFront&&(g.kingdom.nextInvasionTurn||0)>g.turn)return null;
+ const busyRivals=new Set(existing.map(t=>t.by));
  const byId=new Map(world.provinces.map(p=>[p.id,p])),openings=new Map();
  const choices=findInvasionOptions(g,world,true);
- const hard=g.kingdom.difficulty==='hard';
+ const hard=diff==='hard'||diff==='ruthless';
+ const ruthless=diff==='ruthless';
  const eligible=[];
  for(const choice of choices){
+  if(busyRivals.has(choice.by))continue;
   if((g.kingdom.rivalInvasionCooldowns?.[choice.by]||0)>g.turn)continue;
-  const risk=minimumAssaultRatio(g,choice.by,g.player)+(hard?0:.06);
+  const risk=Math.max(0.86,minimumAssaultRatio(g,choice.by,g.player)+(ruthless?-.12:hard?0:.06));
   if(choice.advantage<risk)continue;
   if(choice.war){
-   eligible.push({choice,score:choice.threatScore+18});
+   eligible.push({choice,score:choice.threatScore+18+(ruthless?6:0)});
    continue;
   }
   if(choice.path.length)continue;
@@ -126,10 +138,10 @@ export function planEnemyInvasion(g,world,fiscal=null){
   }else{
    const war=g.conflict.wars[choice.war];
    choice.cb=war.cb;
-   choice.reason=war.goal===choice.province?'the declared war objective':g.provinces[choice.province].owner===choice.by?'recapture of occupied land':'an exposed approach to the war front';
+   choice.reason=war.coalitionWar?'a coordinated Anti-Hegemon Coalition punitive strike':war.goal===choice.province?'the declared war objective':g.provinces[choice.province].owner===choice.by?'recapture of occupied land':'an exposed approach to the war front';
   }
   g.kingdom.threats.push(choice);
-  g.factions[choice.by].treasury-=90;
+  g.factions[choice.by].treasury=Math.max(0,(g.factions[choice.by].treasury||0)-90);
   return choice;
  }
  return null;
@@ -242,10 +254,12 @@ export function resolveInvasion(g,world,threat,result){
  }
  recordCampaignBattle(g,found.by,g.player,found.province,!defended);recordStrategicBattle(g,found.by,g.player,!defended,1-enemyRatio);recordStrategicBattle(g,g.player,found.by,defended,1-playerRatio);
  g.kingdom.threats=g.kingdom.threats.filter(t=>t!==found);
- const isHard=g.kingdom.difficulty==='hard';
- g.kingdom.nextInvasionTurn=g.turn+(isHard?4:6);
+ const diff=g.kingdom.difficulty||'normal';
+ const isRuthless=diff==='ruthless';
+ const isHard=diff==='hard'||isRuthless;
+ g.kingdom.nextInvasionTurn=g.turn+(isRuthless?2:isHard?4:6);
  g.kingdom.rivalInvasionCooldowns??={};
- g.kingdom.rivalInvasionCooldowns[found.by]=g.turn+(isHard?9:12);
+ g.kingdom.rivalInvasionCooldowns[found.by]=g.turn+(isRuthless?5:isHard?9:12);
  const msg=defended?'Your defenders repelled '+g.factions[found.by].name+' at '+found.province:
   g.factions[found.by].name+' captured '+found.province+' after a successful assault';
  return {ok:true,defended,msg};

@@ -3,7 +3,7 @@ import {reconcileProvincialHolding} from './dynastic-politics.js';
 import {syncTitles,isImprisoned} from './feudal-systems.js';
 import {clearWarBlockades} from './naval-systems.js';
 import {
- nonAggression,hasHostageBar,recallWarContingents,
+ coalitionAgainst, nonAggression,hasHostageBar,recallWarContingents,
  triggerDefensiveCallToArms,addDiplomaticThreat,
  releaseWarHostages
 } from './diplomacy-systems.js';
@@ -21,6 +21,7 @@ const activeWar=(g,a,b)=>Object.values(g.conflict?.wars||{}).find(w=>w.status===
 const hasTruce=(g,a,b)=>(g.conflict?.truces?.[pair(a,b)]||0)>g.turn;
 
 export const CASUS_BELLI={
+ coalition_containment:{id:'coalition_containment',name:'Coalition containment',prestigeCost:0,warscoreGoal:55,tier:'realm',desc:'Occupy the frontier to impose reparations of up to 120 gold.'},
  county_claim:{id:'county_claim',name:'County Claim',prestigeCost:5,warscoreGoal:65,tier:'county',desc:'Enforce a fabricated or inherited claim on a county.'},
  duchy_claim:{id:'duchy_claim',name:'Duchy Claim',prestigeCost:12,warscoreGoal:75,tier:'duchy',desc:'Claim all counties held by the target within a duchy.'},
  kingdom_claim:{id:'kingdom_claim',name:'Kingdom Claim',prestigeCost:25,warscoreGoal:85,tier:'kingdom',desc:'Press a dynastic claim to the target crown.'},
@@ -270,6 +271,10 @@ export function availableCasusBelli(g,world,attacker,defender){
   out.push({cb:'deposition',attacker,defender,target:defRuler.id,goal:borders[0]||defSeat,titleId:'k:'+defender,targetRuler:defRuler.id,prestigeCost:CASUS_BELLI.deposition.prestigeCost});
  }
 
+ const pact=coalitionAgainst(g,defender);
+ if(borders.length&&pact?.members.length>=2&&pact.members.includes(attacker)){
+  out.push({cb:'coalition_containment',attacker,defender,target:borders[0],goal:borders[0],prestigeCost:0});
+ }
  // 10. tribute_enforcement
  const ownTrib=g.diplomacy?.tributes?.[defender];
  if((ownTrib?.suzerain===attacker&&ownTrib?.defaulted)||(borders.length&&!ownTrib&&attStr>=Math.max(80,defStr*1.3))){
@@ -296,6 +301,7 @@ export function validateCasusBelli(g,world,spec){
  if(!g.factions?.[attacker]||!g.factions?.[defender]||attacker===defender)return {valid:false,reason:'Invalid belligerents.'};
  if(!own(g,attacker).length||!own(g,defender).length)return {valid:false,reason:'Belligerent lost all provinces.'};
 
+ if(cb==='coalition_containment'&&g.provinces[goal]?.owner!==defender)return {valid:false,reason:'Frontier lost.'};
  if(cb==='county_claim'){
   if(g.provinces[goal]?.owner!==defender)return {valid:false,reason:'Target county is no longer held by defender.'};
   const cl=g.conflict?.claims?.[attacker+':'+goal];
@@ -428,6 +434,10 @@ export function settleOccupations(g,w,result){
     g.factions[w.defender].treasury-=rep;
     g.factions[w.attacker].treasury+=rep;
    }
+  }else if(cb==='coalition_containment'){
+   const reparations=Math.min(120,Math.max(0,g.factions[w.defender].treasury));
+   g.factions[w.defender].treasury-=reparations;
+   g.factions[w.attacker].treasury+=reparations;
   }else if(cb==='subjugation'||cb==='tribute_enforcement'){
    if(g.diplomacy){
     g.diplomacy.tributes??={};

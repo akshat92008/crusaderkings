@@ -415,7 +415,7 @@ export function tickFaithCharter(g,r,land){
  // Emergent heresy checks when faith authority falls low or unrest spikes
  if(land.length&&g.turn>0&&g.turn%12===0){
   g.identity.heresies??={};
-  const lowAuth=i.faithAuthority<45;
+  const lowAuth=i.faithAuthority<45||getMoralAuthority(g,c.faith)<42;
   const target=land.find(p=>!g.identity.heresies[p.id]&&g.civic?.provinces?.[p.id]?.faith===c.faith&&(lowAuth||(p.unrest||0)>=55));
   if(target&&Object.keys(g.identity.heresies).length<12){
    const names={catholic:'Reformed Evangelicals',orthodox:'Old Rite Dissenters',islamic:'Purist Reformers',dharmic:'Heterodox Ascetics',traditional:'Syncretic Revivalists'};
@@ -444,7 +444,7 @@ export function tickFaithCharter(g,r,land){
    if(r===g.player)note(g,r,state(g,r,true),'Widespread heresy ('+Math.round(heresyCount/land.length*100)+'% of provinces) is draining royal legitimacy!');
   }
  }
- // Pillar 5: Sacred Site Control quarterly moral authority & prestige
+ // Pillar 5 & P1.2: Sacred Site Control + quarterly faith legitimacy feedback
  if(g.turn%3===0){
   for(const p of land){
    const site=SACRED_SITES[p.id];
@@ -452,6 +452,10 @@ export function tickFaithCharter(g,r,land){
     adjustMoralAuthority(g,c.faith,1,'Control of '+site.name);
     f.prestige=(f.prestige||0)+2;
    }
+  }
+  const fpi=faithPoliticalImpact(g,r);
+  if(fpi&&fpi.legitimacyQuarterly){
+   f.legitimacy=clamp((f.legitimacy||50)+fpi.legitimacyQuarterly,0,100);
   }
  }
  if(s?.council&&g.turn>=s.council.ends){
@@ -648,4 +652,251 @@ export function religiousLeaguesView(g, r = g.player) {
  if (!rl?.active) return { active: false, catholic: [], protestant: [], memberOf: null };
  const c = rl.catholic?.members || [], p = rl.protestant?.members || [];
  return { active: true, startedYear: rl.startedYear, catholic: [...c], protestant: [...p], memberOf: c.includes(r) ? 'catholic' : p.includes(r) ? 'protestant' : null };
+}
+
+const FAITH_SYSTEM_LABELS = Object.freeze({
+ catholic: 'Papal Curia & Investiture',
+ orthodox: 'Patriarchate & Sacred Synods',
+ islamic: 'Ulama & Sacred Jurisprudence',
+ dharmic: 'Dharma & Monastic Patronage',
+ traditional: 'Ancestral & Ritual Elders'
+});
+
+// P1.2: Pure deterministic read-model translating living faith mechanics into clergy bloc & legitimacy pressure.
+export function faithPoliticalImpact(g, r = g.player) {
+ const c = court(g, r), i = g.identity?.realms?.[r];
+ if (!c || !i) return null;
+ const faith = c.faith;
+ const sys = i.faithSystem?.faith === faith ? i.faithSystem : null;
+ const system = sys?.system || faithTraditionSystem(g, faith);
+ const family = faithFamily(g, faith);
+ const moralAuthority = getMoralAuthority(g, faith);
+ const faithAuthority = Math.round(Number.isFinite(i.faithAuthority) ? i.faithAuthority : 50);
+ const land = Object.values(g.provinces || {}).filter(p => own(g, r, p.id));
+ const heresyProvinces = land.filter(p => g.identity?.heresies?.[p.id]);
+ const heresyCount = heresyProvinces.length;
+ const heresySharePct = land.length ? Math.round((heresyCount / land.length) * 100) : 0;
+ const excommunicated = Boolean(system === 'catholic' && sys?.excommunicated);
+ const coronation = g.deepSystems?.coronations?.[r] || null;
+ const crowned = Boolean(coronation);
+ const school = selectedReligiousSchool(g, r);
+ const curiaSeats = system === 'catholic' ? (sys?.curiaSeats || 1) : 0;
+
+ let favor = 55, favorLabel = 'Institutional Favor';
+ if (system === 'catholic') { favor = sys?.papalFavor ?? 55; favorLabel = 'Papal Favor'; }
+ else if (system === 'orthodox') { favor = sys?.patriarchFavor ?? 60; favorLabel = 'Patriarch Favor'; }
+ else if (system === 'islamic') { favor = sys?.ulamaFavor ?? 60; favorLabel = 'Ulama Favor'; }
+ else if (system === 'dharmic') { favor = sys?.dharma ?? 60; favorLabel = 'Dharma Standing'; }
+ else { favor = sys?.harmony ?? 65; favorLabel = 'Ritual Harmony'; }
+
+ const factors = [];
+ let clergyApprovalDrift = 0;
+ let clergyInfluenceDrift = 0;
+ let legitimacyQuarterly = 0;
+
+ if (excommunicated) {
+  factors.push({ label: 'Excommunicated by Rome', detail: '−1.6 clergy mood/m, −1 legitimacy/qtr, −8% tax, −10% levies', tone: 'neg' });
+  clergyApprovalDrift -= 1.6;
+  clergyInfluenceDrift += 0.2;
+  legitimacyQuarterly -= 1;
+ }
+ if (heresySharePct >= 30) {
+  factors.push({ label: `Widespread heresy (${heresySharePct}% of provinces)`, detail: '−1.2 clergy mood/m, active legitimacy drain', tone: 'neg' });
+  clergyApprovalDrift -= 1.2;
+ } else if (heresyCount > 0) {
+  factors.push({ label: `${heresyCount} heterodox province(s)`, detail: '−0.45 clergy mood/m until reconciled or suppressed', tone: 'warn' });
+  clergyApprovalDrift -= 0.45;
+ }
+ if (moralAuthority >= 75) {
+  factors.push({ label: `High Moral Authority (${moralAuthority})`, detail: '+0.45 clergy mood/m, low heresy risk', tone: 'pos' });
+  clergyApprovalDrift += 0.45;
+  clergyInfluenceDrift += 0.12;
+ } else if (moralAuthority < 42) {
+  factors.push({ label: `Weak Moral Authority (${moralAuthority})`, detail: '−0.7 clergy mood/m, heightened heresy outbreaks', tone: 'neg' });
+  clergyApprovalDrift -= 0.7;
+ }
+ if (favor >= 70) {
+  factors.push({ label: `Strong ${favorLabel} (${favor})`, detail: '+0.4 clergy mood/m, institutional backing', tone: 'pos' });
+  clergyApprovalDrift += 0.4;
+ } else if (favor < 35) {
+  factors.push({ label: `Strained ${favorLabel} (${favor})`, detail: '−0.55 clergy mood/m, reluctant prelates', tone: 'warn' });
+  clergyApprovalDrift -= 0.55;
+ }
+ if (crowned) {
+  const crownType = coronation.type === 'papal' ? 'Papal Coronation' : coronation.type === 'grand' ? 'Grand Coronation' : 'Royal Coronation';
+  factors.push({ label: crownType, detail: '+0.35 clergy mood/m' + (!excommunicated && moralAuthority >= 65 && heresyCount === 0 ? ', +1 legitimacy/qtr' : ''), tone: 'pos' });
+  clergyApprovalDrift += 0.35;
+  if (!excommunicated && moralAuthority >= 65 && heresyCount === 0) legitimacyQuarterly += 1;
+ }
+ if (school) {
+  factors.push({ label: `Doctrine: ${school.name}`, detail: 'Active scholarly tradition strengthens clergy cohesion', tone: 'pos' });
+  clergyApprovalDrift += 0.2;
+  clergyInfluenceDrift += 0.08;
+ }
+ if (system === 'catholic' && sys?.investiture === 'royal') {
+  factors.push({ label: 'Royal Investiture', detail: '+5% crown tax, −0.35 clergy mood/m, curbs clerical autonomy', tone: 'warn' });
+  clergyApprovalDrift -= 0.35;
+  clergyInfluenceDrift -= 0.18;
+ } else if (system === 'orthodox' && sys?.autocephalous) {
+  factors.push({ label: 'Autocephalous Patriarchate', detail: '+4% tax, +0.25 clergy mood/m aligned with the crown', tone: 'pos' });
+  clergyApprovalDrift += 0.25;
+ } else if (system === 'islamic' && sys?.jizyaActive) {
+  factors.push({ label: 'Jizya Protected Charter', detail: '+8% tax & provincial minority acceptance', tone: 'pos' });
+ } else if (system === 'dharmic' && (sys?.monasticEndowments || 0) > 0) {
+  factors.push({ label: `${sys.monasticEndowments} Monastic Endowment(s)`, detail: '+0.25 clergy mood/m, steady merit & dharmic legitimacy', tone: 'pos' });
+  clergyApprovalDrift += 0.25;
+  clergyInfluenceDrift += 0.1;
+ }
+
+ const clergyBloc = g.causalPolitics?.realms?.[r]?.blocs?.clergy || null;
+ const heresyRisk = excommunicated || heresySharePct >= 30 || moralAuthority < 42 || faithAuthority < 45
+  ? 'High'
+  : (heresyCount > 0 || moralAuthority < 55 || faithAuthority < 55 ? 'Elevated' : 'Low');
+
+ const summary = excommunicated
+  ? 'Excommunication fractures clerical loyalty and drains legitimacy.'
+  : heresySharePct >= 30
+   ? `Heresy spans ${heresySharePct}% of the realm, eroding royal authority.`
+   : heresyCount > 0
+    ? `${heresyCount} province(s) harbor heterodox movements awaiting royal response.`
+    : favor >= 70 && moralAuthority >= 65
+     ? `${FAITH_SYSTEM_LABELS[system]} strongly backs the crown.`
+     : `${FAITH_SYSTEM_LABELS[system]} maintains an active balance with the crown.`;
+
+ return {
+  faith,
+  family,
+  system,
+  systemLabel: FAITH_SYSTEM_LABELS[system] || 'Sacred Institutions',
+  moralAuthority,
+  faithAuthority,
+  favor,
+  favorLabel,
+  curiaSeats,
+  heresyCount,
+  heresySharePct,
+  heresyRisk,
+  excommunicated,
+  crowned,
+  coronationType: coronation?.type || null,
+  schoolName: school?.name || null,
+  clergyApproval: clergyBloc ? Math.round(clergyBloc.approval || 0) : null,
+  clergyInfluence: clergyBloc ? Number((clergyBloc.influence || 0).toFixed(1)) : null,
+  clergyApprovalDrift: Number(clamp(clergyApprovalDrift, -2.4, 1.4).toFixed(2)),
+  clergyInfluenceDrift: Number(clamp(clergyInfluenceDrift, -0.35, 0.45).toFixed(2)),
+  legitimacyQuarterly: clamp(legitimacyQuarterly, -2, 1),
+  summary,
+  factors: factors.slice(0, 5)
+ };
+}
+
+// Pure deterministic Great Holy War & Religious Conclave command read-model.
+export function holyWarCommandView(g, r = g.player) {
+ const c = court(g, r), f = g.factions?.[r], i = g.identity?.realms?.[r];
+ if (!c || !f || !i) return null;
+ const sys = ensureSystemData(g, r, c.faith);
+ const system = sys?.system || faithTraditionSystem(g, c.faith);
+ const family = faithFamily(g, c.faith);
+ const head = ruler(g, r);
+ const deep = crusadeSummary(g);
+ const legacyCru = g.identity?.crusade?.ends > g.turn ? g.identity.crusade : null;
+ const legacyJih = g.identity?.jihad?.ends > g.turn ? g.identity.jihad : null;
+ const activeLegacy = system === 'islamic' ? legacyJih : legacyCru;
+ const active = Boolean(deep?.active || activeLegacy);
+
+ const kind = deep?.active
+  ? deep.kind
+  : (system === 'islamic' ? 'Jihad' : system === 'catholic' ? 'Crusade' : 'Sacred Expedition');
+ const targetId = deep?.active ? deep.targetFaction : (activeLegacy?.target || null);
+ const targetName = deep?.active ? (deep.targetLabel || g.factions?.[targetId]?.name || targetId) : (g.factions?.[targetId]?.name || targetId || null);
+ const callerRealm = deep?.active ? deep.callerRealm : (activeLegacy?.caller || null);
+ const callerName = callerRealm ? (g.factions?.[callerRealm]?.name || callerRealm) : null;
+ const endsIn = deep?.active ? deep.endsIn : (activeLegacy ? Math.max(0, (activeLegacy.ends || 0) - g.turn) : 0);
+ const warChest = deep?.active ? (deep.warChest || 0) : (activeLegacy ? 250 : 0);
+ const leaderboard = deep?.active ? (deep.leaderboard || []).slice(0, 4) : [];
+ const playerIdx = leaderboard.findIndex(row => row.realm === r);
+ const playerEntry = playerIdx >= 0 ? leaderboard[playerIdx] : null;
+ const pledged = Boolean(
+  (deep?.active && (deep.participants || []).includes(r)) ||
+  (activeLegacy && (activeLegacy.caller === r || (activeLegacy.participants || []).includes(r)))
+ );
+
+ // Top eligible non-same-family targets for proclaiming a Great Holy War
+ const eligibleTargets = Object.entries(g.factions || {})
+  .filter(([rid, fac]) => {
+   if (!fac || rid === r || rid === 'independent' || fac.rebel) return false;
+   const tf = court(g, rid)?.faith || fac.religion;
+   if (faithFamily(g, tf) === family) return false;
+   return Object.values(g.provinces || {}).some(p => p.owner === rid);
+  })
+  .map(([rid, fac]) => ({
+   id: rid,
+   name: fac.name || rid,
+   faith: court(g, rid)?.faith || fac.religion || 'Foreign Faith',
+   relations: f.relations?.[rid] ?? 0
+  }))
+  .sort((a, b) => a.relations - b.relations || a.id.localeCompare(b.id))
+  .slice(0, 3);
+
+ const canDeclare = !active && eligibleTargets.length > 0 && (f.treasury || 0) >= 200 && (head?.piety || 0) >= 25 && (
+  (system === 'catholic' && (sys?.papalFavor || 0) >= 60) ||
+  (system === 'islamic' && (sys?.ulamaFavor || 0) >= 55) ||
+  (!['catholic', 'islamic'].includes(system) && (i.faithAuthority || 0) >= 60)
+ );
+ const canPledge = Boolean(deep?.active && !pledged && faithFamily(g, deep.callerFaith || c.faith) === family);
+ const canSupply = Boolean(deep?.active && pledged && (f.treasury || 0) >= 120);
+
+ // Religious Conclave & Institutional hierarchy status
+ const cardinals = g.deepSystems?.cardinals || null;
+ const antipope = g.deepSystems?.antipopes?.[r] || null;
+ const seats = cardinals?.seats || [];
+ const ownCardinals = seats.filter(s => s.realm === r).length;
+ let conclaveTitle = 'Sacred Conclave', conclaveStat = '', conclaveDetail = '';
+ if (system === 'catholic') {
+  conclaveTitle = 'College of Cardinals & Papacy';
+  conclaveStat = `${ownCardinals || sys?.curiaSeats || 1} Curia seat(s) · ${antipope?.active ? 'Antipope Active' : (sys?.investiture === 'royal' ? 'Royal Investiture' : 'Papal Investiture')}`;
+  conclaveDetail = antipope?.active
+   ? 'Your Antipope grants domestic excommunication & annulment at the cost of Catholic moral authority.'
+   : `Papal Favor ${sys?.papalFavor ?? 55}/100 · Promote Cardinals to sway Papal elections and Crusades.`;
+ } else if (system === 'orthodox') {
+  conclaveTitle = 'Patriarchate & Autocephalous Synod';
+  conclaveStat = `${sys?.autocephalous ? 'Autocephalous Patriarchate' : 'Ecumenical See'} · Doctrine: ${sys?.synodDoctrine || 'traditional'}`;
+  conclaveDetail = `Patriarch Favor ${sys?.patriarchFavor ?? 60}/100 · Convene Sacred Synods to curb heresy and strengthen unity.`;
+ } else if (system === 'islamic') {
+  conclaveTitle = 'Ulama Council & Sacred Jurisprudence';
+  conclaveStat = `Ulama ${sys?.ulamaFavor ?? 60}/100 · ${sys?.jizyaActive ? 'Jizya Charter Active' : 'Dawa Outreach'}`;
+  conclaveDetail = `${sys?.hajjRulers?.[head?.id] ? 'Ruler completed Hajj · ' : ''}Consult Ulama scholars and issue Fatwas against rivals.`;
+ } else if (system === 'dharmic') {
+  conclaveTitle = 'Matha, Sangha & Dharma Order';
+  conclaveStat = `Dharma ${sys?.dharma ?? 60}/100 · Merit ${sys?.merit ?? 20} · ${sys?.monasticEndowments || 0} Endowment(s)`;
+  conclaveDetail = `Patronized school: ${sys?.sectPatronage || 'syncretic'} · Endow monastic centers for research and dharmic legitimacy.`;
+ } else {
+  conclaveTitle = 'Sacred Elders & Ancestral Council';
+  conclaveStat = `Harmony ${sys?.harmony ?? 65}/100 · ${sys?.sacredGroves || 0} Sacred Site(s)`;
+  conclaveDetail = `Ancestral Veneration ${sys?.ancestralVeneration ?? 60}/100 · Hold seasonal festivals and elder councils.`;
+ }
+
+ return {
+  active,
+  deepActive: Boolean(deep?.active),
+  kind,
+  system,
+  family,
+  targetId,
+  targetName,
+  callerRealm,
+  callerName,
+  endsIn,
+  warChest,
+  pledged,
+  playerRank: playerIdx >= 0 ? playerIdx + 1 : null,
+  playerSharePct: playerEntry?.sharePct || 0,
+  playerContribution: playerEntry?.contribution || 0,
+  leaderboard,
+  eligibleTargets,
+  canDeclare,
+  canPledge,
+  canSupply,
+  conclave: { title: conclaveTitle, stat: conclaveStat, detail: conclaveDetail, ownCardinals, antipopeActive: Boolean(antipope?.active) }
+ };
 }

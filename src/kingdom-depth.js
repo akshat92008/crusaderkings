@@ -28,6 +28,7 @@ import {initHeirEducation,tickHeirEducation} from './heir-education.js';
 import {initTradeRoutes,tickTradeRoutes} from './trade-routes.js';
 import {homeFarmProfile,homeProjectQuote,homeRealm,tickCapitalEvents} from './hometown.js';
 import {tickChaosEvents} from './chaos-events.js';
+import {tickNarrativeDrama} from './narrative-drama.js';
 import {initStrategy,tickStrategy,strategicPlan,temperament} from './strategic-ai.js';
 import {controller,initCampaignWar,tickCampaignWar} from './campaign-war.js';
 import {embarked,initNaval,tickNaval,portBlocked} from './naval-systems.js';
@@ -44,6 +45,7 @@ import {initConflict,tickConflict} from './political-conflict.js';
 import {militaryDoctrine} from './military-doctrines.js';
 import {initPolitics,tickPolitics,marryRealm,removePoliticalCharacter} from './dynastic-politics.js';
 import {planEnemyInvasion,progressEnemyInvasions} from './invasions.js';
+import {initHegemonAI,tickHegemonRivalAI,playerHegemonProfile} from './hegemon-rival-ai.js';
 import {applyCrossSystemChoice} from './ck2-deep-systems.js';
 export const VICTORY_YEAR=1500;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -389,7 +391,7 @@ function recruitForCampaign(g,realm,holdings,armies,plan,reserve,forecast,urgent
  const occupied=new Set(native.filter(a=>size(a)>0).map(a=>a.province));
  const busy=new Set(native.filter(a=>invasionReserved(g,a.id)).map(a=>a.province));
  const available=holdings.filter(p=>!busy.has(p.id)&&(armySize===0||p.unrest<82));
- const maxArmies=Math.min(3,1+Math.floor(holdings.length/3));
+ const maxArmies=Math.min(6,1+Math.floor(holdings.length/3)+(g.kingdom?.difficulty==='ruthless'?1:0));
  let slots=maxArmies-native.filter(a=>size(a)>0).length;
  const canRaiseNew=slots>0;
  const candidates=(canRaiseNew?available:available.filter(p=>occupied.has(p.id))).sort((a,b)=>
@@ -433,14 +435,15 @@ function fundCompetitivePlan(g,world,realm,land,all,plan,forecast,atWar,provMap,
  const staged=plan?.opening?.staging;
  const native=all.filter(a=>!a.contingent&&size(a)>0);
  const troops=native.reduce((n,a)=>n+size(a),0);
- const maxArmies=Math.min(3,1+Math.floor(land.length/3));
+ const isRuthless=g.kingdom?.difficulty==='ruthless';
+ const maxArmies=Math.min(6,1+Math.floor(land.length/3)+(isRuthless?1:0));
  const strategicNeed=plan?.opening?.reinforcements||0;
  const opposing=plan?.fronts?.[0]?.enemyPower||0;
  const population=land.reduce((n,p)=>n+p.population,0);
- const territorialForce=Math.max(185,land.length*65,100+population*.30);
- const fundedExpansion=(goal==='conquer'||goal==='defend'||atWar)?Math.min(territorialForce*.55,Math.max(0,forecast.balance-25)*2.5):0;
+ const territorialForce=Math.max(isRuthless?220:185,land.length*(isRuthless?78:65),100+population*(isRuthless?.36:.30));
+ const fundedExpansion=(goal==='conquer'||goal==='defend'||atWar)?Math.min(territorialForce*(isRuthless?.75:.55),Math.max(0,forecast.balance-20)*(isRuthless?3.2:2.5)):0;
  const desired=Math.max(territorialForce+fundedExpansion,strategicNeed+troops,
-  Math.min(Math.max(territorialForce*1.8,380),opposing*(goal==='defend'?.9:1.13)));
+  Math.min(Math.max(territorialForce*(isRuthless?2.2:1.8),isRuthless?520:380),opposing*(goal==='defend'?.95:1.18)));
  const urgent=atWar||goal==='conquer'||goal==='defend';
  const state={
   gold:f.treasury,food:f.food,goldFlow:forecast.balance,foodFlow:forecast.foodDelta,
@@ -713,10 +716,10 @@ function aiMonthly(g,world,fiscal){
   }
   if(g.turn%12===3&&!atWar&&!depleted&&forecast.balance>=0)
    openNeighborMarket(g,realm,land,provsByOwner,provMap,reserve);
-  const competitive=g.kingdom?.difficulty==='hard';
+  const competitive=['hard','ruthless'].includes(g.kingdom?.difficulty);
   if(competitive){
    const first=fundCompetitivePlan(g,world,realm,land,all,plan,forecast,atWar,provMap,provsByOwner);
-   if(first&&(urgent||forecast.balance>=30)&&nation.treasury>=460){
+   if(first&&(urgent||forecast.balance>=25)&&nation.treasury>=(g.kingdom?.difficulty==='ruthless'?340:460)){
     const revised={...forecast,
      balance:forecast.balance+(first.delay?0:first.goldFlow),
      foodDelta:forecast.foodDelta+(first.delay?0:first.foodFlow)};
@@ -774,12 +777,18 @@ export function advanceKingdomSystems(g,world,fiscal,recordChange=()=>{}){
  recordChange('Campaign and fleets');
  tickChronicles(g,world);tickStoryFlags(g);tickHeirEducation(g);tickAgency(g);tickFeudal(g,world);tickIdentity(g,world);tickIntrigue(g,world,removePoliticalCharacter);tickInstitutions(g);tickDiplomacy(g,world);
  recordChange('Court and diplomacy');
- tickLiving(g,world,removePoliticalCharacter);tickExpanded(g,world);tickCapitalEvents(g,world);tickChaosEvents(g,world);tickLandless(g,world);tickPersonalUnions(g);reconcileCareer(g);
+ tickLiving(g,world,removePoliticalCharacter);tickExpanded(g,world);tickCapitalEvents(g,world);tickChaosEvents(g,world);tickNarrativeDrama(g,world);tickLandless(g,world);tickPersonalUnions(g);reconcileCareer(g);
+ initHegemonAI(g);
+ tickHegemonRivalAI(g,world,fiscal);
  const incoming=progressEnemyInvasions(g,world);
  if(incoming?.status==='ready'&&incoming.readyTurn===g.turn)
   log(g,'THE ENEMY HAS ARRIVED: '+g.factions[incoming.by].name+' is attacking '+incoming.province+'. Defend your settlement!');
- const threat=planEnemyInvasion(g,world,fiscal);
- if(threat)log(g,'INVASION WARNING: '+g.factions[threat.by].name+' has mobilized against '+threat.province+' after identifying '+threat.reason+'. Approximately '+threat.eta+' months to prepare.'+(threat.motive?' '+threat.motive+'.':''));
+ const maxFronts=Math.max(1,playerHegemonProfile(g,world,g.player).maxSimultaneousThreats||1);
+ for(let slot=0;slot<maxFronts;slot++){
+  const threat=planEnemyInvasion(g,world,fiscal);
+  if(!threat)break;
+  log(g,'INVASION WARNING: '+g.factions[threat.by].name+' has mobilized against '+threat.province+' after identifying '+threat.reason+'. Approximately '+threat.eta+' months to prepare.'+(threat.motive?' '+threat.motive+'.':''));
+ }
  if(g.turn%9===0&&!g.kingdom.pendingEvent){
   const event=choose(EVENTS,hash(g.seed+g.turn+g.kingdom.eventsResolved));
   g.kingdom.pendingEvent={id:event.id,created:g.turn};

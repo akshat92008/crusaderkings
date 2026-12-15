@@ -6,6 +6,7 @@
 
 import { capitalCausalProfile } from './causal-economy.js';
 import { recordCausalEvent } from './causal-chronicle.js';
+import { faithPoliticalImpact } from './faith-institutions.js';
 
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const num = n => (Number.isFinite(n) ? n : 0);
@@ -264,6 +265,20 @@ export function tickCausalPolitics(g, world = null) {
     }
     if (eras.has('chartered_finance')) {
       r.blocs.merchants.influence += 0.28;
+    }
+
+    // P1.2: Living Religion & Clergy Politics directly drive clergy bloc mood and sway
+    const faithImpact = faithPoliticalImpact(g, rid);
+    if (faithImpact) {
+      if (faithImpact.clergyApprovalDrift) {
+        r.blocs.clergy.approval = clamp(r.blocs.clergy.approval + faithImpact.clergyApprovalDrift, -100, 100);
+      }
+      if (faithImpact.clergyInfluenceDrift) {
+        r.blocs.clergy.influence = clamp(r.blocs.clergy.influence + faithImpact.clergyInfluenceDrift, 5, 65);
+      }
+      if (faithImpact.excommunicated) {
+        r.blocs.nobility.approval = clamp(r.blocs.nobility.approval - 0.6, -100, 100);
+      }
     }
 
     // Gentle mean reversion toward neutral-positive during stable peace

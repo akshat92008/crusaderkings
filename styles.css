@@ -363,3 +363,296 @@ dialog.reign-review{color:#eedeb8;background:linear-gradient(165deg,#263844,#101
 .deccan p { line-height: 1.5; margin: 8px 0; }
 .deccan .v2-button { display: block; width: 100%; height: auto; min-height: 44px; margin: 6px 0; white-space: normal; text-align: left; }
 .deccan button:focus-visible { outline: 3px solid #f9dc89; outline-offset: 2px; }
+
+/* P0.4 Explainable Character Dossier — royal cartographer slate & burnished gold ledger */
+.character-dossier{margin:12px 0;padding:12px;border:1px solid rgba(204,171,112,.38);background:linear-gradient(165deg,#132629,#0c1a1d);box-shadow:inset 0 1px rgba(243,214,155,.12)}
+.dossier-header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--line);margin-bottom:10px}
+.dossier-eyebrow{font-size:9px;letter-spacing:1.8px;color:var(--gold);font-weight:700;margin-bottom:3px}
+.dossier-header h3{font-size:15px;color:var(--goldlight);line-height:1.25}
+.dossier-stamps{display:flex;flex-wrap:wrap;gap:4px}
+.dossier-stamp{display:inline-block;font-size:9px;letter-spacing:.7px;text-transform:uppercase;padding:3px 7px;border:1px solid rgba(204,171,112,.4);background:#1a3032;color:#ecd7aa;font-weight:700}
+.dossier-stamp.tone-pos{border-color:rgba(137,198,167,.55);color:#b2e3c8;background:#163029}
+.dossier-stamp.tone-neg{border-color:rgba(216,138,120,.55);color:#f2beb1;background:#321d1c}
+.dossier-stamp.tone-neutral{border-color:rgba(204,171,112,.45);color:#e9d6ad;background:#242d26}
+.dossier-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px}
+.dossier-card{border:1px solid var(--line);background:#122326;padding:10px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.dossier-card-wide{margin-top:8px}
+.dossier-card h4{margin:0;font-family:Cinzel,Georgia,serif;font-size:11px;letter-spacing:1.1px;color:var(--gold);text-transform:uppercase;border-bottom:1px solid rgba(211,188,140,.14);padding-bottom:5px}
+.character-dossier .muted,.character-dossier .smallnote{color:#b9cac5!important}
+.dossier-lead{font-size:12px;color:var(--ink);line-height:1.4}
+.dossier-lead .muted{color:#c9d6cf!important}
+.dossier-arc{margin-top:4px;padding-top:6px;border-top:1px dashed rgba(211,188,140,.2)}
+.dossier-arc-head{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;color:var(--ink);margin-bottom:6px}
+.dossier-arc-steps{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;margin-bottom:4px}
+.dossier-arc-steps span{font-size:8px;letter-spacing:.3px;text-align:center;padding:4px 2px;border:1px solid rgba(211,188,140,.18);background:#0c191b;color:#aabdb7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dossier-arc-steps span.done{background:#1c352d;border-color:rgba(137,198,167,.45);color:#b2e3c8}
+.dossier-arc-steps span.active{background:#473a24;border-color:var(--goldlight);color:var(--goldlight);font-weight:700}
+.dossier-stance-head{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+.dossier-score{font-family:Cinzel,Georgia,serif;font-size:13px;font-weight:700}
+.dossier-score.tone-pos{color:var(--positive)}
+.dossier-score.tone-neutral{color:var(--goldlight)}
+.dossier-score.tone-warn{color:#e6b475}
+.dossier-score.tone-neg{color:var(--negative)}
+.dossier-factor-list,.dossier-list,.dossier-sublist,.dossier-forecast-list{display:flex;flex-direction:column;gap:4px}
+.dossier-factor-row,.dossier-list-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:11px;line-height:1.35;padding:3px 0;border-bottom:1px solid rgba(255,255,255,.04)}
+.dossier-factor-row:last-child,.dossier-list-row:last-child{border-bottom:0}
+.dossier-list-row small{color:#b9cac5;font-size:10px;text-align:right}
+.dossier-kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.dossier-kv>div{background:#0d1c1f;border:1px solid rgba(211,188,140,.14);padding:5px 7px}
+.dossier-kv span{display:block;font-size:9px;letter-spacing:.6px;color:#b9cac5;text-transform:uppercase}
+.dossier-kv b{font-family:Cinzel,Georgia,serif;font-size:12px;color:var(--ink)}
+.dossier-threat,.dossier-plan{padding:5px 7px;background:#0d1c1f;border-left:2px solid var(--gold);font-size:11px;line-height:1.35}
+.dossier-threat{border-left-color:var(--negative)}
+.dossier-threat b,.dossier-plan b{display:block;color:var(--ink);font-size:11px}
+.dossier-threat small,.dossier-plan small{color:#bfd0cb;font-size:10px;margin-top:2px}
+.dossier-forecast{padding:6px 8px;background:#0d1c1f;border-left:3px solid var(--gold);font-size:11px;line-height:1.4}
+.dossier-forecast.tone-pos{border-left-color:var(--positive)}
+.dossier-forecast.tone-warn{border-left-color:#e6b475}
+.dossier-forecast.tone-neg{border-left-color:var(--negative)}
+.dossier-forecast b{display:block;color:var(--goldlight);font-size:11px}
+.dossier-forecast small{color:#d5e0dc;font-size:10.5px;margin-top:2px}
+.dossier-fallout-note{color:#f0c2ab!important;border-left:2px solid #d88a78;padding-left:7px;margin-top:4px}
+/* P1 Ledgers: Faith Politics, Government Institutions, Intrigue Hooks & Emergent Previews */
+.p1-ledger{margin:8px 0 10px;border:1px solid var(--line);background:linear-gradient(180deg,#162a2d 0%,#101f22 100%);padding:11px;display:flex;flex-direction:column;gap:8px}
+.p1-ledger .smallnote{color:#c0d1cc!important}
+.p1-ledger-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;padding-bottom:7px;border-bottom:1px solid rgba(211,188,140,.22)}
+.p1-ledger-head h3{margin:0;font-family:Cinzel,Georgia,serif;font-size:13.5px;color:var(--goldlight);line-height:1.25}
+.p1-kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.p1-kv>div{background:#0c191c;border:1px solid rgba(211,188,140,.16);padding:6px 8px}
+.p1-kv span{display:block;font-size:9px;letter-spacing:.7px;color:#b4c6c1;text-transform:uppercase;margin-bottom:2px}
+.p1-kv b{font-family:Cinzel,Georgia,serif;font-size:12px;color:var(--ink);font-variant-numeric:tabular-nums}
+.p1-pillars{display:grid;grid-template-columns:1fr;gap:5px}
+.p1-pillars>div{background:#0e1d20;border:1px solid rgba(211,188,140,.14);padding:7px 8px}
+.p1-pillars span{display:block;font-size:9px;letter-spacing:.8px;color:var(--gold);text-transform:uppercase;margin-bottom:2px}
+.p1-pillars b{display:block;font-size:11px;color:#e4ece9;font-weight:600;line-height:1.35}
+.p1-factor-list{display:flex;flex-direction:column;gap:4px}
+.p1-factor-row{background:#0c191c;border:1px solid rgba(211,188,140,.14);border-left:3px solid var(--gold);padding:5px 8px;font-size:11px;line-height:1.35}
+.p1-factor-row.tone-pos{border-left-color:var(--positive)}
+.p1-factor-row.tone-warn{border-left-color:#e6b475}
+.p1-factor-row.tone-neg{border-left-color:var(--negative)}
+.p1-factor-row b{display:block;color:var(--goldlight);font-size:11px}
+.p1-factor-row small{display:block;color:#c0d1cc;font-size:10px;margin-top:1px}
+.p1-sig-actions{display:flex;flex-direction:column;gap:4px;padding-top:6px;border-top:1px dashed rgba(211,188,140,.2)}
+.p1-hook-bar{margin-bottom:9px;padding:8px 10px;background:#1a2422;border:1px solid rgba(204,171,112,.45);display:flex;flex-direction:column;gap:6px}
+.p1-hook-bar-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.p1-hook-bar-head b{font-family:Cinzel,Georgia,serif;font-size:12px;color:var(--goldlight)}
+.p1-hook-bar-head small{color:#c9d8d3;font-size:10.5px}
+.p1-hook-actions{display:flex;flex-wrap:wrap;gap:5px}
+.p1-hook-actions .rowbtn{width:auto;flex:1 1 auto;margin:0;padding:5px 8px;font-size:11px}
+.p1-marriage-preview{color:#c7d7d2!important;background:#0d1c1f;border:1px solid rgba(211,188,140,.16);padding:6px 8px;margin:5px 0 7px;line-height:1.45}
+.p1-cast-row{font-size:11px;color:#c7d7d2;margin:4px 0 6px;padding:4px 7px;background:#0d1c1f;border:1px solid rgba(211,188,140,.16)}
+.p1-cast-row span{color:var(--gold);text-transform:uppercase;font-size:9px;letter-spacing:.7px;margin-right:4px}
+.p1-choice-preview{color:#c0d1cc!important;margin:-2px 0 7px;padding-left:6px;border-left:2px solid rgba(204,171,112,.35)}.p1-subgame-box,.p1-contract-box{margin:6px 0;padding:8px 9px;background:#0d1c1f;border:1px solid rgba(211,188,140,.22);display:flex;flex-direction:column;gap:5px}.p1-subgame-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}.p1-subgame-head b{font-family:Cinzel,Georgia,serif;font-size:11.5px;color:var(--goldlight)}.p1-subgame-head small{font-size:10px;color:#b4c6c1}.p1-meter-wrap{display:flex;flex-direction:column;gap:3px}.p1-meter-labels{display:flex;justify-content:space-between;font-size:10px;color:#c9d8d3}.p1-plot-breakdown{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 6px}.p1-plot-breakdown span{font-size:10px;padding:2px 6px;background:#0c191c;border:1px solid rgba(211,188,140,.2);color:#d0ddd9}.p1-plot-breakdown span.pos{border-color:rgba(137,198,167,.5);color:#b2e3c8}.p1-plot-breakdown span.neg{border-color:rgba(216,138,120,.5);color:#f2beb1}.p1-prior-memory{font-size:10.5px;color:#e8d7b1;background:#1a292b;border-left:3px solid var(--gold);padding:5px 8px;margin:4px 0 6px}.p1-alert-ledger{border-color:rgba(216,138,120,.55);background:linear-gradient(180deg,#2a1b1d 0%,#171316 100%)}.p1-contract-box .p1-hook-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.p1-contract-box .p1-hook-actions .rowbtn{width:100%;justify-content:flex-start}.p1-contract-box .rowbtn.active{border-color:var(--goldlight);background:#283c36;color:var(--goldlight)}
+/* P2 Deep Systems: District Patrons, Personal Creditors, Army Devotion & Coalition Threat */
+.p2-district-grid{display:grid;grid-template-columns:1fr;gap:8px;margin-top:8px}
+.p2-district-item{background:#0e1e21;border:1px solid rgba(211,188,140,.28);padding:9px 11px;display:flex;flex-direction:column;gap:6px;color:#e6eee9}
+.p2-district-item.warn{border-color:rgba(216,138,120,.65);background:#22181a}
+.p2-district-item .ht-note{color:#c9d8d3!important;margin:0}
+.p2-district-item .ht-work-pill{font-size:10.5px;padding:2px 7px;border-radius:3px;font-weight:600}
+.p2-district-item .ht-work-pill.neutral{background:#183034;color:#e3ede9;border:1px solid rgba(211,188,140,.32)}
+.p2-district-item .ht-work-pill.pos{background:#19382b;color:#b8efd1;border:1px solid rgba(110,181,104,.45)}
+.p2-district-item .ht-work-pill.neg{background:#3a1d20;color:#f7c5ba;border:1px solid rgba(216,138,120,.5)}
+.p2-district-head{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+.p2-district-head strong{font-family:Cinzel,Georgia,serif;font-size:12px;color:var(--goldlight)}
+.p2-district-patron{font-size:11.5px;color:#edf3f0;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.p2-district-patron small{color:#c4d4cf}
+.p2-siege-loss-box{margin-top:3px;padding:6px 8px;background:#2a1719;border-left:3px solid var(--negative);display:flex;flex-direction:column;gap:5px}
+.p2-siege-loss-box small{color:#f3cbc0;font-size:10.5px;line-height:1.35}
+.p2-grant-details{margin-top:2px}
+.p2-grant-details summary{color:#e6d5ad;font-size:11.5px}
+.p2-grant-row{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.p2-patron-select{width:100%;padding:5px 7px;background:#0b171a;color:#e6eee9;border:1px solid rgba(211,188,140,.35);font-size:11.5px}
+.p2-creditor-card{margin:8px 0;padding:10px;background:linear-gradient(180deg,#162a2d 0%,#0f1d20 100%);border:1px solid rgba(211,188,140,.32);display:flex;flex-direction:column;gap:6px}
+.p2-devotion-box{margin:7px 0 8px;padding:8px 9px;background:#0d1c1f;border:1px solid rgba(211,188,140,.28);display:flex;flex-direction:column;gap:5px}
+.p2-devotion-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:11.5px;color:var(--goldlight);font-family:Cinzel,Georgia,serif}
+.p2-devotion-bar{height:7px;background:#071012;border:1px solid rgba(211,188,140,.22);overflow:hidden}
+.p2-devotion-bar i{display:block;height:100%;background:linear-gradient(90deg,#8b6f3d 0%,#e0c182 100%)}
+.p2-coalition-ledger{margin-top:10px}
+
+/* Illuminated Chancery Drama Chamber & Royal Drama Hall */
+body.ui-v2 #event-modal .drama-chamber-card,.drama-chamber-card{width:min(860px,96vw);max-height:calc(100dvh - 24px);padding:13px 20px;gap:7px;display:grid}
+body.ui-v2 #event-modal .drama-chamber-card .event-modal-head{padding-bottom:5px;margin:0}
+.drama-kicker{font-family:Cinzel,Georgia,serif;font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#7a2016}
+.drama-banner{position:relative;display:grid;gap:5px}
+body.ui-v2 #event-modal .drama-chamber-card .drama-banner .event-illustration,
+body.ui-v2 #event-modal .drama-chamber-card .drama-banner .event-art,
+body.ui-v2 #event-modal .drama-chamber-card .drama-banner img,
+.drama-banner .event-art,.drama-banner img,.drama-banner .event-illustration{width:100%;max-height:122px !important;margin:0 !important;object-fit:cover;border:1px solid rgba(90,71,56,.45);border-radius:4px}
+.drama-act-track{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:4px 10px;background:rgba(54,38,22,.08);border:1px solid rgba(90,71,56,.28);border-radius:3px;font-size:11px;font-family:Cinzel,Georgia,serif;letter-spacing:.4px}
+.drama-act-step{color:#6a5743}
+.drama-act-step.done{color:#1b5d38;font-weight:600}
+.drama-act-step.current{color:#7a2016;font-weight:700}
+.drama-act-sep{color:#968167}
+.drama-stage{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.drama-fighter{display:flex;align-items:center;gap:9px;padding:7px 10px;background:linear-gradient(160deg,#1a2627 0%,#111b1d 100%);border:1px solid #9c7d47;border-radius:4px;color:#f5ead2}
+.drama-fighter .portrait-mark{width:42px;height:46px;flex:none}
+.drama-fighter-meta{min-width:0;flex:1;display:grid;gap:1px}
+.drama-role-label{font-size:9px;letter-spacing:.9px;text-transform:uppercase;color:#e0bc79;font-weight:700}
+.drama-fighter-meta strong{font-family:Cinzel,Georgia,serif;font-size:12.5px;color:#faf0d7;line-height:1.2}
+.drama-traits-line{font-size:10.5px;color:#c9d8d3;line-height:1.25}
+.drama-stress-row{margin-top:2px;display:grid;gap:2px}
+.drama-stress-row span{font-size:10px;color:#e3ece9;font-variant-numeric:tabular-nums}
+.drama-stress-bar{height:5px;background:#071012;border:1px solid rgba(211,188,140,.28);overflow:hidden;border-radius:2px}
+.drama-stress-bar i{display:block;height:100%;transition:width .25s ease}
+.drama-stress-bar.tone-pos i{background:linear-gradient(90deg,#4c8e6c,#86cca6)}
+.drama-stress-bar.tone-neutral i{background:linear-gradient(90deg,#9b804e,#e3c382)}
+.drama-stress-bar.tone-warn i{background:linear-gradient(90deg,#c5843e,#e9b86b)}
+.drama-stress-bar.tone-danger i{background:linear-gradient(90deg,#a6423a,#e37c6d)}
+.drama-opinion-line{margin-top:2px;font-size:10.5px;font-variant-numeric:tabular-nums}
+.drama-opinion-line.tone-pos{color:#9fe0b9}
+.drama-opinion-line.tone-neutral{color:#d3e0dc}
+.drama-opinion-line.tone-neg{color:#f5b4a5}
+body.ui-v2 #event-modal .drama-chamber-card h2#event-modal-title,.drama-title{font-family:Cinzel,Georgia,serif;font-size:20px;color:#1e140c;line-height:1.18;margin:1px 0 0 !important}
+.drama-prior-quote{padding:5px 9px;background:rgba(122,32,22,.07);border:1px solid rgba(122,32,22,.28);border-radius:3px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.drama-prior-quote span{font-size:9.5px;letter-spacing:.9px;text-transform:uppercase;color:#7a2016;font-weight:700}
+.drama-prior-quote strong{font-size:11.5px;color:#2c1a0e;font-weight:600;font-style:italic}
+body.ui-v2 #event-modal .drama-chamber-card .drama-body,.drama-body{font-size:13.5px;line-height:1.48;color:#241910;max-width:none;margin:0 !important;padding:0;background:transparent;border:none;box-shadow:none}
+.drama-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:1px}
+.drama-choices>.drama-choice-card:last-child:nth-child(odd){grid-column:1/-1}
+.drama-choice-card{width:100%;text-align:left;padding:8px 11px;background:linear-gradient(180deg,#fcf4e1 0%,#ebd8b3 100%);border:1px solid #967540;border-radius:4px;color:#1f150c;display:grid;gap:3px;align-content:start;cursor:pointer;transition:border-color .16s ease,background .16s ease,box-shadow .16s ease}
+.drama-choice-card:hover:not(:disabled),.drama-choice-card:focus-visible:not(:disabled){background:linear-gradient(180deg,#fff9eb 0%,#f3e2be 100%);border-color:#7a2016;box-shadow:0 3px 10px rgba(45,28,12,.16);outline:none}
+.drama-choice-card:disabled{opacity:.58;cursor:not-allowed}
+.drama-choice-card.signature{background:linear-gradient(180deg,#fff6d6 0%,#ebd08a 100%);border:1.5px solid #9b6e16;box-shadow:inset 0 0 0 1px rgba(255,255,255,.45)}
+.drama-choice-card.signature:hover:not(:disabled){background:linear-gradient(180deg,#fffae3 0%,#f2da9a 100%);border-color:#7a2016}
+.drama-sig-kicker{font-family:Cinzel,Georgia,serif;font-size:9px;font-weight:700;letter-spacing:.9px;text-transform:uppercase;color:#7a4e06}
+.drama-choice-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.drama-choice-head b{font-size:12.5px;color:#1b120a;line-height:1.25}
+.drama-choice-cost{font-size:11px;font-weight:700;color:#8c1f16;font-variant-numeric:tabular-nums;white-space:nowrap}
+.drama-choice-flavor{font-size:11px;color:#4a3b2c;font-style:italic;line-height:1.32}
+.drama-resonance{font-size:11px;font-weight:700;line-height:1.26;font-variant-numeric:tabular-nums}
+.drama-resonance.tone-aligned{color:#155c35}
+.drama-resonance.tone-clashing{color:#8c1f16}
+.drama-resonance.tone-neutral{color:#524436}
+.drama-choice-effects{font-size:10.5px;color:#382b1e;line-height:1.3;font-variant-numeric:tabular-nums}
+.drama-choice-blocked{font-size:10.5px;color:#8c1f16;font-weight:600}
+body.ui-v2 #event-modal .drama-chamber-card .event-modal-foot{margin-top:0 !important;padding-top:5px;border-top:1px solid rgba(90,71,56,.25);color:#4f3e2d}
+
+/* Stories Tab — Royal Drama & Sovereign Psychology Hall */
+.drama-hall{display:grid;gap:10px;background:linear-gradient(180deg,#142528 0%,#0d1b1e 100%);border:1px solid rgba(208,176,114,.42);padding:12px}
+.drama-hall-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.drama-hall-sovereign{display:block;font-family:Cinzel,Georgia,serif;font-size:14px;color:#f5e5be;line-height:1.3}
+.drama-epithet-inline{font-family:Cinzel,Georgia,serif;font-size:12px;color:#e8c47a;font-weight:600;font-style:italic}
+.drama-epithet-note{color:#d7c69f!important;margin-top:-4px}
+.drama-stress-block{display:grid;gap:5px;padding:8px 10px;background:#0a1619;border:1px solid rgba(211,188,140,.2);border-radius:3px}
+.drama-stress-labels{display:flex;justify-content:space-between;align-items:baseline;font-size:11.5px;color:#d9e5e1;font-variant-numeric:tabular-nums}
+.drama-stress-labels b{color:#f5e5be;font-family:Cinzel,Georgia,serif;font-size:11.5px}
+.drama-convene-btn{width:100%;min-height:40px;font-weight:700;letter-spacing:.6px}
+body.ui-v2 #management-panel .drama-hall .drama-convene-btn:disabled{background:#18272b !important;color:#dfd0ae !important;border:1px solid rgba(208,176,114,.34) !important;opacity:1}
+.drama-active-box{display:grid;gap:7px;padding:10px;background:#102024;border:1px solid rgba(208,176,114,.32);border-radius:3px}
+.drama-active-kicker{font-family:Cinzel,Georgia,serif;font-size:10px;font-weight:700;letter-spacing:1.1px;color:#e6c98c}
+.drama-active-box h3{margin:0;font-size:15px;color:#f6e8c5}
+.drama-inline-choices{display:grid;gap:6px}
+.drama-inline-btn{display:grid;gap:2px;text-align:left;padding:8px 10px}
+.drama-inline-btn.signature{border-color:#e4be73;background:#2a261a}
+.drama-inline-btn small{display:block;font-size:10.5px;color:#c2d4ce;font-weight:400}
+.drama-queued-note{padding:8px 10px;background:#112225;border:1px solid rgba(208,176,114,.28);font-size:11.5px;color:#e3ece9;line-height:1.45}
+.drama-echoes-box{display:grid;gap:5px;padding-top:6px;border-top:1px solid rgba(211,188,140,.18)}
+.drama-subhead{font-family:Cinzel,Georgia,serif;font-size:10px;letter-spacing:1px;color:#cfa96a}
+.drama-echo-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:11.5px;color:#e5ece8}
+.drama-echo-row small{color:#b7cac4;font-variant-numeric:tabular-nums;white-space:nowrap}
+body.ui-v2 #management-panel .drama-hall details.drama-chronicle-details,
+body.ui-v2 #management-panel .drama-hall details.drama-audio-details,
+body.ui-v2 #management-panel .drama-hall details.drama-progress-details,
+.drama-chronicle-details,
+.drama-audio-details,
+.drama-progress-details{background:#0b171a !important;background-image:none !important;border:1px solid rgba(208,176,114,.32) !important;border-radius:3px;padding:8px 10px !important;color:#e5efe9 !important;box-shadow:none !important}
+body.ui-v2 #management-panel .drama-hall details.drama-chronicle-details > summary,
+body.ui-v2 #management-panel .drama-hall details.drama-audio-details > summary,
+body.ui-v2 #management-panel .drama-hall details.drama-progress-details > summary,
+.drama-chronicle-details > summary,
+.drama-audio-details > summary,
+.drama-progress-details > summary{background:transparent !important;background-image:none !important;border:none !important;padding:2px 0 !important;margin:0 !important;font-family:Cinzel,Georgia,serif;font-size:11.5px;color:#f3e1b4 !important;cursor:pointer;letter-spacing:.25px}
+body.ui-v2 #management-panel .drama-hall details.drama-audio-details .smallnote,
+body.ui-v2 #management-panel .drama-hall details.drama-chronicle-details .smallnote,
+body.ui-v2 #management-panel .drama-hall details.drama-progress-details .smallnote,
+.drama-audio-details .smallnote{margin-top:6px;color:#d6e5e0 !important;line-height:1.45}
+.drama-era-box,.drama-progress-active{display:grid;gap:5px;padding:8px 10px;background:#0a1619;border:1px solid rgba(208,176,114,.28);border-radius:3px}
+.drama-era-box .smallnote{color:#d3e2dd!important;line-height:1.4}
+.drama-progress-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px}
+body.ui-v2 #management-panel .drama-progress-btn,
+.drama-progress-btn{display:flex !important;flex-direction:column !important;align-items:flex-start !important;justify-content:center !important;gap:3px !important;text-align:left !important;padding:8px 10px !important;min-height:48px !important;width:100%}
+body.ui-v2 #management-panel .drama-progress-btn::before,
+.drama-progress-btn::before{content:none !important;display:none !important}
+.drama-progress-btn b{font-size:11.5px;color:#f5e6c4;line-height:1.25;white-space:normal}
+.drama-progress-btn small{font-size:10.5px;color:#c7d9d3;font-variant-numeric:tabular-nums;white-space:nowrap}
+.drama-progress-route{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px;color:#cfe0da}
+.drama-route-stop.done{color:#9ce0b9;font-weight:600}
+.drama-route-stop.current{color:#f4d58d;font-weight:700}
+.drama-route-sep{color:#8aa09a}
+.drama-feuds-box{display:grid;gap:6px;padding-top:6px;border-top:1px solid rgba(211,188,140,.2)}
+.drama-feud-item{display:grid;gap:5px;padding:7px 9px;background:#0b171a;border:1px solid rgba(184,78,60,.42);border-radius:3px}
+.drama-feud-item.status-truce{border-color:rgba(122,190,148,.38)}
+.drama-feud-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:2px}
+.drama-feud-actions .rowbtn{min-height:32px;padding:4px 7px;font-size:11px;text-align:center}
+.drama-chronicle-list{display:grid;gap:6px;margin-top:7px}
+.drama-chronicle-item{padding:7px 9px;background:#102126;border:1px solid rgba(211,188,140,.22);border-radius:3px}
+.drama-chronicle-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:11.5px;color:#f3e4c3}
+.drama-chronicle-top span{font-size:10.5px;color:#c9dbd5;font-variant-numeric:tabular-nums;white-space:nowrap}
+.drama-hall .drama-prior-quote{background:#142529;border-color:rgba(208,176,114,.34)}
+.drama-hall .drama-prior-quote span{color:#e0bc79}
+.drama-hall .drama-prior-quote strong{color:#f3e5c7}
+.drama-destiny-strip{display:grid;gap:3px;padding:8px 10px;background:#0c1a1e;border:1px solid rgba(208,176,114,.34);border-radius:3px}
+.drama-destiny-strip .smallnote{color:#e0ece8!important;line-height:1.4}
+.drama-scars-box{display:grid;gap:6px;padding-top:6px;border-top:1px solid rgba(211,188,140,.2)}
+.drama-scar-item{padding:7px 9px;background:#0b171a;border:1px solid rgba(208,176,114,.3);border-radius:3px}
+.drama-scar-item.tone-scar{border-color:rgba(184,78,60,.45)}
+.drama-audio-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:8px}
+.drama-audio-grid .rowbtn{min-height:30px;padding:4px 6px;font-size:11px;text-align:center}
+@media(max-width:700px){
+ body.ui-v2 #event-modal .drama-chamber-card,.drama-chamber-card{padding:14px 14px}
+ .drama-stage,.drama-choices,.drama-progress-grid,.drama-feud-actions{grid-template-columns:1fr}
+ .drama-title{font-size:18px}
+}
+
+/* Strategy Tab — Hegemon Threat & Rival AI War Room */
+body.ui-v2 #management-panel .hegemon-war-room,
+.hegemon-war-room{display:grid;gap:10px;margin-bottom:14px;padding:12px;background:linear-gradient(180deg,#132226 0%,#0b1619 100%) !important;border:1px solid rgba(208,176,114,.44) !important;border-radius:4px;color:#e6efe9 !important;box-shadow:inset 0 1px 0 rgba(240,213,154,.12)}
+.hegemon-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.hegemon-kicker{display:block;font-family:Cinzel,Georgia,serif;font-size:10px;font-weight:700;letter-spacing:1.1px;color:#d6b26f}
+.hegemon-title{margin:2px 0 0;font-family:Cinzel,Georgia,serif;font-size:15px;color:#f7e8c4;line-height:1.25}
+.hegemon-score-badge{padding:3px 8px;border-radius:3px;font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;background:#192c31;border:1px solid rgba(208,176,114,.4);color:#f5e5be}
+.hegemon-score-badge.tone-warn{background:#2d2312;border-color:rgba(232,174,82,.55);color:#f7d58b}
+.hegemon-score-badge.tone-danger{background:#341513;border-color:rgba(218,86,70,.65);color:#ffbdb2}
+.hegemon-tier-bar{height:7px;background:#071012;border:1px solid rgba(211,188,140,.22);border-radius:99px;overflow:hidden}
+.hegemon-tier-bar i{display:block;height:100%;background:linear-gradient(90deg,#9b7b41,#d9b468);transition:width .25s ease}
+.hegemon-tier-bar i.tone-warn{background:linear-gradient(90deg,#b87424,#e8b04b)}
+.hegemon-tier-bar i.tone-danger{background:linear-gradient(90deg,#9e2c22,#e05a46)}
+.hegemon-summary{margin:0;font-size:12px;line-height:1.42;color:#d2e2dc}
+.hegemon-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.hegemon-metric{display:grid;gap:2px;padding:7px 8px;background:#091316;border:1px solid rgba(208,176,114,.24);border-radius:3px}
+.hegemon-metric small{font-size:9px;letter-spacing:.7px;color:#b8ccc6;font-weight:700}
+.hegemon-metric strong{font-family:Cinzel,Georgia,serif;font-size:15px;color:#f7e8c4;font-variant-numeric:tabular-nums}
+.hegemon-metric span{font-size:10.5px;color:#bed2cc;line-height:1.25}
+.hegemon-subhead{font-family:Cinzel,Georgia,serif;font-size:10px;font-weight:700;letter-spacing:.95px;color:#d8b36d;margin-bottom:5px}
+.hegemon-diff-section,.hegemon-counter-section,.hegemon-coalition-box,.hegemon-intel-feed{display:grid;gap:4px;padding-top:7px;border-top:1px solid rgba(208,176,114,.2)}
+.hegemon-diff-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+body.ui-v2 #management-panel .hegemon-diff-btn,
+.hegemon-diff-btn{display:flex !important;align-items:center !important;justify-content:center !important;min-height:34px !important;padding:5px 8px !important;font-size:11.5px !important;font-weight:700 !important;background:#112227 !important;color:#dce8e3 !important;border:1px solid rgba(208,176,114,.32) !important;width:100%}
+body.ui-v2 #management-panel .hegemon-diff-btn::before,
+body.ui-v2 #management-panel .hegemon-counter-btn::before,
+.hegemon-diff-btn::before,
+.hegemon-counter-btn::before{content:none !important;display:none !important}
+body.ui-v2 #management-panel .hegemon-war-room .campaign-painted-icon,
+.hegemon-war-room .campaign-painted-icon{display:none !important}
+body.ui-v2 #management-panel .hegemon-diff-btn.active,
+.hegemon-diff-btn.active{background:#2d2515 !important;color:#fbecc7 !important;border-color:#e8c47a !important;box-shadow:0 0 0 1px rgba(232,196,122,.35)}
+body.ui-v2 #management-panel .hegemon-diff-btn.ruthless.active,
+.hegemon-diff-btn.ruthless.active{background:#3d1613 !important;color:#ffd8cf !important;border-color:#e06452 !important;box-shadow:0 0 0 1px rgba(224,100,82,.4)}
+.hegemon-diff-note,.hegemon-quiet-note{font-size:11.5px;line-height:1.4;color:#c2d5cf}
+.hegemon-vuln-banner{padding:7px 9px;background:#331714;border:1px solid rgba(224,98,79,.55);border-radius:3px;font-size:11.5px;line-height:1.4;color:#ffd8cf}
+.hegemon-coalition-list{display:grid;gap:4px}
+.hegemon-coalition-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:5px 8px;background:#0a1518;border:1px solid rgba(208,176,114,.22);border-radius:3px;font-size:11.5px;color:#f2e4c2}
+.hegemon-coalition-row span{font-size:10.5px;color:#bfd1cb;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hegemon-counter-grid{display:grid;grid-template-columns:1fr;gap:6px}
+body.ui-v2 #management-panel .hegemon-counter-btn,
+.hegemon-counter-btn{display:flex !important;flex-direction:column !important;align-items:flex-start !important;justify-content:center !important;gap:2px !important;text-align:left !important;padding:8px 10px !important;min-height:46px !important;width:100%;background:#122429 !important;border:1px solid rgba(208,176,114,.38) !important}
+body.ui-v2 #management-panel .hegemon-counter-btn:disabled,
+.hegemon-counter-btn:disabled{background:#0c171a !important;border-color:rgba(208,176,114,.2) !important;opacity:.82}
+.hegemon-counter-btn b{font-size:12px;color:#f6e7c2;line-height:1.25}
+.hegemon-counter-btn small{font-size:10.5px;color:#c5d8d2;line-height:1.3}
+.hegemon-intel-item{display:flex;gap:8px;align-items:flex-start;padding:6px 8px;background:#0a1518;border:1px solid rgba(208,176,114,.2);border-radius:3px}
+.hegemon-intel-yr{font-size:10.5px;font-weight:700;color:#e3be75;font-variant-numeric:tabular-nums;white-space:nowrap;padding-top:1px}
+.hegemon-intel-item p{margin:0;font-size:11.5px;line-height:1.38;color:#dce8e3}
+@media(max-width:700px){
+ .hegemon-metrics{grid-template-columns:1fr}
+}

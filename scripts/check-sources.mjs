@@ -40,3 +40,7 @@ if (missingAssets.length) {
 }
 
 console.log('All application source files passed syntax & static asset integrity checks.');
+
+// Link the whole campaign graph. Syntax checks alone miss absent named exports.
+const link=spawnSync(process.execPath,['--experimental-vm-modules','scripts/link-campaign.mjs'],{stdio:'inherit'});
+if(link.status!==0)process.exit(1);

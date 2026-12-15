@@ -677,6 +677,7 @@ export function revokeTitle(g,world,realm,titleId,opts={}){
  const h=t.province?g.politics.holdings[t.province]:null;
  const imprisoned=isImprisoned(g,targetId);
  const justified=Boolean(opts.justified||imprisoned||(h?.leverageUntil>g.turn)||(target?.traitorUntil>g.turn));
+ if(h?.contracts?.title_protection&&!justified)return no('This vassal’s feudal contract guarantees Title Revocation Protection unless convicted of treason.');
  if(!justified&&!councilPermission(g,realm,'revoke')&&!opts.bypassCouncil)return no('The council or regent refused title revocation.');
  if(!justified){
   f.tyranny[realm]=(f.tyranny[realm]||0)+15;

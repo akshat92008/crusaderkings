@@ -337,6 +337,28 @@ export function tickCausalEconomy(g, world = null, settled = null) {
         });
       }
     }
+
+    // P2.2 EU5 Personal Creditors: hostile wealthy financiers bankroll active claimant factions
+    const cred = personalCreditorView(g, rid);
+    if (cred && cred.claimantFundingRisk && (g.turn || 0) - (r.lastCreditorFundingTurn ?? -99) >= 6) {
+      const factions = Object.values(g.conflict?.factions || {}).filter(fc => fc && fc.realm === rid && fc.active !== false);
+      const claimantFac = factions.find(fc => fc.kind === 'claimant' || fc.type === 'claimant') || factions[0];
+      const person = cred.creditorId ? g.politics?.people?.[cred.creditorId] : null;
+      if (claimantFac && person) {
+        person.wealth = Math.max(0, (person.wealth || 0) - 35);
+        claimantFac.pressure = clamp((claimantFac.pressure || 0) + 4, 0, 100);
+        claimantFac.strength = (claimantFac.strength || 0) + 4;
+        r.lastCreditorFundingTurn = g.turn || 0;
+        recordCausalEvent(g, {
+          realmId: rid,
+          category: 'fiscal',
+          title: 'Hostile Financier Bankrolls Claimants',
+          narrative: `${cred.creditorName} (${cred.creditorHouse}) secretly funnelled 35g into ${claimantFac.name || 'a rival court faction'}`,
+          causeTags: ['debt', 'fiscal', 'shortage'],
+          tags: ['fiscal', 'creditor', 'claimant', 'politics']
+        });
+      }
+    }
   }
 
   for (const k of STRATEGIC_GOOD_KEYS) {
@@ -407,6 +429,69 @@ export function applyCasualtiesToPopulation(g, realmId, provinceId, casualties) 
   }
 }
 
+function resolveRealmCreditor(g, realmId) {
+  const people = g?.politics?.people || {};
+  const rulerId = g?.politics?.realms?.[realmId]?.ruler || null;
+  const marketPatronId = g?.hometown?.realms?.[realmId]?.patrons?.market;
+  const marketPatron = marketPatronId ? people[marketPatronId] : null;
+  let creditor = (marketPatron && marketPatron.alive && marketPatron.realm === realmId && marketPatron.id !== rulerId) ? marketPatron : null;
+  if (!creditor) {
+    const candidates = Object.values(people)
+      .filter(p => p && p.alive && p.realm === realmId && p.id !== rulerId)
+      .sort((a, b) => (num(b.wealth) - num(a.wealth)) || ((b.skills?.stewardship || 0) - (a.skills?.stewardship || 0)) || a.id.localeCompare(b.id));
+    creditor = candidates[0] || (rulerId ? people[rulerId] : null) || null;
+  }
+  const opinion = creditor
+    ? (rulerId && g?.politics?.opinions?.[creditor.id] && Number.isFinite(g.politics.opinions[creditor.id][rulerId])
+      ? Math.round(g.politics.opinions[creditor.id][rulerId])
+      : Math.round((creditor.loyalty ?? 55) - 50))
+    : 5;
+  return { creditor, rulerId, opinion };
+}
+
+export function personalCreditorView(g, realmId = g?.player) {
+  const ce = g?.causalEconomy;
+  const r = ce?.realms?.[realmId] || null;
+  const { creditor, opinion } = resolveRealmCreditor(g, realmId);
+  const turn = g?.turn || 0;
+  const owedDebt = Math.round(num(r?.debt));
+  const inRegency = Boolean(g?.succession?.regency?.[realmId]?.active || g?.politics?.realms?.[realmId]?.regent);
+  const successionAt = Number.isFinite(g?.chronicles?.realms?.[realmId]?.successionAt) ? g.chronicles.realms[realmId].successionAt : -999;
+  const inSuccessionWindow = inRegency || (turn > 0 && successionAt > 0 && (turn - successionAt) <= 12);
+  const appeasedActive = num(r?.creditorAppeasedUntil) > turn;
+  const seizureFreeze = num(r?.creditFrozenUntil) > turn;
+  const creditFrozen = Boolean(seizureFreeze || (!appeasedActive && (opinion <= -15 || (inSuccessionWindow && opinion < 5))));
+  let freezeReason = 'Credit Open';
+  if (seizureFreeze) freezeReason = `Syndicate Retaliation (${Math.max(1, num(r?.creditFrozenUntil) - turn)} mo left)`;
+  else if (!appeasedActive && inSuccessionWindow && opinion < 5) freezeReason = 'Succession Credit Freeze (heir untested)';
+  else if (!appeasedActive && opinion <= -15) freezeReason = 'Hostile Financier Boycott';
+  const claimantFundingRisk = Boolean(!appeasedActive && creditor && opinion <= -25 && num(creditor.wealth) >= 80);
+  const politicalDemand = seizureFreeze
+    ? 'Restitution of Seized Ledgers'
+    : opinion <= -15
+      ? 'Court Charter & Market Concessions'
+      : owedDebt >= 400
+        ? 'Scheduled Debt Repayment'
+        : 'Market Brokerage Guarantee';
+  return {
+    creditorId: creditor?.id || null,
+    creditorName: creditor?.name || 'Guild Syndicate Master',
+    creditorHouse: creditor?.house || 'Merchant Guilds',
+    creditorWealth: Math.round(num(creditor?.wealth)),
+    patronOpinion: opinion,
+    owedDebt,
+    creditLimit: Math.max(400, 1200 + Math.round(opinion * 4)),
+    inRegency,
+    inSuccessionWindow,
+    appeasedActive,
+    seizureFreeze,
+    creditFrozen,
+    freezeReason,
+    claimantFundingRisk,
+    politicalDemand
+  };
+}
+
 export function fiscalCrisisAction(g, realmId, type) {
   const ce = initCausalEconomy(g);
   const f = g?.factions?.[realmId];
@@ -442,24 +527,116 @@ export function fiscalCrisisAction(g, realmId, type) {
 
   if (type === 'merchant_loan') {
     if (r.debtWorkout) return { ok: false, msg: 'Guild credit is suspended during repayment of restructured arrears.' };
+    const cred = personalCreditorView(g, realmId);
+    if (cred.creditFrozen) {
+      return { ok: false, msg: `${cred.creditorName} (${cred.creditorHouse}) has frozen guild credit: ${cred.freezeReason}. Appease the financier first.` };
+    }
     if (r.debt >= 1200) return { ok: false, msg: 'Merchant syndicates refuse further credit (debt cap reached).' };
     f.treasury += 220;
     r.debt += 240;
+    const creditorObj = cred.creditorId ? g.politics?.people?.[cred.creditorId] : null;
+    if (creditorObj) creditorObj.wealth = Math.round(num(creditorObj.wealth) + 18);
     if (polRealm?.blocs?.merchants) {
       polRealm.blocs.merchants.influence = clamp(polRealm.blocs.merchants.influence + 5, 5, 65);
       polRealm.blocs.merchants.approval = clamp(polRealm.blocs.merchants.approval + 6, -100, 100);
     }
     r.lastFiscalActionTurn = g.turn || 0;
-    logEntry(`${f.name} contracted a 220g guild loan (debt now ${r.debt}g).`);
+    logEntry(`${f.name} contracted a 220g guild loan from ${cred.creditorName} (${cred.creditorHouse}) (debt now ${r.debt}g).`);
     recordCausalEvent(g, {
       realmId,
       category: 'fiscal',
       title: 'Merchant Syndicate Loan Contracted',
-      narrative: `${f.name} borrowed 220g from Merchant Syndicates (debt ${r.debt}g), expanding mercantile influence over the treasury`,
+      narrative: `${f.name} borrowed 220g from ${cred.creditorName} of ${cred.creditorHouse} (debt ${r.debt}g), expanding mercantile leverage`,
       causeTags: ['shortage', 'war', 'battle', 'economy'],
       tags: ['fiscal', 'debt', 'merchants']
     });
-    return { ok: true, msg: `Contracted 220g Merchant Syndicate loan (debt: ${r.debt}g).` };
+    return { ok: true, msg: `Contracted 220g loan from ${cred.creditorName} (${cred.creditorHouse}) (debt: ${r.debt}g).` };
+  }
+
+  if (type === 'appease_creditor') {
+    const { creditor, rulerId } = resolveRealmCreditor(g, realmId);
+    const useGold = (f.treasury || 0) >= 45;
+    if (!useGold && (f.prestige || 0) < 5) {
+      return { ok: false, msg: 'Need 45 gold (or 5 prestige) to grant market concessions to the lead financier.' };
+    }
+    if (useGold) f.treasury -= 45;
+    else f.prestige = Math.max(0, (f.prestige || 0) - 5);
+    if (creditor) {
+      if (rulerId && creditor.id !== rulerId && g.politics) {
+        g.politics.opinions ??= {};
+        g.politics.opinions[creditor.id] ??= {};
+        const cur = Number.isFinite(g.politics.opinions[creditor.id][rulerId])
+          ? g.politics.opinions[creditor.id][rulerId]
+          : Math.round((creditor.loyalty ?? 55) - 50);
+        g.politics.opinions[creditor.id][rulerId] = clamp(cur + 20, -100, 100);
+      }
+      creditor.loyalty = clamp((creditor.loyalty ?? 55) + 10, 0, 100);
+      creditor.memories = Array.isArray(creditor.memories) ? creditor.memories : [];
+      creditor.memories.unshift(`Granted market concessions by the Crown in ${g.year || 1450}.`);
+      if (creditor.memories.length > 14) creditor.memories.length = 14;
+    }
+    r.creditFrozenUntil = 0;
+    r.creditorAppeasedUntil = (g.turn || 0) + 24;
+    if (polRealm?.blocs?.merchants) {
+      polRealm.blocs.merchants.approval = clamp(polRealm.blocs.merchants.approval + 8, -100, 100);
+    }
+    const cname = creditor ? `${creditor.name} (${creditor.house || 'Court'})` : 'the Merchant Syndicate';
+    logEntry(`${f.name} appeased ${cname} (${useGold ? '−45g' : '−5 prestige'}), restoring guild credit.`);
+    recordCausalEvent(g, {
+      realmId,
+      category: 'fiscal',
+      title: 'Lead Financier Appeased',
+      narrative: `${f.name} granted brokerage concessions to ${cname}, lifting credit restrictions`,
+      causeTags: ['debt', 'fiscal'],
+      tags: ['fiscal', 'creditor', 'merchants']
+    });
+    return { ok: true, msg: `Appeased ${cname}: +20 financier opinion and guild credit reopened.` };
+  }
+
+  if (type === 'seize_creditor_assets') {
+    if (num(r.creditFrozenUntil) > (g.turn || 0)) {
+      return { ok: false, msg: `Creditor assets are already under crown sequestration (${r.creditFrozenUntil - (g.turn || 0)} mo left).` };
+    }
+    const { creditor, rulerId } = resolveRealmCreditor(g, realmId);
+    f.treasury += 260;
+    const cancelled = Math.min(r.debt, 180);
+    r.debt = Math.max(0, r.debt - cancelled);
+    if (r.debt === 0) delete r.debtWorkout;
+    r.creditFrozenUntil = (g.turn || 0) + 24;
+    r.creditorAppeasedUntil = 0;
+    if (creditor) {
+      creditor.wealth = Math.max(0, Math.round(num(creditor.wealth) - 120));
+      if (rulerId && creditor.id !== rulerId && g.politics) {
+        g.politics.opinions ??= {};
+        g.politics.opinions[creditor.id] ??= {};
+        const cur = Number.isFinite(g.politics.opinions[creditor.id][rulerId])
+          ? g.politics.opinions[creditor.id][rulerId]
+          : Math.round((creditor.loyalty ?? 55) - 50);
+        g.politics.opinions[creditor.id][rulerId] = clamp(cur - 35, -100, 100);
+      }
+      creditor.loyalty = clamp((creditor.loyalty ?? 55) - 25, 0, 100);
+      creditor.memories = Array.isArray(creditor.memories) ? creditor.memories : [];
+      creditor.memories.unshift(`Crown seized House ${creditor.house || 'Syndicate'} coffers & ledgers in ${g.year || 1450}!`);
+      creditor.grievances = Array.isArray(creditor.grievances) ? creditor.grievances : [];
+      creditor.grievances.unshift({ kind: 'assets_seized', year: g.year || 1450, text: 'Crown confiscated personal banking coffers.' });
+    }
+    if (g.feudal?.realms?.[realmId]) {
+      g.feudal.realms[realmId].tyranny = clamp((g.feudal.realms[realmId].tyranny || 0) + 12, 0, 100);
+    }
+    if (polRealm?.blocs?.merchants) {
+      polRealm.blocs.merchants.approval = clamp(polRealm.blocs.merchants.approval - 22, -100, 100);
+    }
+    const cname = creditor ? `${creditor.name} (${creditor.house || 'Court'})` : 'the Merchant Syndicate';
+    logEntry(`${f.name} seized the assets of ${cname} (+260g, cancelled ${cancelled}g debt, +12 tyranny, credit frozen 24 mo).`);
+    recordCausalEvent(g, {
+      realmId,
+      category: 'fiscal',
+      title: 'Creditor Assets Seized',
+      narrative: `${f.name} confiscated the coffers of ${cname} (+260g, −${cancelled}g debt), triggering a 24-month guild credit freeze`,
+      causeTags: ['debt', 'fiscal', 'war'],
+      tags: ['fiscal', 'creditor', 'tyranny', 'merchants']
+    });
+    return { ok: true, msg: `Seized ${cname}'s assets (+260g, −${cancelled}g debt, +12 tyranny, credit frozen 24 mo).` };
   }
 
   if (type === 'emergency_tax') {
@@ -576,6 +753,7 @@ export function causalEconomyView(g, realmId) {
     charters: [...(r.charters || [])],
     debtWorkout: Boolean(r.debtWorkout),
     interestPaidLastMonth: r.interestPaidLastMonth || 0,
+    creditor: personalCreditorView(g, realmId),
     goodsRows,
     history: r.history || []
   };

@@ -35,8 +35,9 @@ export function renderCausalEconomyPanel(g, esc) {
     </tr>`;
   }).join('');
 
+  const cred = view.creditor;
   const fiscalActions = [
-    { id: 'merchant_loan', label: 'Merchant Syndicate Loan (+220g)', disabled: view.debtWorkout || view.debt >= 1200 },
+    { id: 'merchant_loan', label: cred?.creditFrozen ? 'Merchant Loan (Frozen by Financier)' : 'Merchant Syndicate Loan (+220g)', disabled: view.debtWorkout || view.debt >= 1200 || Boolean(cred?.creditFrozen) },
     { id: 'emergency_tax', label: 'Emergency Hearth Tax (+160g)', disabled: false },
     { id: 'debase_coin', label: 'Debase Royal Coinage (+180g)', disabled: view.inflation >= 0.65 },
     { id: 'grant_noble_privilege', label: 'Grant Noble Tax Charter (+200g)', disabled: view.charters.includes('noble_tax_exemption') },
@@ -54,6 +55,22 @@ export function renderCausalEconomyPanel(g, esc) {
     </div>`;
   }).join('');
 
+  const creditorTone = cred?.creditFrozen ? 'gs-danger' : cred?.patronOpinion < 0 ? 'gs-warn' : 'gs-good';
+  const creditorCard = cred ? `<section class="rule p2-creditor-card" data-testid="personal-creditor-card">
+    <div class="gs-header">
+      <div>
+        <b>Personal Creditor &amp; Market Financier</b>
+        <p class="smallnote"><b>${esc(cred.creditorName)}</b> (${esc(cred.creditorHouse)}) · Personal Coffers ${fmt(cred.creditorWealth)}g · Opinion <b>${signed(cred.patronOpinion)}</b></p>
+      </div>
+      <span class="gs-badge ${creditorTone}">${esc(cred.freezeReason)}</span>
+    </div>
+    <p class="smallnote">Demand: <b>${esc(cred.politicalDemand)}</b>${cred.inSuccessionWindow ? ' · <b>Succession window active</b> (untested heir triggers freeze if opinion &lt; +5)' : ''}${cred.claimantFundingRisk ? ' · <span class="gs-down"><b>Warning: Hostile financier funding rival claimants!</b></span>' : ''}</p>
+    <div class="gs-btn-row">
+      <button type="button" class="rowbtn" data-action="causal-fiscal" data-type="appease_creditor">Appease Financier (45g / 5p)</button>
+      <button type="button" class="rowbtn" data-action="causal-fiscal" data-type="seize_creditor_assets"${cred.seizureFreeze ? ' disabled' : ''}>Seize Creditor Assets (+260g, +12 Tyranny)</button>
+    </div>
+  </section>` : '';
+
   return `<section class="gs-panel" data-testid="causal-economy-panel">
     <div class="gs-header">
       <div>
@@ -69,6 +86,7 @@ export function renderCausalEconomyPanel(g, esc) {
       <div class="gs-kpi"><small>Army Equip</small><strong>${Math.round(view.equipmentRatio * 100)}%</strong></div>
     </div>
     ${renderCapitalCausalStrip(g, esc)}
+    ${creditorCard}
     ${view.charters.length ? `<p class="smallnote"><b>Active Fiscal Charters:</b> ${view.charters.map(c => esc(c.replaceAll('_', ' '))).join(', ')}</p>` : ''}
     <div class="royal-table-scroll">
       <table class="royal-ledger gs-goods-table">

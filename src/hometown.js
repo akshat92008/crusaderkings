@@ -744,14 +744,230 @@ export function capitalSiegeReadiness(g,world,r=g.player){
  return {capital:cap,wallsLevel,fort,citadel,gatehouse,watchtower,barracks,granary,granaryMonths,garrisonStrength,earlyWarning:watchtower>0,defendingNotables,damagedBuildings:{...damaged},damagedCount:dmgList.length,effectiveDefenseRating,status};
 }
 
-// Phase 7.3 & Pillar 8C: Persist 3D siege damage directly onto Living Capital structures and resolve notable citizen defense
+export const CAPITAL_DISTRICT_DEFS={
+ market:{key:'market',label:'Market Quarter',buildings:['market','tradehall','bank','guild','mint'],bloc:'merchants',skill:'stewardship',leverageLabel:'Credit & Guild Tolls',siegeNote:'Warehouses and promissory ledgers burned'},
+ chapel:{key:'chapel',label:'Sanctuary Precinct',buildings:['chapel','apothecary','hospital'],bloc:'clergy',skill:'learning',leverageLabel:'Pulpit & Legitimacy',siegeNote:'Reliquaries and charitable alms looted'},
+ granary:{key:'granary',label:'Granary Ward',buildings:['granary','bakery','mill','warehouse'],bloc:'guilds',skill:'stewardship',leverageLabel:'Famine & Ration Control',siegeNote:'Winter grain stores scorched'},
+ barracks:{key:'barracks',label:'Garrison Barracks',buildings:['barracks','archery','stable','workshop','armory','academy','arsenal','fort','gatehouse','watchtower'],bloc:'military',skill:'martial',leverageLabel:'Garrison & Officer Loyalty',siegeNote:'Armory racks and rampart yards battered'},
+ palace:{key:'palace',label:'Chancery & Palace',buildings:['palace','school','library','university','archives','citadel'],bloc:'nobility',skill:'diplomacy',leverageLabel:'Court Patronage & Seals',siegeNote:'Chancery halls and noble chambers scarred'},
+ farm:{key:'farm',label:'Crown Estates & Farms',buildings:['farm','well','watermill','reservoir','house'],bloc:'nobility',skill:'stewardship',leverageLabel:'Tenant Rents & Harvest',siegeNote:'Suburban estates and barns trampled'}
+};
+
+function districtForBuilding(buildingKey){
+ if(buildingKey==='town')return 'palace';
+ for(const def of Object.values(CAPITAL_DISTRICT_DEFS)){
+  if(def.buildings.includes(buildingKey))return def.key;
+ }
+ return 'palace';
+}
+
+function adjustPatronOpinion(g,patronId,rulerId,delta,loyaltyDelta=0,memoryText=''){
+ const person=g?.politics?.people?.[patronId];
+ if(!person)return;
+ if(rulerId&&patronId!==rulerId&&g.politics){
+  g.politics.opinions??={};
+  g.politics.opinions[patronId]??={};
+  const base=Number.isFinite(g.politics.opinions[patronId][rulerId])?g.politics.opinions[patronId][rulerId]:Math.round((person.loyalty??55)-50);
+  g.politics.opinions[patronId][rulerId]=clamp(base+delta,-100,100);
+ }
+ if(loyaltyDelta)person.loyalty=clamp((person.loyalty??55)+loyaltyDelta,0,100);
+ if(memoryText){
+  person.memories=Array.isArray(person.memories)?person.memories:[];
+  person.memories.unshift(memoryText);
+  if(person.memories.length>14)person.memories.length=14;
+ }
+}
+
+function patronOpinionOfRuler(g,person,rulerId){
+ if(!person)return 0;
+ if(rulerId&&g?.politics?.opinions?.[person.id]&&Number.isFinite(g.politics.opinions[person.id][rulerId])){
+  return Math.round(g.politics.opinions[person.id][rulerId]);
+ }
+ return Math.round((person.loyalty??55)-50);
+}
+
+function realmDistrictCandidates(g,r){
+ const people=Object.values(g?.politics?.people||{}).filter(p=>p&&p.alive&&p.realm===r);
+ const rulerId=g?.politics?.realms?.[r]?.ruler;
+ const nonRulers=people.filter(p=>p.id!==rulerId);
+ const pool=nonRulers.length?nonRulers:people;
+ return pool.sort((a,b)=>a.id.localeCompare(b.id));
+}
+
+function pickDefaultDistrictPatron(g,r,def,candidates,taken){
+ if(!candidates.length)return null;
+ const council=g?.politics?.realms?.[r]?.council||{};
+ const preferredRole={market:'steward',chapel:'chaplain',granary:'steward',barracks:'marshal',palace:'chancellor',farm:'steward'}[def.key];
+ const roleHolder=preferredRole?council[preferredRole]:null;
+ const ranked=[...candidates].sort((a,b)=>{
+  const aTaken=taken.has(a.id)?1:0,bTaken=taken.has(b.id)?1:0;
+  if(aTaken!==bTaken)return aTaken-bTaken;
+  const aRole=(a.id===roleHolder)?1:0,bRole=(b.id===roleHolder)?1:0;
+  if(aRole!==bRole)return bRole-aRole;
+  const aSkill=(a.skills?.[def.skill]||6)+(def.key==='market'?Math.min(10,Math.floor((a.wealth||0)/35)):0);
+  const bSkill=(b.skills?.[def.skill]||6)+(def.key==='market'?Math.min(10,Math.floor((b.wealth||0)/35)):0);
+  if(bSkill!==aSkill)return bSkill-aSkill;
+  return a.id.localeCompare(b.id);
+ });
+ return ranked[0]?.id||null;
+}
+
+export function capitalDistrictStewards(g,world=null,r=g?.player){
+ const cap=homeCapital(g,world,r);
+ const h=active(g,r);
+ const candidates=realmDistrictCandidates(g,r);
+ const rulerId=g?.politics?.realms?.[r]?.ruler||null;
+ const f=g?.factions?.[r];
+ const storedPatrons=h?(h.patrons??={}):{};
+ const storedLosses=h?(h.siegeLosses??={}):{};
+ const taken=new Set();
+ for(const key of Object.keys(CAPITAL_DISTRICT_DEFS)){
+  const existingId=storedPatrons[key];
+  const existing=existingId?g?.politics?.people?.[existingId]:null;
+  if(existing&&existing.alive&&existing.realm===r)taken.add(existing.id);
+ }
+ const districts=[];
+ const uncompensatedLosses=[];
+ const foodStored=Number(f?.food||0);
+ const bd=h&&cap?productionBreakdown(g,world,r):null;
+ const foodNet=bd?.food?.net??0;
+ for(const def of Object.values(CAPITAL_DISTRICT_DEFS)){
+  let patronId=storedPatrons[def.key];
+  let person=patronId?g?.politics?.people?.[patronId]:null;
+  if(!person||!person.alive||person.realm!==r){
+   patronId=pickDefaultDistrictPatron(g,r,def,candidates,taken);
+   person=patronId?g?.politics?.people?.[patronId]:null;
+   if(h&&patronId)storedPatrons[def.key]=patronId;
+   if(patronId)taken.add(patronId);
+  }
+  const level=cap?def.buildings.reduce((sum,bk)=>sum+homeLevel(g,cap,bk),0):0;
+  const damagedPct=cap?Math.max(0,...def.buildings.map(bk=>Number(h?.damagedBuildings?.[bk]||0))):0;
+  const opinion=patronOpinionOfRuler(g,person,rulerId);
+  const loss=storedLosses[def.key]||null;
+  const hasUncompLoss=Boolean(loss&&!loss.compensated);
+  if(hasUncompLoss)uncompensatedLosses.push({...loss,districtKey:def.key,label:def.label});
+  let leverageActive=false;
+  let leverageDetail=`Lv ${level} district · ${def.leverageLabel}`;
+  if(def.key==='granary'&&(foodStored<140||foodNet<0)){
+   leverageActive=true;
+   leverageDetail=`Famine Leverage: grain shortages empower ${person?.house||'the ward patron'}`;
+  }else if(def.key==='market'&&level>=1){
+   leverageActive=opinion<0||Number(g?.causalEconomy?.realms?.[r]?.debt||0)>0;
+   leverageDetail=opinion<=-15?'Hostile financier threatens guild credit freeze':`Controls Lv ${level} market brokerage & guild credit`;
+  }else if(def.key==='barracks'&&level>=1){
+   leverageActive=opinion<0;
+   leverageDetail=`Commands Lv ${level} capital garrison patronage & officer favors`;
+  }else if(def.key==='chapel'&&level>=1){
+   leverageActive=opinion<0;
+   leverageDetail=`Shapes sanctuary sermons & crown legitimacy`;
+  }else if(def.key==='palace'&&level>=1){
+   leverageActive=opinion<0;
+   leverageDetail=`Oversees royal chancery seals & court appointments`;
+  }else if(def.key==='farm'){
+   leverageActive=foodNet<0;
+   leverageDetail=`Collects capital estate rents (Lv ${level} rural works)`;
+  }
+  const blocData=g?.causalPolitics?.realms?.[r]?.blocs?.[def.bloc];
+  districts.push({
+   key:def.key,
+   label:def.label,
+   bloc:def.bloc,
+   blocLabel:blocData?.name||def.bloc,
+   blocApproval:Math.round(blocData?.approval??55),
+   level,
+   damagedPct:Math.round(damagedPct),
+   patronId:person?.id||null,
+   patronName:person?.name||'Crown Bailiff',
+   patronHouse:person?.house||'Royal Demesne',
+   patronRole:person?.role||'Courtier',
+   patronSkill:person?.skills?.[def.skill]??6,
+   patronWealth:Math.round(person?.wealth??0),
+   patronOpinion:opinion,
+   leverageLabel:def.leverageLabel,
+   leverageActive,
+   leverageDetail,
+   siegeLoss:loss?{...loss}:null,
+   hasUncompLoss
+  });
+ }
+ return {
+  capital:cap,
+  realm:r,
+  districts,
+  uncompensatedLosses,
+  candidates:candidates.map(p=>({id:p.id,name:p.name,house:p.house||'Court',opinion:patronOpinionOfRuler(g,p,rulerId),stewardship:p.skills?.stewardship||6,martial:p.skills?.martial||6,learning:p.skills?.learning||6,diplomacy:p.skills?.diplomacy||6}))
+ };
+}
+
+export function assignDistrictPatron(g,world,districtKey,personId){
+ const r=g.player,h=active(g,r),f=g.factions?.[r];
+ const def=CAPITAL_DISTRICT_DEFS[districtKey];
+ if(!def)return no('Unknown capital district.');
+ if(!h||!f||!humanControlsRealm(g,r))return no('Open Hometown as sovereign first.');
+ if(!permitted(g,h.capital,r))return no('Recover the capital first.');
+ const target=g.politics?.people?.[personId];
+ if(!target||!target.alive||target.realm!==r)return no('Choose a living courtier or noble of your realm.');
+ const view=capitalDistrictStewards(g,world,r);
+ const cur=view.districts.find(d=>d.key===districtKey);
+ if(cur?.patronId===personId)return no(`${target.name} already holds stewardship of the ${def.label}.`);
+ const cost=60;
+ if((f.treasury||0)<cost)return no(`Need ${cost} gold to grant ${def.label} stewardship.`);
+ f.treasury-=cost;
+ const rulerId=g.politics?.realms?.[r]?.ruler||null;
+ const prevId=cur?.patronId;
+ h.patrons??={};
+ h.patrons[districtKey]=personId;
+ if(prevId&&prevId!==personId&&g.politics?.people?.[prevId]){
+  const prev=g.politics.people[prevId];
+  adjustPatronOpinion(g,prevId,rulerId,-16,-10,`Stripped of capital ${def.label} stewardship in ${g.year} in favor of ${target.name}.`);
+  prev.grievances=Array.isArray(prev.grievances)?prev.grievances:[];
+  prev.grievances.unshift({kind:'district_stripped',district:districtKey,year:g.year,text:`Lost capital ${def.label} patronage.`});
+  if(prev.grievances.length>8)prev.grievances.length=8;
+ }
+ adjustPatronOpinion(g,personId,rulerId,14,8,`Granted stewardship of the capital ${def.label} in ${g.year}.`);
+ target.prestige=(target.prestige||0)+8;
+ const bloc=g.causalPolitics?.realms?.[r]?.blocs?.[def.bloc];
+ if(bloc)bloc.approval=clamp((bloc.approval??55)+4,0,100);
+ capitalEntry(g,r,`Grant ${def.label} stewardship to ${target.name} · −${cost} gold`);
+ recordCapitalMilestone(g,r,`Granted ${def.label} stewardship to ${target.name} (${target.house||'Court'})`);
+ if(g.log){g.log.unshift({date:g.year+' · month '+(g.month+1),text:`${target.name} was granted stewardship of the capital ${def.label}${prevId&&g.politics?.people?.[prevId]?`, displacing ${g.politics.people[prevId].name}`:''}.`});g.log=g.log.slice(0,45);}
+ return ok(`${target.name} now stewards the ${def.label}.`);
+}
+
+export function compensateDistrictSiegeLoss(g,world,districtKey){
+ const r=g.player,h=active(g,r),f=g.factions?.[r];
+ const def=CAPITAL_DISTRICT_DEFS[districtKey];
+ if(!def)return no('Unknown capital district.');
+ if(!h||!f||!humanControlsRealm(g,r))return no('Open Hometown as sovereign first.');
+ const loss=h.siegeLosses?.[districtKey];
+ if(!loss||loss.compensated)return no(`No uncompensated siege loss recorded for the ${def.label}.`);
+ const cost=75;
+ if((f.treasury||0)<cost)return no(`Need ${cost} gold to compensate ${def.label} siege losses.`);
+ f.treasury-=cost;
+ loss.compensated=true;
+ loss.compensatedYear=g.year;
+ const rulerId=g.politics?.realms?.[r]?.ruler||null;
+ const patron=loss.patronId?g.politics?.people?.[loss.patronId]:null;
+ if(patron&&patron.alive){
+  patron.wealth=(patron.wealth||0)+45;
+  adjustPatronOpinion(g,patron.id,rulerId,16,10,`Compensated by the Crown for ${def.label} siege losses (${g.year}).`);
+ }
+ const bloc=g.causalPolitics?.realms?.[r]?.blocs?.[def.bloc];
+ if(bloc)bloc.approval=clamp((bloc.approval??55)+10,0,100);
+ f.stability=clamp((f.stability??55)+3,0,100);
+ capitalEntry(g,r,`Compensate ${def.label} siege losses · −${cost} gold`);
+ recordCapitalMilestone(g,r,`Compensated ${loss.patronName} for siege damage in the ${def.label}`);
+ return ok(`Compensated ${loss.patronName} for ${def.label} siege losses (+16 opinion, +10 bloc approval).`);
+}
+
+// Phase 7.3 & Pillar 8C + P2.1: Persist siege damage directly onto Living Capital structures, resolve notable citizen defense, and bind identifiable district losers
 export function applyCapitalSiegeDamage(g,world,provinceId,result={}){
  const owner=g?.provinces?.[provinceId]?.owner;
- if(!owner)return {ok:false,damaged:[],notableEvent:null};
+ if(!owner)return {ok:false,damaged:[],notableEvent:null,losers:[]};
  const h=active(g,owner);
- if(!h||h.capital!==provinceId)return {ok:false,damaged:[],notableEvent:null};
+ if(!h||h.capital!==provinceId)return {ok:false,damaged:[],notableEvent:null,losers:[]};
  const fortDamage=Math.max(0,Number(result.fortDamage??result.structureDamage??(result.siegeBreached?45:result.victory?35:15)));
- if(fortDamage<=0)return {ok:false,damaged:[],notableEvent:null};
+ if(fortDamage<=0)return {ok:false,damaged:[],notableEvent:null,losers:[]};
  h.damagedBuildings??={};
  const targets=['fort','gatehouse','watchtower','barracks','market','granary'].filter(k=>homeLevel(g,provinceId,k)>0);
  if(!targets.length)targets.push('town');
@@ -761,6 +977,50 @@ export function applyCapitalSiegeDamage(g,world,provinceId,result={}){
   const pct=clamp(Math.round(fortDamage*(i===0?1:0.65)),15,90);
   h.damagedBuildings[key]=clamp((h.damagedBuildings[key]||0)+pct,0,100);
   damaged.push({key,damage:h.damagedBuildings[key]});
+ }
+ const stewards=capitalDistrictStewards(g,world,owner);
+ const rulerId=g?.politics?.realms?.[owner]?.ruler||null;
+ h.siegeLosses??={};
+ const touchedDistricts=new Map();
+ for(const item of damaged){
+  const dk=districtForBuilding(item.key);
+  const prev=touchedDistricts.get(dk);
+  if(!prev)touchedDistricts.set(dk,{pct:item.damage,buildings:[item.key]});
+  else{prev.pct=Math.max(prev.pct,item.damage);prev.buildings.push(item.key);}
+ }
+ const losers=[];
+ for(const [dk,info] of touchedDistricts.entries()){
+  const def=CAPITAL_DISTRICT_DEFS[dk];
+  const dist=stewards.districts.find(d=>d.key===dk);
+  const patron=dist?.patronId?g?.politics?.people?.[dist.patronId]:null;
+  const wealthLost=Math.max(18,Math.min(Math.round(info.pct*1.2),Math.max(18,Math.floor((patron?.wealth||50)*0.55))));
+  if(patron&&patron.alive){
+   patron.wealth=Math.max(0,(patron.wealth||0)-wealthLost);
+   adjustPatronOpinion(g,patron.id,rulerId,-12,-8,`Suffered ${wealthLost}g in capital siege losses to the ${def.label} (${g.year}).`);
+   patron.grievances=Array.isArray(patron.grievances)?patron.grievances:[];
+   patron.grievances.unshift({kind:'siege_loss',district:dk,year:g.year,wealthLost,text:`${def.siegeNote} (−${wealthLost}g).`});
+   if(patron.grievances.length>8)patron.grievances.length=8;
+  }
+  const bloc=g?.causalPolitics?.realms?.[owner]?.blocs?.[def.bloc];
+  if(bloc)bloc.approval=clamp((bloc.approval??55)-10,0,100);
+  const entry={
+   districtKey:dk,
+   label:def.label,
+   bloc:def.bloc,
+   patronId:patron?.id||null,
+   patronName:patron?.name||dist?.patronName||'Local Guilds',
+   patronHouse:patron?.house||dist?.patronHouse||'Capital Ward',
+   year:g.year,
+   turn:g.turn,
+   wealthLost,
+   damagePct:info.pct,
+   buildings:info.buildings,
+   note:def.siegeNote,
+   compensated:false
+  };
+  h.siegeLosses[dk]=entry;
+  losers.push(entry);
+  recordCapitalMilestone(g,owner,`${entry.patronName} (${entry.patronHouse}) suffered −${wealthLost}g in the siege of the ${def.label}`);
  }
  let notableEvent=null;
  const defenders=ensureCapitalNotables(g,owner).filter(n=>n.alive&&!n.recruited);
@@ -776,7 +1036,7 @@ export function applyCapitalSiegeDamage(g,world,provinceId,result={}){
   if(owner===g.player&&g.log){g.log.unshift({date:g.year+' · month '+(g.month+1),text:notableEvent});g.log=g.log.slice(0,45);}
  }
  recordCapitalMilestone(g,owner,`Capital siege damaged ${damaged.map(d=>d.key).join(', ')} (${fortDamage}% assault intensity).`);
- return {ok:true,damaged,notableEvent};
+ return {ok:true,damaged,notableEvent,losers};
 }
 
 export function repairCapitalBuilding(g,world,buildingKey){

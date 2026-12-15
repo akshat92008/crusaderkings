@@ -123,7 +123,7 @@ function initArmy(g,a){
  let r=m.armies[a.id];
  if(!r){
   r=m.armies[a.id]={
-   supply:85,fatigue:0,regiments:{},
+   supply:85,fatigue:0,devotion:30,regiments:{},
    engines:{ram:0,catapult:0,bombard:0},
    commander:null,lastResupply:-12,
    counts:Object.fromEntries(types.map(t=>[t,a[t]||0])),
@@ -134,6 +134,7 @@ function initArmy(g,a){
    r.regiments[id]=Math.floor((a[def.type]||0)*.30);
   }
  }else{
+  if(!Number.isFinite(r.devotion))r.devotion=30;
   r.sources??=defaultSources(g,a);
   reconcileSources(r,size(a));
  }
@@ -207,25 +208,91 @@ export function commanderTraitEffects(character){
  return eff;
 }
 
+function recordMilitaryBond(g,aId,bId,kind,reason){
+ if(!g||!aId||!bId||aId===bId)return null;
+ g.chronicles??={version:1,events:[],realms:{},bonds:[],next:1};
+ g.chronicles.bonds??=[];
+ const existing=g.chronicles.bonds.find(b=>b.kind===kind&&((b.a===aId&&b.b===bId)||(b.a===bId&&b.b===aId)));
+ if(existing)return existing;
+ const next=g.chronicles.next||(g.chronicles.bonds.length+1);
+ g.chronicles.next=next+1;
+ const bond={id:'mb'+next,a:aId,b:bId,kind,reason,turn:g.turn||0,year:g.year||1450};
+ g.chronicles.bonds.unshift(bond);
+ if(g.chronicles.bonds.length>120)g.chronicles.bonds.length=120;
+ return bond;
+}
+
+function adjustCommanderStanding(g,cmd,rulerId,opinionDelta,loyaltyDelta=0,memoryText=''){
+ if(!cmd)return;
+ if(rulerId&&cmd.id!==rulerId&&g?.politics){
+  g.politics.opinions??={};
+  g.politics.opinions[cmd.id]??={};
+  const cur=Number.isFinite(g.politics.opinions[cmd.id][rulerId])?g.politics.opinions[cmd.id][rulerId]:Math.round((cmd.loyalty??55)-50);
+  g.politics.opinions[cmd.id][rulerId]=cap(cur+opinionDelta,-100,100);
+ }
+ if(loyaltyDelta)cmd.loyalty=cap((cmd.loyalty??55)+loyaltyDelta,0,100);
+ if(memoryText){
+  cmd.memories=Array.isArray(cmd.memories)?cmd.memories:[];
+  cmd.memories.unshift(memoryText);
+  if(cmd.memories.length>14)cmd.memories.length=14;
+ }
+}
+
+export function commanderDevotionView(g,armyId){
+ const a=g?.armies?.[armyId];
+ const r=g?.military?.armies?.[armyId];
+ if(!a||!r)return {armyId,commanderId:null,commanderName:null,devotion:0,powerBonus:0,moraleBonus:0,victories:0,duelsWon:0,triumphActive:false,commanderOpinion:0,loyaltyRisk:'Uncommanded',swornAllies:[],bloodNemeses:[]};
+ const cmd=eligibleCommander(g,a,r.commander)?g.politics.people[r.commander]:null;
+ if(!cmd)return {armyId,commanderId:null,commanderName:null,devotion:0,powerBonus:0,moraleBonus:0,victories:0,duelsWon:0,triumphActive:false,commanderOpinion:0,loyaltyRisk:'Uncommanded',swornAllies:[],bloodNemeses:[]};
+ const rulerId=g.politics?.realms?.[a.owner]?.ruler||null;
+ const baseDevotion=Number.isFinite(r.devotion)?r.devotion:30;
+ const capId=g.hometown?.realms?.[a.owner]?.capital;
+ const capitalBarracks=capId?Number(g.provinces?.[capId]?.buildings?.barracks||0):0;
+ const martial=effectiveCharacterSkill(g,cmd,'martial');
+ const victories=cmd.battlesWon||0;
+ const duelsWon=cmd.duelsWon||0;
+ const devotion=cap(Math.round(baseDevotion+victories*10+duelsWon*6+capitalBarracks*4+Math.max(0,martial-6)*2),0,100);
+ const powerBonus=devotion>=65?0.08:0;
+ const moraleBonus=devotion>=65?8:0;
+ const triumphActive=(cmd.triumphUntil||0)>(g.turn||0);
+ const commanderOpinion=(rulerId&&g.politics?.opinions?.[cmd.id]&&Number.isFinite(g.politics.opinions[cmd.id][rulerId]))
+  ?Math.round(g.politics.opinions[cmd.id][rulerId])
+  :Math.round((cmd.loyalty??55)-50);
+ let loyaltyRisk='Steady';
+ if(devotion>=65&&commanderOpinion<=-10&&!triumphActive)loyaltyRisk='Slighted Risk';
+ else if(devotion>=70&&(cmd.traits||[]).includes('ambitious')&&!triumphActive)loyaltyRisk='Ambitious';
+ else if(devotion>=65)loyaltyRisk='Devoted';
+ const bonds=(g.chronicles?.bonds||[]).filter(b=>b.a===cmd.id||b.b===cmd.id);
+ const resolvePartner=b=>{const pid=b.a===cmd.id?b.b:b.a;const p=g.politics?.people?.[pid];return {id:pid,name:p?.name||pid,reason:b.reason||''};};
+ const swornAllies=bonds.filter(b=>b.kind==='sworn_ally').map(resolvePartner);
+ const bloodNemeses=bonds.filter(b=>b.kind==='blood_nemesis').map(resolvePartner);
+ return {armyId,commanderId:cmd.id,commanderName:cmd.name,commanderHouse:cmd.house||'Court',devotion,powerBonus,moraleBonus,victories,duelsWon,triumphActive,commanderOpinion,loyaltyRisk,swornAllies,bloodNemeses};
+}
+
 export function armyReadiness(g,a){
- if(!a)return {power:1,speed:1,morale:75,siege:0,commander:null,traits:[],retreatSave:0,supplyEfficiency:1};
+ if(!a)return {power:1,speed:1,morale:75,siege:0,commander:null,commanderId:null,traits:[],retreatSave:0,supplyEfficiency:1,devotion:0,devotionBonus:0,loyaltyRisk:'Uncommanded'};
  const r=g.military?.armies[a.id];
- if(!r)return {power:1,speed:1,morale:a.morale||75,siege:0,commander:null,traits:[],retreatSave:0,supplyEfficiency:1};
+ if(!r)return {power:1,speed:1,morale:a.morale||75,siege:0,commander:null,commanderId:null,traits:[],retreatSave:0,supplyEfficiency:1,devotion:0,devotionBonus:0,loyaltyRisk:'Uncommanded'};
  const c=eligibleCommander(g,a,r.commander)?g.politics.people[r.commander]:null;
  const skill=effectiveCharacterSkill(g,c,'martial');
  const traitEff=commanderTraitEffects(c);
+ const dev=commanderDevotionView(g,a.id);
  const total=Math.max(1,size(a));
  const eliteShare=cap(((r.sources?.retinues||0)+(r.sources?.religiousOrders||0))/total,0,1);
- const basePower=(.65+r.supply*.0035)*(1-r.fatigue*.003)*(1+skill*.035)*(1+cap(traitEff.power,-0.12,0.18)+eliteShare*0.08);
+ const basePower=(.65+r.supply*.0035)*(1-r.fatigue*.003)*(1+skill*.035)*(1+cap(traitEff.power,-0.12,0.18)+eliteShare*0.08+dev.powerBonus);
  return {
   power:cap(basePower*hometownModifiers(g,a.owner).power,0.35,2.2),
   speed:cap((.72+r.supply*.0028)*(1-r.fatigue*.002)*(1+traitEff.supply*.3),0.4,1.6),
-  morale:cap((a.morale||75)-r.fatigue*.25+(skill-1)*3+traitEff.morale,15,100),
+  morale:cap((a.morale||75)-r.fatigue*.25+(skill-1)*3+traitEff.morale+dev.moraleBonus,15,100),
   siege:Object.entries(r.engines).reduce((n,[k,v])=>n+ENGINES[k].power*v,0)*hometownModifiers(g,a.owner).siege,
   commander:c?.name??null,
+  commanderId:c?.id??null,
   traits:c?.traits?[...c.traits]:[],
   retreatSave:cap(traitEff.retreatSave,-0.15,0.25),
-  supplyEfficiency:cap(1+traitEff.supply,0.75,1.35)
+  supplyEfficiency:cap(1+traitEff.supply,0.75,1.35),
+  devotion:dev.devotion,
+  devotionBonus:dev.powerBonus,
+  loyaltyRisk:dev.loyaltyRisk
  };
 }
 
@@ -354,16 +421,55 @@ function faithGroupOf(g,realm){
 
 export function resolveBattleCommanders(g,winnerRealm,loserArmies,{loserRemaining=0.5,fieldBattle=true,winnerArmies=[]}={}){
  const m=initMilitary(g),events=[];
+ const winCmds=[];
  for(const a of winnerArmies||[]){
   if(!a||a.owner!==winnerRealm)continue;
-  const cmdId=m.armies[a.id]?.commander;
+  const r=m.armies[a.id];
+  const cmdId=r?.commander;
   const cmd=cmdId&&g.politics?.people?.[cmdId];
   if(!cmd||cmd.alive===false)continue;
   cmd.prestige=(cmd.prestige||0)+4;
   cmd.influence=(cmd.influence||0)+3;
   cmd.loyalty=cap((cmd.loyalty??55)+4,0,100);
   cmd.battlesWon=(cmd.battlesWon||0)+1;
+  r.devotion=cap((Number.isFinite(r.devotion)?r.devotion:30)+10,0,100);
+  winCmds.push({cmd,army:a,rec:r});
   events.push({kind:'victory',commander:cmdId,realm:winnerRealm});
+ }
+ // Three Kingdoms Sworn Battle-Brothers: co-commanding victors forge a lasting bond
+ if(winCmds.length>=2){
+  const a=winCmds[0].cmd,b=winCmds[1].cmd;
+  recordMilitaryBond(g,a.id,b.id,'sworn_ally',`Fought shoulder to shoulder in victory (${g.year||1450})`);
+  events.push({kind:'sworn_ally',a:a.id,b:b.id,realm:winnerRealm});
+ }
+ const loseCmds=[];
+ for(const a of loserArmies||[]){
+  if(!a||a.owner===winnerRealm)continue;
+  const r=m.armies[a.id];
+  if(r)r.devotion=cap((Number.isFinite(r.devotion)?r.devotion:30)-8,0,100);
+  const cmdId=r?.commander;
+  const cmd=cmdId&&eligibleCommander(g,a,cmdId)?g.politics?.people?.[cmdId]:null;
+  if(cmd)loseCmds.push({cmd,army:a,rec:r});
+ }
+ // Three Kingdoms Battlefield Commander Clash / Duel Highlight
+ if(fieldBattle&&winCmds.length&&loseCmds.length){
+  const wLead=[...winCmds].sort((x,y)=>effectiveCharacterSkill(g,y.cmd,'martial')-effectiveCharacterSkill(g,x.cmd,'martial')||x.cmd.id.localeCompare(y.cmd.id))[0];
+  const lLead=[...loseCmds].sort((x,y)=>effectiveCharacterSkill(g,y.cmd,'martial')-effectiveCharacterSkill(g,x.cmd,'martial')||x.cmd.id.localeCompare(y.cmd.id))[0];
+  const wScore=effectiveCharacterSkill(g,wLead.cmd,'martial')+Math.round((commanderTraitEffects(wLead.cmd).power||0)*30)+Math.floor(rng(m)*6);
+  const lScore=effectiveCharacterSkill(g,lLead.cmd,'martial')+Math.round((commanderTraitEffects(lLead.cmd).power||0)*30)+Math.floor(rng(m)*6);
+  const duelWin=wScore>=lScore?wLead:lLead;
+  const duelLose=wScore>=lScore?lLead:wLead;
+  duelWin.cmd.duelsWon=(duelWin.cmd.duelsWon||0)+1;
+  duelWin.cmd.prestige=(duelWin.cmd.prestige||0)+8;
+  duelWin.rec.devotion=cap((duelWin.rec.devotion??30)+6,0,100);
+  duelLose.cmd.prestige=Math.max(0,(duelLose.cmd.prestige||0)-5);
+  duelWin.cmd.memories=Array.isArray(duelWin.cmd.memories)?duelWin.cmd.memories:[];
+  duelWin.cmd.memories.unshift(`Besting ${duelLose.cmd.name} in a battlefield duel (${g.year||1450}).`);
+  duelLose.cmd.memories=Array.isArray(duelLose.cmd.memories)?duelLose.cmd.memories:[];
+  duelLose.cmd.memories.unshift(`Humbled in single combat by ${duelWin.cmd.name} (${g.year||1450}).`);
+  recordMilitaryBond(g,duelWin.cmd.id,duelLose.cmd.id,'blood_nemesis',`Clashed in single combat on the field (${g.year||1450})`);
+  note(g,duelWin.army.owner,`${duelWin.cmd.name} defeated ${duelLose.cmd.name} in a battlefield clash (+8 prestige, Blood Nemesis forged).`);
+  events.push({kind:'duel',winner:duelWin.cmd.id,loser:duelLose.cmd.id,winnerName:duelWin.cmd.name,loserName:duelLose.cmd.name});
  }
  const threshold=fieldBattle?0.35:0.45;
  if(loserRemaining>=threshold)return events;
@@ -498,8 +604,56 @@ export function militaryAction(g,world,action,id,extra){
  }
  if(action==='specialize'){const d=REGIMENTS[extra];if(!d||!regimentOptions(g,g.player).includes(extra))return no('Regiment unavailable to this military tradition.');const used=Object.entries(r.regiments).filter(([k])=>REGIMENTS[k].type===d.type).reduce((n,[,v])=>n+v,0),n=Math.min(30,(a[d.type]||0)-used);if(n<10||f.treasury<d.cost||(p?.owner!==g.player||controller(g,a.province)!==g.player))return no('Need 10 untrained troops, gold and a friendly holding.');f.treasury-=d.cost;r.regiments[extra]=(r.regiments[extra]||0)+n;return ok(n+' troops trained as '+d.name+'.');}
  if(action==='engine')return equipSiegeEngine(g,g.player,id,extra);
- if(action==='dismiss-commander'){r.commander=null;return ok('Commander relieved of duty.');}
- if(action==='commander'){const c=g.politics.people[extra];if(!eligibleCommander(g,a,extra)||Object.entries(g.military.armies).some(([key,v])=>key!==id&&v.commander===extra&&g.armies[key]))return no('Select an available adult character from your court.');r.commander=extra;if(c&&c.role!=='landed')c.role='commander';return ok(c.name+' appointed commander. Martial skill '+c.skills.martial+'.');}
+ if(action==='dismiss-commander'){
+  const prevId=r.commander;
+  const devBefore=commanderDevotionView(g,id);
+  const prevCmd=prevId?g.politics?.people?.[prevId]:null;
+  const rulerId=g.politics?.realms?.[g.player]?.ruler||null;
+  let slightedMsg='';
+  if(prevCmd&&prevCmd.id!==rulerId&&((prevCmd.battlesWon||0)>=2||devBefore.devotion>=65)&&!devBefore.triumphActive){
+   adjustCommanderStanding(g,prevCmd,rulerId,-14,-10,`Relieved of command despite the army's devotion in ${g.year||1450}.`);
+   prevCmd.grievances=Array.isArray(prevCmd.grievances)?prevCmd.grievances:[];
+   prevCmd.grievances.unshift({kind:'slighted_commander',year:g.year||1450,text:'Dismissed while celebrated by the troops.'});
+   slightedMsg=` (${prevCmd.name} feels slighted: −14 opinion).`;
+  }
+  r.commander=null;
+  r.devotion=Math.max(20,Math.round((r.devotion??30)*0.7));
+  return ok('Commander relieved of duty.'+slightedMsg);
+ }
+ if(action==='reward-commander'){
+  const cmdId=r.commander;
+  const cmd=cmdId&&eligibleCommander(g,a,cmdId)?g.politics?.people?.[cmdId]:null;
+  if(!cmd)return no('Assign an active living commander to this army first.');
+  if((f.treasury||0)<90)return no('Need 90 gold to award a Grand Campaign Triumph.');
+  f.treasury-=90;
+  f.prestige=(f.prestige||0)+8;
+  const rulerId=g.politics?.realms?.[g.player]?.ruler||null;
+  adjustCommanderStanding(g,cmd,rulerId,18,12,`Awarded a Grand Campaign Triumph by the Crown in ${g.year||1450}.`);
+  cmd.prestige=(cmd.prestige||0)+10;
+  cmd.triumphUntil=(g.turn||0)+24;
+  a.morale=cap((a.morale||75)+10,15,100);
+  r.devotion=cap((Number.isFinite(r.devotion)?r.devotion:30)+8,0,100);
+  note(g,g.player,`${cmd.name} received a Grand Campaign Triumph (−90g, +18 opinion, +10 morale, crown loyalty secured for 24 mo).`);
+  return ok(`Campaign Triumph awarded to ${cmd.name} (+18 opinion, +10 morale, +8 prestige).`);
+ }
+ if(action==='commander'){
+  const c=g.politics.people[extra];
+  if(!eligibleCommander(g,a,extra)||Object.entries(g.military.armies).some(([key,v])=>key!==id&&v.commander===extra&&g.armies[key]))return no('Select an available adult character from your court.');
+  const prevId=r.commander;
+  if(prevId&&prevId!==extra){
+   const devBefore=commanderDevotionView(g,id);
+   const prevCmd=g.politics?.people?.[prevId];
+   const rulerId=g.politics?.realms?.[g.player]?.ruler||null;
+   if(prevCmd&&prevCmd.id!==rulerId&&((prevCmd.battlesWon||0)>=2||devBefore.devotion>=65)&&!devBefore.triumphActive){
+    adjustCommanderStanding(g,prevCmd,rulerId,-14,-10,`Replaced in command despite the army's devotion in ${g.year||1450}.`);
+    prevCmd.grievances=Array.isArray(prevCmd.grievances)?prevCmd.grievances:[];
+    prevCmd.grievances.unshift({kind:'slighted_commander',year:g.year||1450,text:'Replaced while celebrated by the troops.'});
+   }
+  }
+  r.commander=extra;
+  if(c&&c.role!=='landed')c.role='commander';
+  return ok(c.name+' appointed commander. Martial skill '+c.skills.martial+'.');
+ }
  if(action==='resupply'){if(size(a)<=0||p?.owner!==g.player||controller(g,a.province)!==g.player||!local||f.treasury<65||local.stock.grain<8||g.turn-r.lastResupply<1)return no('Need friendly land, 65 gold and 8 grain; once per month.');f.treasury-=65;local.stock.grain-=8;r.supply=cap(r.supply+35,0,100);r.fatigue=cap(r.fatigue-15,0,100);r.lastResupply=g.turn;return ok('Army resupplied.');}
  return no('Unknown military order.');
 }

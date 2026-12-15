@@ -5,6 +5,7 @@ import {allocateCharacterName,allocateHouseName} from './name-pools.js';
 import {humanControlsRealm,humanControlsCharacter,reconcileCareer} from './player-career.js';
 import {estateLaw,estateSuccession} from './estate-succession.js';
 import {characterInteraction,recordLifeEvent,rememberBereavement,personalPoliticalSupport,recordGrievance,actAgainstNatureStress} from './character-agency.js';
+import {inheritPoliticalStanding} from './character-decisions.js';
 import {reconcileRegency,tickRegency,regencyAction} from './regency-systems.js';
 import {
  successionCandidates,nominateSuccessor,hereditaryLine,crownExcluded,crownExclusionTerms,
@@ -12,7 +13,7 @@ import {
  normalizeSuccessionLaw,normalizeGenderLaw,governmentSuccessionProfile,setTitleSuccessionLaw,
  titleSuccessionCandidates,dynasticPrestige,allDynasticPrestige
 } from './succession-systems.js';
-import {feudalHierarchy,obligationProfile,creditEstateIncome,estateExemptionAction} from './feudal-obligations.js';
+import {feudalHierarchy,obligationProfile,creditEstateIncome,estateExemptionAction,vassalContractAction} from './feudal-obligations.js';
 import {estateDisputeAction} from './estate-conflicts.js';
 import {resolveVassalPetition} from './vassal-courts.js';
 import {
@@ -519,6 +520,11 @@ export function politicsAction(g,world,action,id,extra){
  if(action==='nominate-successor'){const result=nominateSuccessor(g,g.player,id);if(result.ok)sync(g,g.player);return result;}
  if(action==='estate-dispute')return estateDisputeAction(g,g.player,id,extra);
  if(action==='vassal-petition')return resolveVassalPetition(g,g.player,id,extra);
+ if(action==='vassal-contract'){
+  const result=vassalContractAction(g,g.player,id,extra);
+  if(result.ok)log(g,result.msg);
+  return result;
+ }
  if(action==='charter-grant'||action==='charter-revoke'){
   const grant=action==='charter-grant';
   const result=estateExemptionAction(g,g.player,id,extra,grant,grant||councilPermission(g,g.player,'revoke'));
@@ -891,6 +897,7 @@ function death(g,world,c){
     recordGrievance(g,estateHeir.id,gr.against,gr.reason,Math.round((gr.severity||45)*0.7),{permanent:true,inherited:true});
    }
   }
+  inheritPoliticalStanding(g,c,estateHeir);
  }
  else if(g.factions[realm])g.factions[realm].treasury+=inheritance;
  c.wealth=0;

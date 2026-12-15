@@ -377,7 +377,7 @@ export function reignPanel(g,esc) {
     ];
     if(terms.available)actions.unshift(['petition/accept/'+x.id,terms.grant,terms.cost]);
     if(terms.swing)actions.push(['petition/separate/'+x.id+'/'+terms.swing.id,'Grant '+terms.swing.name+' 40 gold to withdraw · petitioner opinion of them −15',40]);
-    return '<h4>'+esc(lord.name+' · '+terms.demand)+'</h4><p>'+esc(x.province+' · '+Math.max(0,x.deadline-g.turn)+' months left. '+terms.summary)+'</p>'+buttons(actions);
+    return '<h4>'+esc(lord.name+' · '+terms.demand)+'</h4><p>'+esc(x.province+' · '+Math.max(0,x.deadline-g.turn)+' months left. '+terms.summary)+'</p>'+(terms.factionRisk?'<p class="smallnote dossier-fallout-note"><b>If refused:</b> '+esc(terms.factionRisk)+'</p>':'')+buttons(actions);
   });
   const guarantees=estateGuarantees(g,g.player).map(d=>'<p>'+esc(d.signer+' pledged '+d.province+' '+d.kind+
     (d.kind==='tax'?' at most ':' at least ')+d.level+' · '+(d.until-g.turn)+' months left')+'</p>');

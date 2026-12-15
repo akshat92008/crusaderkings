@@ -328,3 +328,147 @@ export function crownExclusionTerms(g,realm,id){
  if(!excluded&&!successionCandidates(g,realm).some(c=>c.id===id))return null;
  return {excluded,prestige:excluded?15:25,legitimacy:excluded?5:10};
 }
+
+function relationToHead(head,p){
+ if(!head||!p)return 'Candidate';
+ if((head.children||[]).includes(p.id))return p.sex==='female'?'Daughter':'Son';
+ if((p.parents||[]).some(pid=>(head.children||[]).includes(pid)))return 'Grandchild';
+ if((head.parents||[]).some(pid=>(p.parents||[]).includes(pid)))return p.sex==='female'?'Sister':'Brother';
+ if(p.house&&p.house===head.house)return 'Dynastic Kin';
+ return 'Magnate Elector';
+}
+
+// Pure deterministic CK2-grade Succession Line, Partition Forecast & Dynastic Claim Ledger.
+export function successionLineView(g,realm=g.player,world=null){
+ const s=g.politics?.realms?.[realm];
+ const head=g.politics?.people?.[s?.ruler];
+ if(!s||!head)return null;
+ const law=titleSuccessionLaw(g,'k:'+realm);
+ const policy=crownPolicy(g,realm);
+ const isElective=['elective','tanistry','patrician_elective'].includes(law);
+ const elect=isElective?electionView(g,realm):null;
+ const votesById=new Map((elect?.candidates||[]).map(c=>[c.id,c.votes]));
+ const rawCandidates=successionCandidates(g,realm);
+ const line=rawCandidates.slice(0,4).map((p,idx)=>({
+  rank:idx+1,
+  id:p.id,
+  name:p.name||p.id,
+  age:p.age||0,
+  house:p.house||'Unlanded',
+  sameHouse:Boolean(p.house&&p.house===head.house),
+  relation:relationToHead(head,p),
+  votes:isElective?(votesById.get(p.id)||0):null,
+  excluded:crownExcluded(p,realm)
+ }));
+
+ const provName=pid=>world?.provinces?.find(x=>x.id===pid)?.name||g.provinces?.[pid]?.name||pid;
+ const crownDomain=Object.entries(g.politics?.holdings||{})
+  .filter(([pid,h])=>h.realm===realm&&h.lord===head.id&&g.provinces?.[pid]?.owner===realm)
+  .map(([pid])=>({id:pid,name:provName(pid)}))
+  .sort((a,b)=>a.id.localeCompare(b.id));
+
+ const reps=partitionRepresentatives(g,head);
+ const lawIsPartition=law==='partition';
+ const splits=[];
+ if(reps.length>1){
+  const buckets=reps.map(rep=>({
+   heirId:rep.id,
+   heirName:rep.name||rep.id,
+   relation:relationToHead(head,rep),
+   isPrimary:rep.id===line[0]?.id,
+   provinces:[],
+   gainsClaim:rep.id!==line[0]?.id
+  }));
+  if(lawIsPartition&&crownDomain.length>1){
+   // Primary heir keeps capital/first domain; remaining crown provinces split deterministically
+   crownDomain.forEach((prov,idx)=>{
+    const slot=idx===0?0:(idx%buckets.length);
+    buckets[slot].provinces.push(prov);
+   });
+  }else if(crownDomain.length){
+   buckets[0].provinces.push(...crownDomain);
+  }
+  splits.push(...buckets);
+ }
+
+ const atRisk=Boolean(
+  !line.length ||
+  (line[0]&&!line[0].sameHouse) ||
+  (lawIsPartition&&reps.length>1&&crownDomain.length>1)
+ );
+ const partitionSummary=!line.length
+  ?'No eligible heir in line — realm risks dynastic extinction or regency crisis.'
+  :line[0]&&!line[0].sameHouse
+   ?`Warning: Current heir ${line[0].name} belongs to House ${line[0].house} (outside House ${head.house}).`
+   :lawIsPartition&&reps.length>1&&crownDomain.length>1
+    ?`Gavelkind Partition will divide ${crownDomain.length} crown estates across ${reps.length} children; younger heirs gain throne claims.`
+    :reps.length>1
+     ?`${line[0].name} inherits the unified crown domain; ${reps.length-1} younger heir(s) receive rival succession claims.`
+     :`Unified succession secured under ${line[0].name} (${SUCCESSION_LAWS[law]||law}).`;
+
+ // Pressable foreign dynastic claims held by living adult courtiers/kin
+ const pressableClaims=[];
+ const seenClaims=new Set();
+ for(const p of Object.values(g.politics?.people||{})){
+  if(!p?.alive||p.realm!==realm||p.age<18||g.feudal?.prisoners?.[p.id]?.status==='held')continue;
+  for(const foreign of new Set(p.claims||[])){
+   if(foreign===realm||!g.politics?.realms?.[foreign])continue;
+   if(!Object.values(g.provinces||{}).some(pr=>pr.owner===foreign))continue;
+   const key=p.id+':'+foreign;
+   if(seenClaims.has(key))continue;
+   seenClaims.add(key);
+   const activeClaim=Object.values(g.conflict?.claims||{}).some(c=>c.realm===realm&&c.foreign===foreign&&c.claimant===p.id&&(c.expires||0)>g.turn);
+   pressableClaims.push({
+    personId:p.id,
+    personName:p.name||p.id,
+    house:p.house||'Court',
+    sameHouse:Boolean(p.house&&p.house===head.house),
+    foreignRealm:foreign,
+    foreignName:g.factions?.[foreign]?.name||foreign,
+    activeClaim
+   });
+  }
+ }
+ pressableClaims.sort((a,b)=>Number(b.sameHouse)-Number(a.sameHouse)||a.foreignName.localeCompare(b.foreignName)||a.personName.localeCompare(b.personName));
+
+ // Domestic rival claimants targeting this throne
+ const domesticClaimants=Object.values(g.feudal?.claimants||{})
+  .filter(c=>c.realm===realm&&g.politics?.people?.[c.person]?.alive&&c.person!==head.id)
+  .map(c=>{
+   const cp=g.politics.people[c.person];
+   return {personId:cp.id,name:cp.name||cp.id,house:cp.house||'Unlanded',strength:c.strength||'weak'};
+  })
+  .slice(0,4);
+
+ // Active bloodlines tied to the ruling house
+ const bloodlines=Object.values(g.deepSystems?.bloodlines||{})
+  .filter(b=>b&&(b.house===head.house||b.founderHouse===head.house||b.realm===realm))
+  .map(b=>({id:b.id,name:b.name,founder:b.founderName||b.founder||head.name,bonus:b.bonusDesc||b.kind||'Dynastic prestige'}));
+
+ return {
+  realm,
+  law,
+  lawLabel:SUCCESSION_LAWS[law]||law,
+  genderLaw:policy.gender,
+  genderLabel:GENDER_LAWS[policy.gender]||policy.gender,
+  faithLaw:policy.faith,
+  faithLabel:FAITH_LAWS[policy.faith]||policy.faith,
+  isElective,
+  rulerId:head.id,
+  rulerName:head.name||head.id,
+  rulerHouse:head.house||'Royal House',
+  dynasticPrestige:dynasticPrestige(g,head.house),
+  line,
+  partitionForecast:{
+   atRisk,
+   lawIsPartition,
+   heirCount:reps.length,
+   crownDomainCount:crownDomain.length,
+   splits,
+   summary:partitionSummary
+  },
+  pressableClaims:pressableClaims.slice(0,6),
+  domesticClaimants,
+  bloodlines:bloodlines.slice(0,3)
+ };
+}

@@ -5,10 +5,11 @@ import {controller} from './campaign-war.js';
 import {isImprisoned} from './feudal-systems.js';
 import {governmentPolicyModifiers,governmentMotionAction,tickGovernmentMotions} from './government-deliberations.js';
 import {administratorBonus,civilServiceAction,tickCivilService,examinationRank} from './imperial-civil-service.js';
-import {merchantChairBonus,merchantCampaign,tickMerchantElections,reservePasture,tickSteppePasture} from './regional-institutions.js';
+import {merchantChairBonus,merchantCampaign,merchantElectionView,tickMerchantElections,reservePasture,steppePastureView,tickSteppePasture} from './regional-institutions.js';
 import {regionalPoliticalAction,regionalPoliticalModifiers,tickRegionalPolitics} from './regional-politics.js';
 import {procedureAction,tickInstitutionProcedures} from './institution-procedures.js';
 import {localProgramAction,tickLocalPrograms} from './local-institution-programs.js';
+import {obligationProfile,feudalHierarchy} from './feudal-obligations.js';
 const cap=(x,a,b)=>Math.max(a,Math.min(b,x)),ok=msg=>({ok:true,msg}),no=msg=>({ok:false,msg});
 const own=(g,r)=>Object.values(g.provinces).filter(p=>p.owner===r&&controller(g,p.id)===r);
 const ruler=(g,r)=>g.politics.people[g.politics.realms[r]?.ruler];
@@ -254,8 +255,221 @@ export function governmentSignatureActions(g,r=g.player){
  }else if(['kinship','military'].includes(type)){
   list.push({id:'tribal:retinue',label:'Raise Loyal Retinues',desc:'+2% levies per retinue tier',activeUntil:0,ready:true});
  }
- return list;
-}
+  return list;
+ }
+
+ const GOVERNMENT_TITLES=Object.freeze({
+  feudal:'Feudal Monarchy',
+  centralized:'Centralized Crown',
+  imperial:'Imperial Bureaucracy',
+  republic:'Merchant Republic',
+  sultanate:'Dynastic Sultanate',
+  steppe:'Steppe Khanate',
+  shogunate:'Military Shogunate',
+  confederation:'Estate Confederation',
+  regional:'Regional Mandala',
+  city:'Free Civic Republic',
+  military:'Martial Principality',
+  tributary:'Tributary Realm',
+  kinship:'Kinship Commonwealth'
+ });
+
+ export function governmentOverviewView(g,r=g.player){
+  const m=governmentMechanics(g,r);
+  const s=m.state||{};
+  const d=INSTITUTION_TYPES[m.type]||INSTITUTION_TYPES.feudal;
+  const landCount=own(g,r).length;
+  const signatureActions=governmentSignatureActions(g,r);
+  let metricLabel='Institutional Cadre',metricValue='Active',metricDetail=m.officeRule;
+  if(m.type==='feudal'||m.type==='confederation'){
+   const active=Object.keys(s.compacts||{}).length;
+   metricLabel='Estate Compacts';
+   metricValue=`${active} / ${Math.max(1,landCount)} estates`;
+   metricDetail='Consensual estate compacts boost vassal loyalty & royal levies (+12% max).';
+  }else if(m.type==='regional'){
+   const grants=s.regionalPolitics?.grants||0,compacts=Object.keys(s.compacts||{}).length;
+   metricLabel='Samanta Mandala';
+   metricValue=`${grants} grants · ${compacts} charters`;
+   metricDetail='Samanta land grants & temple charters secure local trust and levies.';
+  }else if(m.type==='imperial'||m.type==='centralized'){
+   const corr=Math.round(s.civilService?.corruption??15),offices=Object.keys(s.offices||{}).length;
+   metricLabel='Censorate & Offices';
+   metricValue=`${corr}% corruption · ${offices} governors`;
+   metricDetail='Examined civil-service governors expand crown tax while purges curb corruption.';
+  }else if(m.type==='republic'){
+   const houses=Object.keys(s.houses||{}).length;
+   const nextEl=s.election?.nextTurn?Math.max(0,s.election.nextTurn-g.turn)+'m':'scheduled';
+   metricLabel='Patrician Senate';
+   metricValue=`${houses} funded · election ${nextEl}`;
+   metricDetail='Merchant houses & maritime monopolies drive republic trade dominance.';
+  }else if(m.type==='city'){
+   const gld=s.guilds||{artisans:1,merchants:1,masons:1};
+   metricLabel='Urban Guild Ranks';
+   metricValue=`M${gld.merchants||1} · A${gld.artisans||1} · B${gld.masons||1}`;
+   metricDetail='Chartered artisan, merchant, and mason guilds compound urban tax & trade.';
+  }else if(m.type==='sultanate'){
+   const dec=Math.round(s.regionalPolitics?.decadence??20),rets=Object.keys(s.retainers||{}).length;
+   metricLabel='Dynastic Decadence';
+   metricValue=`${dec}% decadence · ${rets} households`;
+   metricDetail='Austerity decrees & Iqta cadastres restrain decadence while retainers bolster morale.';
+  }else if(m.type==='steppe'){
+   metricLabel='Steppe Herds & Clans';
+   metricValue=`${s.herds||0}/100 herds · ${s.retinues||0} retinues`;
+   metricDetail='Pasture reserves and kurultai cavalry surges power mobile steppe warfare.';
+  }else if(m.type==='shogunate'){
+   const rets=Object.keys(s.retainers||{}).length;
+   metricLabel='Daimyo Retainers';
+   metricValue=`${rets} houses · ${(s.hostageOrderUntil||0)>g.turn?'Hostages held':'Open domains'}`;
+   metricDetail='Hostage accords and sword hunts hold daimyo coalitions in check.';
+  }else if(m.type==='tributary'){
+   const accts=tributeAccounts(g,r).length;
+   metricLabel='Tribute Compacts';
+   metricValue=`${accts} active tributaries`;
+   metricDetail='Bilateral tribute accounts channel steady revenue and mandate prestige.';
+  }else{
+   metricLabel='Communal Reserves';
+   metricValue=`${s.reserves||0}/120 stores · ${s.retinues||0} retinues`;
+   metricDetail='Communal granaries and prestige warbands sustain kinship resilience.';
+  }
+
+  const edictDefs=[
+   ['monopolyUntil','Maritime Trade Monopoly'],
+   ['convoyUntil','Escorted Maritime Convoy'],
+   ['cavalrySurgeUntil','Kurultai Cavalry Surge'],
+   ['kurultaiOathUntil','Sky-Oath Kurultai'],
+   ['purgeUntil','Censorate Purge'],
+   ['celestialMandateUntil','Imperial Mandate Edict'],
+   ['hostageOrderUntil','Daimyo Hostage Accord'],
+   ['swordHuntUntil','Sword Hunt Disarmament'],
+   ['decadencePledgeUntil','Decadence Austerity Decree'],
+   ['iqtaCadastreUntil','Iqta Cadastre Audit'],
+   ['samantaCharterUntil','Samanta Mandala Charter']
+  ];
+  const activeEdicts=edictDefs
+   .filter(([k])=>(s[k]||0)>g.turn)
+   .map(([k,label])=>({id:k,label,monthsLeft:Math.max(1,(s[k]||0)-g.turn)}));
+
+  // Asymmetric Playable Regime Sub-Game Dashboard (tailored to each of the 5 major government archetypes)
+  let subgame=null;
+  const f=g.factions?.[r];
+  if(m.packageId==='mercantile_republic'){
+   const ev=merchantElectionView(g,r);
+   const cands=(ev?.candidates||[]).slice(0,4).map((c,i)=>({
+    rank:i+1,id:c.id,name:c.name,house:c.house,score:Math.round(c.score),fund:c.fund||0,canFund:Boolean(ev?.canFund&&(c.fund||0)<150&&(f?.treasury||0)>=50)
+   }));
+   const houseCount=Object.keys(s.houses||{}).length;
+   const repRows=cands.length
+    ?cands.map(c=>({label:`#${c.rank} ${c.name} (${c.house})`,value:`Score ${c.score}${c.fund?` · ${c.fund}g`:''}`,actionId:c.canFund?'merchant:campaign':null,actionExtra:c.id,actionLabel:'Back (50g)'}))
+    :[
+     {label:'Funded Patrician Houses',value:`${houseCount} / 2 needed for ballot`,tone:houseCount>=2?'pos':'warn'},
+     {label:'Republic Treasury',value:`${Math.round(f?.treasury||0)}g`,tone:'neutral'},
+     {label:'Trade Monopoly Charter',value:(s.tradeMonopolyUntil||0)>g.turn?'Active':'Available (140g)',tone:(s.tradeMonopolyUntil||0)>g.turn?'pos':'neutral'}
+    ];
+   subgame={
+    kind:'mercantile_republic',
+    title:'Patrician Senate & Doge Election Race',
+    status:ev?.chair?`Presiding Chair: ${ev.chair.name} (${ev.chair.house})`:`${houseCount} Funded Merchant House(s)`,
+    countdown:ev?.next!=null?`${Math.max(0,ev.next-g.turn)}m to ballot`:'Fund 2+ houses to open Senate race',
+    rows:repRows,
+    cta:cands[0]?.canFund?{id:'merchant:campaign',extra:cands[0].id,label:'Fund Leading Campaign (50g)'}:{id:'republic:monopoly',extra:'',label:'Charter Trade Monopoly (140g)'}
+   };
+  }else if(m.packageId==='east_asian_mandate'){
+   const corr=Math.round(s.civilService?.corruption??15);
+   const examined=Object.keys(s.civilService?.ranks||{}).length;
+   const offices=Object.keys(s.offices||{}).length;
+   const tributes=m.type==='tributary'?tributeAccounts(g,r).length:0;
+   subgame={
+    kind:'east_asian_mandate',
+    title:'Censorate Audit & Imperial Examinations',
+    status:corr>=45?`High Graft Alert (${corr}% corruption)`:`Bureaucratic Integrity (${100-corr}%)`,
+    countdown:`${examined} examined scholar(s) · ${offices} appointed office(s)${tributes?` · ${tributes} tributary`:''}`,
+    meter:{label:'Provincial Graft Risk',value:corr,max:100,dangerAt:45},
+    rows:[
+     {label:'Provincial Corruption',value:`${corr}%`,tone:corr>=45?'neg':corr>=25?'warn':'pos'},
+     {label:'Examined Magistrates',value:`${examined} ranked`,tone:'pos'},
+     {label:'Active Circuit Offices',value:`${offices} / ${Math.max(1,landCount)}`,tone:'neutral'}
+    ],
+    cta:corr>=25?{id:'imperial:purge',extra:'',label:'Launch Censorate Purge (90g)'}:{id:'civil:exam',extra:'',label:'Hold Imperial Examinations'}
+   };
+  }else if(m.packageId==='steppe_kurultai'){
+   const pv=steppePastureView(g,r);
+   const holdings=Object.values(g.politics?.holdings||{}).filter(h=>h.realm===r);
+   const avgClan=holdings.length?Math.round(holdings.reduce((n,h)=>n+(h.loyalty||50),0)/holdings.length):60;
+   subgame={
+    kind:'steppe_kurultai',
+    title:'Kurultai Clans & Seasonal Pastures',
+    status:pv?`${pv.season} Grazing · ${pv.active?'Pasture Reserves Secured':'Open Steppe'}`:`Communal Stores ${s.reserves||0}/120`,
+    countdown:`${s.herds||0}/100 Herds · ${s.retinues||0} Prestige Retinues`,
+    meter:{label:'Herd Capacity',value:s.herds||0,max:100,dangerAt:20},
+    rows:[
+     {label:'Clan Loyalty Average',value:`${avgClan}/100`,tone:avgClan>=60?'pos':avgClan<40?'neg':'warn'},
+     {label:'Steppe Herds',value:`${s.herds||0}/100`,tone:(s.herds||0)>=40?'pos':'warn'},
+     {label:'Pasture Reserve',value:pv?.active?`${Math.max(1,(pv.until||0)-g.turn)}m left`:'Unreserved',tone:pv?.active?'pos':'neutral'}
+    ],
+    cta:m.type==='steppe'&&!pv?.active&&(s.herds||0)>=10?{id:'steppe:pasture',extra:'',label:'Reserve Steppe Pastures (80g)'}:{id:m.type==='steppe'?'steppe:cavalry':'tribal:retinue',extra:'',label:m.type==='steppe'?'Kurultai Cavalry Surge':'Raise Prestige Retinue'}
+   };
+  }else if(m.packageId==='islamic_sultanate'){
+   const dec=Math.round(s.regionalPolitics?.decadence??20);
+   const rets=Object.keys(s.retainers||{}).length;
+   subgame={
+    kind:'islamic_sultanate',
+    title:'Dynastic Decadence & Household Retainers',
+    status:dec>=65?'Crisis Threshold Reached — Risk of Decadence Revolt!':dec>=40?'Elevated Court Indulgence':'Disciplined Household',
+    countdown:`${rets} Funded Retainer House(s) · Danger Threshold 65%`,
+    meter:{label:'Dynastic Decadence',value:dec,max:100,dangerAt:65},
+    rows:[
+     {label:'Decadence Meter',value:`${dec}% / 65% limit`,tone:dec>=65?'neg':dec>=40?'warn':'pos'},
+     {label:'Household Retainers',value:`${rets} sworn house(s)`,tone:'pos'},
+     {label:'Austerity / Cadastre',value:(s.iqtaCadastreUntil||0)>g.turn?'Iqta Audited':(s.decadencePledgeUntil||0)>g.turn?'Austerity Active':'Standard Dues',tone:'neutral'}
+    ],
+    cta:m.type==='sultanate'?{id:'sultanate:decadence',extra:'',label:'Enforce Austerity Decree (100g)'}:{id:'tribal:retinue',extra:'',label:'Mustering Household Retinues'}
+   };
+  }else{
+   // Western Feudal / Indian Mandala / Shogunate / Confederation — 5-Tier Feudal Revenue Pyramid
+   const hier=feudalHierarchy(g,r);
+   const ob=obligationProfile(g,r,hier);
+   const domainPct=Math.round((ob.domainShare||0)*100);
+   const directPct=Math.round((ob.directShare||0)*100);
+   const indirectPct=Math.round((ob.indirectShare||0)*100);
+   const compacts=Object.keys(s.compacts||{}).length;
+   const grants=s.regionalPolitics?.grants||0;
+   subgame={
+    kind:m.packageId,
+    title:m.type==='regional'?'Mandala Samanta Pyramid & Revenue Split':m.type==='shogunate'?'Shogunate Daimyo Balance & Domain Split':'5-Tier Feudal Pyramid & Vassal Revenue Split',
+    status:`Crown Domain ${domainPct}% · Direct Magnates ${directPct}% · Sub-Vassals ${indirectPct}%`,
+    countdown:`${ob.directCount} direct magnates · ${ob.subCount} sub-vassals · ${ob.baronyCount} baronies`,
+    rows:[
+     {label:'Crown Domain Share',value:`${domainPct}%`,tone:domainPct>=35?'pos':'warn'},
+     {label:'Direct Magnate Dues',value:`${directPct}% (${ob.directCount} estates)`,tone:'neutral'},
+     {label:'Sub-Vassal & Barony Layer',value:`${indirectPct}% (${ob.subCount} sub · ${ob.baronyCount} barons)`,tone:'neutral'},
+     {label:m.type==='regional'?'Active Samanta Charters':'Active Estate Compacts',value:`${m.type==='regional'?grants+' grants · ':''}${compacts} compacts`,tone:'pos'}
+    ],
+    cta:m.type==='regional'?{id:'regional:samanta',extra:'',label:'Charter Regional Samantas (130g)'}:m.type==='shogunate'?{id:'shogunate:hostage',extra:'',label:'Daimyo Hostage Accord (110g)'}:{id:'motion:propose',extra:'',label:'Propose Realm Assembly Motion'}
+   };
+  }
+
+  return {
+   type:m.type,
+   title:GOVERNMENT_TITLES[m.type]||m.name,
+   institutionName:d.name,
+   coreActionLabel:`${d.action} (${d.cost}g)`,
+   mode:m.mode,
+   packageId:m.packageId,
+   succession:m.succession,
+   allowedLaws:m.allowedLaws,
+   officeRule:m.officeRule,
+   militaryLoop:m.militaryLoop,
+   economyLoop:m.economyLoop,
+   politicsLoop:m.politicsLoop,
+   modifiers:m.modifiers,
+   metricLabel,
+   metricValue,
+   metricDetail,
+   activeEdicts,
+   signatureActions,
+   subgame
+  };
+ }
 export function governmentAction(g,world,id,extra){if(id==='estate:renew')return renewEstate(g,g.player,extra);if(id==='tribute:waive')return waiveArrears(g,g.player,extra);if(id==='motion:propose')return governmentMotionAction(g,g.player,'propose');if(id==='motion:lobby')return governmentMotionAction(g,g.player,'lobby',extra);if(id==='civil:exam')return civilServiceAction(g,g.player,'exam',extra);if(id==='civil:audit')return civilServiceAction(g,g.player,'audit',extra);if(id==='merchant:campaign')return merchantCampaign(g,g.player,extra);if(id==='steppe:pasture')return reservePasture(g,g.player);if(id==='steppe:cavalry'||id==='steppe:kurultai')return steppeCavalrySurge(g,g.player);if(id==='steppe:kurultai_oath')return steppeKurultaiOath(g,g.player);if(id==='republic:monopoly')return republicMonopoly(g,g.player);if(id==='republic:maritime_convoy')return republicMaritimeConvoy(g,g.player);if(id==='imperial:purge')return imperialCensorPurge(g,g.player);if(id==='imperial:celestial_mandate')return imperialCelestialMandate(g,g.player);if(id==='shogunate:hostage')return shogunateHostageAccord(g,g.player);if(id==='shogunate:sword_hunt')return shogunateSwordHunt(g,g.player);if(id==='sultanate:decadence')return sultanateDecadenceControl(g,g.player);if(id==='sultanate:iqta_cadastre')return sultanateIqtaCadastre(g,g.player);if(id==='tribal:retinue')return tribalRetinue(g,g.player);if(id==='tribal:raid')return tribalRaid(g,g.player,extra);if(id==='city:guild')return cityGuildAction(g,g.player,extra||'merchants');if(id==='regional:samanta')return regionalSamantaGrant(g,g.player,extra);if(['regional:grant','sultanate:scholar','sultanate:reform','shogunate:mediate'].includes(id))return regionalPoliticalAction(g,g.player,id,extra);if(['crown:inspect','crown:fund','crown:dismiss','confed:assembly'].includes(id))return procedureAction(g,g.player,id,extra);if(['military:commission','city:works','kinship:relief'].includes(id))return localProgramAction(g,g.player,id,extra);return action(g,g.player,id,extra);}
 export function tickInstitutions(g){const root=initInstitutions(g);if(root.lastTick===g.turn)return;root.lastTick=g.turn;for(const [r,s] of Object.entries(root.realms)){const f=g.factions[r],land=own(g,r);tickGovernmentMotions(g,r);if(!land.length)continue;tickCivilService(g,r);tickMerchantElections(g,r);tickRegionalPolitics(g,r,land);tickInstitutionProcedures(g,r,land);tickLocalPrograms(g,r,land);
  for(const [id,x] of Object.entries(s.compacts)){if(!compactValid(g,r,id,x))delete s.compacts[id];else if(!x.lord)x.lord=g.politics.holdings[id].lord;}

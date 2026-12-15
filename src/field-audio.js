@@ -2,7 +2,14 @@ import {SampleBank,ExtendedSfxBank} from './sample-audio.js';
 import {SoundtrackPlayer,soundtrackPaths,campaignMusicKey} from './soundtrack.js';
 // Original procedural sound effects, battle music fallback, and unified campaign audio.
 const limits = { steel: 0.15, arrow: 0.20, hoof: 0.28, rout: 0.8, horn: 1.1, rally: 1.1, wind: 2.2, order: 0.15, victory: 1, defeat: 1, impact: 0.22, breach: 0.45, catapult: 0.35, footsteps: 0.25, sword: 0.16 };
-const sfxLimits = { click: 0.05, toggle: 0.06, coin: 0.08, seal: 0.12, horn: 0.5, chime: 0.15, alert: 0.25, march: 0.18, succession: 0.8, rally: 0.6, build: 0.25, upgrade: 0.25, open: 0.12, close: 0.12, error: 0.2, footsteps: 0.18, breach: 0.4, catapult: 0.35, impact: 0.22 };
+const sfxLimits = {
+  click: 0.05, toggle: 0.06, coin: 0.08, seal: 0.12, horn: 0.5, chime: 0.15, alert: 0.25, march: 0.18,
+  succession: 0.8, rally: 0.6, build: 0.25, upgrade: 0.25, open: 0.12, close: 0.12, error: 0.2,
+  footsteps: 0.18, breach: 0.4, catapult: 0.35, impact: 0.22,
+  // Studio-grade narrative & grand-strategy atmosphere SFX
+  parchment: 0.09, wax_seal: 0.14, war_horn: 0.45, duel_clash: 0.25, siege_drums: 0.35,
+  coin_clink: 0.12, court_whisper: 0.3, coronation_fanfare: 0.65, stress_crack: 0.35
+};
 
 const defaultAudioCtxFactory = () => {
   const C = globalThis.AudioContext || globalThis.webkitAudioContext;
@@ -438,6 +445,85 @@ const MODE_SCALES = {
   crisis: { root: 146.83, fifth: 207.65, notes: [293.66, 311.13, 349.23, 415.30, 349.23, 311.13, 293.66, 261.63], intervalMs: 440, drum: true }
 };
 
+const AUDIO_REGION_SETS = Object.freeze({
+  india: new Set('delhi vijayanagara bahmani gujarat malwa bengal mewar jaipur kashmir sindh orissa nepal ahom malabar ceylon gondwana jaunpur khandesh mysore travancore'.split(' ')),
+  eastAsia: new Set('ming joseon ashikaga ayutthaya dai-viet majapahit malacca lanxang sunda tibet khmer ava pegu brunei ryukyu champa palembang'.split(' ')),
+  steppe: new Set('oirats mongols chagatai kazakh nogai uzbek crimea kazan golden-horde great-horde sibir jurchen manchu korchin'.split(' ')),
+  islamic: new Set('ottomans mamluks timurids qara-qoyunlu aq-qoyunlu morocco tunis tlemcen granada yemen hejaz oman hormuz shirvan karaman candar dulkadir ramazan adal ajuran kilwa'.split(' ')),
+  africa: new Set('mali songhai kanem-bornu ethiopia benin kongo mutapa jolof mossi hausa oyo ashanti nupe kaffa buganda rwanda'.split(' ')),
+  americas: new Set('aztec inca tarascan maya muisca iroquois cherokee creek huron pueblo navajo apache sioux mapuche'.split(' '))
+});
+
+export const REGIONAL_SOUNDSCAPES = Object.freeze({
+  europe: {
+    key: 'europe', label: 'Cathedral & Court Lute', instrument: 'Dorian Lute & Harp',
+    root: 146.83, fifth: 220.0, wave: 'triangle', filterStart: 1450, filterEnd: 420,
+    notes: [293.66, 329.63, 349.23, 440.0, 493.88, 523.25, 440.0, 392.0],
+    intervalMs: 560, drum: false, ambienceFreq: 420, ambienceVol: 0.032
+  },
+  india: {
+    key: 'india', label: 'Carnatic Raga & Tanpura', instrument: 'Veena, Tanpura & Tabla',
+    root: 130.81, fifth: 196.0, wave: 'sawtooth', filterStart: 1200, filterEnd: 360,
+    notes: [261.63, 277.18, 329.63, 369.99, 392.0, 415.30, 493.88, 392.0],
+    intervalMs: 520, drum: true, ambienceFreq: 560, ambienceVol: 0.028
+  },
+  islamic: {
+    key: 'islamic', label: 'Oud & Hijaz Maqam', instrument: 'Oud, Ney & Frame Drum',
+    root: 146.83, fifth: 220.0, wave: 'triangle', filterStart: 1320, filterEnd: 390,
+    notes: [293.66, 311.13, 369.99, 392.0, 440.0, 466.16, 392.0, 311.13],
+    intervalMs: 500, drum: true, ambienceFreq: 480, ambienceVol: 0.030
+  },
+  eastAsia: {
+    key: 'eastAsia', label: 'Guzheng & Bamboo Winds', instrument: 'Guzheng Pentatonic',
+    root: 146.83, fifth: 220.0, wave: 'sine', filterStart: 1850, filterEnd: 580,
+    notes: [293.66, 329.63, 392.0, 440.0, 493.88, 587.33, 440.0, 329.63],
+    intervalMs: 580, drum: false, ambienceFreq: 740, ambienceVol: 0.026
+  },
+  steppe: {
+    key: 'steppe', label: 'Morin Khuur & Open Steppe', instrument: 'Horsehead Fiddle & Gallop Drum',
+    root: 110.0, fifth: 164.81, wave: 'sawtooth', filterStart: 980, filterEnd: 320,
+    notes: [220.0, 261.63, 293.66, 329.63, 392.0, 440.0, 329.63, 261.63],
+    intervalMs: 460, drum: true, ambienceFreq: 360, ambienceVol: 0.038
+  },
+  africa: {
+    key: 'africa', label: 'Kora & Talking Drum', instrument: 'Kora Harp & Djembe',
+    root: 130.81, fifth: 196.0, wave: 'triangle', filterStart: 1600, filterEnd: 480,
+    notes: [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 392.0, 293.66],
+    intervalMs: 440, drum: true, ambienceFreq: 520, ambienceVol: 0.030
+  },
+  americas: {
+    key: 'americas', label: 'Valley Flute & Teponaztli', instrument: 'Obsidian Flute & Wood Drum',
+    root: 164.81, fifth: 246.94, wave: 'sine', filterStart: 1500, filterEnd: 520,
+    notes: [329.63, 392.0, 440.0, 493.88, 587.33, 659.25, 493.88, 392.0],
+    intervalMs: 510, drum: true, ambienceFreq: 620, ambienceVol: 0.030
+  }
+});
+
+export function regionalSoundscapeKey(realm) {
+  const id = String(realm || '').toLowerCase();
+  for (const [key, set] of Object.entries(AUDIO_REGION_SETS)) {
+    if (set.has(id)) return key;
+  }
+  if (/india|raj|bengal|deccan|chola|maratha|sikh|sind|gujarat|malwa/.test(id)) return 'india';
+  if (/china|ming|qing|korea|japan|viet|siam|java|thai|burma|tibet/.test(id)) return 'eastAsia';
+  if (/khan|horde|mongol|tatar|steppe|kazakh|uzbek|oirat|manchu/.test(id)) return 'steppe';
+  if (/ottoman|mamluk|persia|timur|arab|sultan|caliph|morocco|tunis|yemen|oman|baghdad/.test(id)) return 'islamic';
+  if (/mali|songhai|ethiopia|kongo|benin|zulu|ghana|kilwa|nubia|sahara|hausa|yoruba/.test(id)) return 'africa';
+  if (/aztec|inca|maya|iroquois|cherokee|navajo|cuzco|mexica|tarascan|muisca/.test(id)) return 'americas';
+  return 'europe';
+}
+
+export function regionalSoundscapeProfile(realm, mode = 'peace') {
+  const base = REGIONAL_SOUNDSCAPES[regionalSoundscapeKey(realm)] || REGIONAL_SOUNDSCAPES.europe;
+  if (mode === 'war') {
+    return { ...base, intervalMs: Math.max(360, Math.round(base.intervalMs * 0.76)), drum: true, ambienceFreq: 260, ambienceVol: base.ambienceVol * 1.35 };
+  }
+  if (mode === 'crisis') {
+    return { ...base, intervalMs: Math.max(400, Math.round(base.intervalMs * 0.86)), drum: true, ambienceFreq: 310, ambienceVol: base.ambienceVol * 1.2 };
+  }
+  return base;
+}
+
 /** Unified Web Audio procedural medieval soundtrack + campaign/battle SFX controller. */
 export class CampaignAudio {
   constructor(factory = defaultAudioCtxFactory, opts = {}) {
@@ -453,6 +539,7 @@ export class CampaignAudio {
     this.bus = { master: 1.0, music: 0.65, sfx: 0.95, ambience: 0.55 };
     this.noise = null;
     this.droneNodes = [];
+    this.ambienceNodes = [];
     this.voices = new Set();
     this.nextSfx = new Map();
     this.timer = null;
@@ -461,6 +548,18 @@ export class CampaignAudio {
     this.linked = new Set();
     this.sampleLoader=opts.sampleLoader;this.samples=null;this.extendedSamples=null;this.onMusicState=opts.onMusicState;
     this.realm=null;this.scoreOverride=null;this.unlocked=false;this.score=opts.mediaFactory?new SoundtrackPlayer(opts.mediaFactory,{volume:.75,reuseMedia:true,onState:opts.onMusicState,onUnavailable:()=>this._startProceduralBgm(),onPlaying:()=>this._stopProceduralBgm()}):null;
+  }
+
+  getSoundscapeStatus() {
+    const profile = regionalSoundscapeProfile(this.realm, this.mode);
+    return {
+      region: profile.key,
+      label: profile.label,
+      instrument: profile.instrument,
+      mode: this.mode,
+      muted: this.muted,
+      bus: { ...this.bus }
+    };
   }
 
   link(...targets) {
@@ -572,7 +671,43 @@ export class CampaignAudio {
   }
 
   _stopBgm() {
-    this.score?.pause();this._stopProceduralBgm();
+    this.score?.pause();this._stopProceduralBgm();this._stopAmbience();
+  }
+
+  _stopAmbience() {
+    for (const n of this.ambienceNodes) {
+      try { n.stop?.(); n.disconnect?.(); } catch {}
+    }
+    this.ambienceNodes.length = 0;
+  }
+
+  _startAmbience() {
+    if (!this.ctx || !this.noise || !this.ambienceGain || this.closed || this.muted || this.mode === 'silent') return;
+    if (this.ambienceNodes.length) return;
+    const profile = regionalSoundscapeProfile(this.realm, this.mode);
+    const c = this.ctx;
+    const now = c.currentTime || 0;
+    try {
+      const src = c.createBufferSource();
+      src.buffer = this.noise;
+      src.loop = true;
+      const flt = c.createBiquadFilter?.();
+      const gain = c.createGain();
+      gain.gain.setValueAtTime(profile.ambienceVol, now);
+      if (flt) {
+        flt.type = 'bandpass';
+        flt.frequency.value = profile.ambienceFreq;
+        flt.Q.value = 1.4;
+        src.connect(flt);
+        flt.connect(gain);
+      } else {
+        src.connect(gain);
+      }
+      gain.connect(this.ambienceGain);
+      src.start(now);
+      this.ambienceNodes.push(src, gain);
+      if (flt) this.ambienceNodes.push(flt);
+    } catch {}
   }
 
   _stopProceduralBgm() {
@@ -588,18 +723,20 @@ export class CampaignAudio {
 
   _startBgm() {
     if ((!this.unlocked&&!this.ctx) || this.closed || this.muted || this.mode === 'silent') return;
+    this._startAmbience();
     if(this.score){const key=this.scoreOverride||campaignMusicKey(this.mode,this.realm);if(this.score.select(key,soundtrackPaths(key)))this._stopProceduralBgm();if(this.score.resume())return;}
     this._startProceduralBgm();
   }
 
   _startProceduralBgm() {
     if (!this.ctx || this.closed || this.muted || this.mode === 'silent') return;
+    this._startAmbience();
     if (this.timer) return;
-    const cfg = MODE_SCALES[this.mode] || MODE_SCALES.peace;
+    const cfg = this.realm ? regionalSoundscapeProfile(this.realm, this.mode) : (MODE_SCALES[this.mode] || MODE_SCALES.peace);
     const c = this.ctx;
     const now = c.currentTime || 0;
 
-    // Low medieval harmonic drone (root + fifth)
+    // Regional harmonic drone (tanpura / cathedral organ / horsehead fiddle fifth)
     try {
       for (const [idx, freq] of [cfg.root, cfg.fifth].entries()) {
         const osc = c.createOscillator();
@@ -636,7 +773,7 @@ export class CampaignAudio {
   _pluckStep() {
     const c = this.ctx;
     if (!c || this.voices.size >= 14) return;
-    const cfg = MODE_SCALES[this.mode] || MODE_SCALES.peace;
+    const cfg = this.realm ? regionalSoundscapeProfile(this.realm, this.mode) : (MODE_SCALES[this.mode] || MODE_SCALES.peace);
     const idx = this.step++ % cfg.notes.length;
     const now = c.currentTime || 0;
     const freq = cfg.notes[(idx * 3 + (idx >> 1)) % cfg.notes.length];
@@ -645,15 +782,15 @@ export class CampaignAudio {
       const osc = c.createOscillator();
       const flt = c.createBiquadFilter?.();
       const gain = c.createGain();
-      osc.type = 'triangle';
+      osc.type = cfg.wave || 'triangle';
       osc.frequency.setValueAtTime(freq, now);
       gain.gain.setValueAtTime(0.001, now);
-      gain.gain.exponentialRampToValueAtTime(0.16, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.15, now + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
       if (flt) {
         flt.type = 'lowpass';
-        flt.frequency.setValueAtTime(1400, now);
-        flt.frequency.exponentialRampToValueAtTime(420, now + 0.55);
+        flt.frequency.setValueAtTime(cfg.filterStart || 1400, now);
+        flt.frequency.exponentialRampToValueAtTime(cfg.filterEnd || 420, now + 0.55);
         osc.connect(flt);
         flt.connect(gain);
       } else {
@@ -671,7 +808,7 @@ export class CampaignAudio {
         drum.frequency.setValueAtTime(idx === 0 ? 84 : 68, now);
         drum.frequency.exponentialRampToValueAtTime(36, now + 0.18);
         dg.gain.setValueAtTime(0.001, now);
-        dg.gain.exponentialRampToValueAtTime(idx === 0 ? 0.22 : 0.13, now + 0.01);
+        dg.gain.exponentialRampToValueAtTime(idx === 0 ? 0.20 : 0.12, now + 0.01);
         dg.gain.exponentialRampToValueAtTime(0.001, now + 0.20);
         drum.connect(dg);
         dg.connect(this.bgmGain);
@@ -782,6 +919,58 @@ export class CampaignAudio {
           tone(196, 196, 0.38, 0.20, 'triangle');
           tone(294, 294, 0.38, 0.18, 'triangle', 0.14);
           tone(392, 392, 0.58, 0.16, 'triangle', 0.28);
+          break;
+        case 'parchment':
+          noise(1850, 0.075, 0.16, 'bandpass', 0);
+          noise(1150, 0.11, 0.12, 'bandpass', 0.04);
+          tone(310, 210, 0.06, 0.05, 'triangle', 0.02);
+          break;
+        case 'wax_seal':
+          tone(145, 58, 0.18, 0.28, 'sine', 0);
+          noise(720, 0.11, 0.18, 'lowpass', 0.01);
+          tone(520, 490, 0.16, 0.08, 'triangle', 0.08);
+          break;
+        case 'war_horn':
+          tone(146.83, 148.5, 0.62, 0.24, 'sawtooth', 0);
+          tone(220.0, 222.0, 0.58, 0.16, 'triangle', 0.06);
+          tone(293.66, 293.66, 0.48, 0.14, 'triangle', 0.22);
+          break;
+        case 'duel_clash':
+          noise(4200, 0.09, 0.20, 'highpass', 0);
+          tone(1980, 1460, 0.28, 0.16, 'triangle', 0);
+          tone(3140, 2780, 0.32, 0.12, 'sine', 0.01);
+          noise(3600, 0.08, 0.16, 'highpass', 0.17);
+          tone(2240, 1680, 0.26, 0.14, 'triangle', 0.17);
+          break;
+        case 'siege_drums':
+          tone(86, 36, 0.24, 0.30, 'sine', 0);
+          noise(480, 0.12, 0.14, 'lowpass', 0);
+          tone(78, 34, 0.22, 0.26, 'sine', 0.18);
+          tone(92, 38, 0.30, 0.32, 'sine', 0.36);
+          noise(620, 0.16, 0.16, 'lowpass', 0.36);
+          break;
+        case 'coin_clink':
+          tone(2420, 2360, 0.16, 0.14, 'sine', 0);
+          tone(3640, 3560, 0.20, 0.10, 'sine', 0.03);
+          tone(2960, 2900, 0.18, 0.11, 'sine', 0.08);
+          tone(4180, 4080, 0.24, 0.08, 'sine', 0.12);
+          break;
+        case 'court_whisper':
+          noise(2400, 0.28, 0.14, 'bandpass', 0);
+          tone(220.0, 207.65, 0.44, 0.11, 'sine', 0.04);
+          tone(233.08, 220.0, 0.40, 0.09, 'triangle', 0.10);
+          break;
+        case 'coronation_fanfare':
+          tone(293.66, 293.66, 0.44, 0.18, 'triangle', 0);
+          tone(369.99, 369.99, 0.44, 0.16, 'triangle', 0.14);
+          tone(440.0, 440.0, 0.48, 0.18, 'triangle', 0.28);
+          tone(587.33, 587.33, 0.72, 0.20, 'triangle', 0.42);
+          break;
+        case 'stress_crack':
+          tone(72, 42, 0.16, 0.28, 'sine', 0);
+          tone(68, 38, 0.18, 0.24, 'sine', 0.19);
+          tone(622.25, 587.33, 0.46, 0.13, 'triangle', 0.08);
+          tone(659.25, 622.25, 0.42, 0.10, 'sine', 0.12);
           break;
         default:
           return false;

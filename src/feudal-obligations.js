@@ -82,6 +82,13 @@ export function feudalHierarchy(g,r,prefilteredHoldings=null,prefilteredBaronies
  return {ruler,byHolding,byLord,directCount,subCount,baronyCount,subBaronsByProv};
 }
 
+export const VASSAL_CONTRACT_CLAUSES=Object.freeze({
+ title_protection:{name:'Title Revocation Protection',desc:'Protects estate from arbitrary crown revocation unless convicted of treason (+12 loyalty).',loyalty:12,taxMod:1,levyMod:1},
+ council_guaranteed:{name:'Council Rights Guaranteed',desc:'Guarantees formal council precedence for this house (+15 loyalty).',loyalty:15,taxMod:1,levyMod:1},
+ war_declaration:{name:'Sanctioned Internal War Rights',desc:'Permits private border feuds even under High Crown Authority (+10 loyalty, +8% levies).',loyalty:10,taxMod:1,levyMod:1.08},
+ march_charter:{name:'Border March Charter',desc:'Lowers tax dues (-20%) in exchange for fortified frontier levies (+30% levies, +8 loyalty).',loyalty:8,taxMod:0.8,levyMod:1.3}
+});
+
 export function obligationProfile(g,r,hierarchy=feudalHierarchy(g,r)){
  let weight=0,tax=0,levy=0,domain=0,direct=0,indirect=0;
  for(const [id,x] of Object.entries(hierarchy.byHolding)){
@@ -90,8 +97,16 @@ export function obligationProfile(g,r,hierarchy=feudalHierarchy(g,r)){
   const w=Math.max(1,2*num(p.development)+Math.sqrt(Math.max(0,num(p.population))));
   const loyalty=.65+.35*cap(num(h.loyalty),0,100)/100;
   const layer=x.kind==='indirect'?.92:1;
-  const t=x.kind==='domain'?1:h.exemptions?.tax?0:([.8,1,1.15][h.tax]??1)*loyalty*layer;
-  const l=x.kind==='domain'?1:h.exemptions?.levy?0:([.75,1,1.2][h.levy]??1)*loyalty*layer;
+  let contractTax=1,contractLevy=1;
+  if(h.contracts){
+   for(const [ck,active] of Object.entries(h.contracts)){
+    if(!active||!VASSAL_CONTRACT_CLAUSES[ck])continue;
+    contractTax*=VASSAL_CONTRACT_CLAUSES[ck].taxMod;
+    contractLevy*=VASSAL_CONTRACT_CLAUSES[ck].levyMod;
+   }
+  }
+  const t=x.kind==='domain'?1:h.exemptions?.tax?0:([.8,1,1.15][h.tax]??1)*loyalty*layer*contractTax;
+  const l=x.kind==='domain'?1:h.exemptions?.levy?0:([.75,1,1.2][h.levy]??1)*loyalty*layer*contractLevy;
   const seats=subholdingProfile(g,id),localTax=t*seats.tax,localLevy=l*seats.levy;
   weight+=w;tax+=w*localTax;levy+=w*localLevy;
   if(x.kind==='domain')domain+=w*localTax;
@@ -165,4 +180,45 @@ export function estateExemptionAction(g,realm,id,type,grant,consent){
  }
  holding.loyalty=cap(holding.loyalty+(grant?22:-25),0,100);
  return {ok:true,msg:grant?'Estate '+type+' exemption granted.':'Estate '+type+' exemption revoked.'};
+}
+
+export function vassalContractAction(g,realm,id,clauseSpec){
+ const holding=g.politics?.holdings?.[id],rulerId=g.politics?.realms?.[realm]?.ruler,faction=g.factions?.[realm];
+ if(!holding||holding.realm!==realm||holding.lord===rulerId||controller(g,id)!==realm||g.provinces?.[id]?.owner!==realm)return {ok:false,msg:'Select a controlled vassal holding.'};
+ const hookKey=realm+':'+holding.lord;
+ const activeHook=g.intrigue?.hooks?.[hookKey];
+ const hasHook=Boolean(activeHook&&activeHook.expires>g.turn&&g.politics?.people?.[holding.lord]?.alive);
+ if(clauseSpec==='hook-tax'||clauseSpec==='hook-levy'){
+  if(!hasHook)return {ok:false,msg:'Requires an active intrigue hook over this vassal to force higher obligations without tyranny.'};
+  const field=clauseSpec==='hook-tax'?'tax':'levy';
+  if((holding[field]??1)>=2)return {ok:false,msg:`${field==='tax'?'Tax':'Levy'} obligation is already at High.`};
+  holding[field]=Math.min(2,(holding[field]??1)+1);
+  if(holding.exemptions?.[field])delete holding.exemptions[field];
+  delete g.intrigue.hooks[hookKey];
+  holding.lastContract=g.turn;
+  return {ok:true,msg:`Hook spent: raised ${field} obligation to High with zero legitimacy or tyranny penalty.`};
+ }
+ const [clause,mode]=String(clauseSpec||'').split(':');
+ const def=VASSAL_CONTRACT_CLAUSES[clause];
+ if(!def||!['grant','revoke'].includes(mode))return {ok:false,msg:'Select a valid feudal contract clause.'};
+ const grant=mode==='grant';
+ holding.contracts??={};
+ if(Boolean(holding.contracts[clause])===grant)return {ok:false,msg:grant?'Clause is already active on this contract.':'Clause is not currently active.'};
+ if(!hasHook&&g.turn-(holding.lastContract??-24)<12)return {ok:false,msg:'Feudal contracts can be renegotiated once every 12 months (or immediately with a Hook).'};
+ holding.lastContract=g.turn;
+ if(grant){
+  holding.contracts[clause]=true;
+  holding.loyalty=cap((holding.loyalty??50)+def.loyalty,0,100);
+  return {ok:true,msg:`Granted ${def.name} (+${def.loyalty} loyalty).`};
+ }
+ delete holding.contracts[clause];
+ if(hasHook){
+  delete g.intrigue.hooks[hookKey];
+  holding.loyalty=cap((holding.loyalty??50)-6,0,100);
+  return {ok:true,msg:`Hook spent: revoked ${def.name} without crown legitimacy loss.`};
+ }
+ if((faction?.legitimacy??0)<45)return {ok:false,msg:'Revoking a feudal contract privilege without a Hook requires 45 legitimacy.'};
+ faction.legitimacy=cap(faction.legitimacy-6,0,100);
+ holding.loyalty=cap((holding.loyalty??50)-18,0,100);
+ return {ok:true,msg:`Revoked ${def.name} (-6 legitimacy, -18 vassal loyalty).`};
 }

@@ -11,6 +11,7 @@ export function checkRuntime(root){
   if(rel!=='.'&&!paths.has(rel))missing.add(rel);
  }
  for(const file of files){
+  if(!fs.statSync(path.join(root,file)).size)throw Error('Empty runtime file '+file);
   if(/(^|\/)(0ad|packs|sources?|characters_3d)\/|\.(mp3|glb|gltf|zip|7z|blend|psd)$|three-battle|hometown-3d/i.test(file))throw Error('Blocked runtime file '+file);
  }
  const queue=['src/main.js'],seen=new Set();

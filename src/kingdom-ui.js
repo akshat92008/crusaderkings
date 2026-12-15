@@ -11,17 +11,22 @@ import {renderPersonalUnions} from './personal-unions.js';
 import {ROLEPLAY_BRANCHES,COPING,roleplayView} from './roleplay-systems.js';
 import {ESTATE_LAWS,estateCharterTerms,estateLaw,estateSuccession} from './estate-succession.js';
 import {characterInfluence,characterAgenda,characterLifeView,personalDilemmas,PERSONAL_GOALS,traitDefinition,characterAgeStage,geneticAppearance} from './character-agency.js';
+import {explainCharacter} from './character-explain.js';
+import {narrativeDramaView,sovereignEpithet} from './narrative-drama.js';
+import {AI_DIFFICULTY_PROFILES,playerHegemonProfile} from './hegemon-rival-ai.js';
+import {regionalSoundscapeProfile} from './field-audio.js';
+import {evaluateCharacterProfile} from './character-decisions.js';
 import {needsRegency,regencyView,regentCandidates} from './regency-systems.js';
-import {successionCandidates,electionView,crownExclusionTerms,crownExcluded,crownPolicy,GENDER_LAWS,FAITH_LAWS,SUCCESSION_LAWS,titleSuccessionLaw,governmentSuccessionProfile} from './succession-systems.js';
+import {successionCandidates,electionView,crownExclusionTerms,crownExcluded,crownPolicy,GENDER_LAWS,FAITH_LAWS,SUCCESSION_LAWS,titleSuccessionLaw,governmentSuccessionProfile,successionLineView} from './succession-systems.js';
 import {dlcView,WAY_OF_LIFE_FOCUSES,REFORMATION_NATURES,REFORMATION_DOCTRINES,JADE_DRAGON_ACTIONS,DHARMIC_SECTS} from './ck2-dlc-systems.js';
 import {crossroadsView} from './crossroads-eras.js';
 import {reignChaptersView,generateLegacySummary} from './reign-chapters.js';
 import {renderModStudio} from './mod-ui.js';
 import {renderPinButton} from './campaign-outliner.js';
-import {feudalHierarchy,obligationProfile,EXEMPTION_COOLDOWN} from './feudal-obligations.js';
+import {feudalHierarchy,obligationProfile,EXEMPTION_COOLDOWN,VASSAL_CONTRACT_CLAUSES} from './feudal-obligations.js';
 import {estateDisputes} from './estate-conflicts.js';
 import {vassalCourt,vassalLiege,pendingVassalPetitions,petitionTerms} from './vassal-courts.js';
-import {marriageTerms,activeMarriageLinks,dynasticClaimOptions,MARRIAGE_POLICIES,marriagePolicy,marriageContract,divorceTerms,WEDDING_CONTRACTS,polygamyProfile,allSpouses} from './dynastic-ties.js';
+import {marriageTerms,marriageStrategicPreview,activeMarriageLinks,dynasticClaimOptions,MARRIAGE_POLICIES,marriagePolicy,marriageContract,divorceTerms,WEDDING_CONTRACTS,polygamyProfile,allSpouses} from './dynastic-ties.js';
 import {campaignSearch} from './campaign-search.js';
 import {AUTHORITY,authorityLevel,politicalEstates,authorityModifiers} from './realm-authority.js';
 import {civilWarForces} from './political-conflict.js';
@@ -31,26 +36,26 @@ import {artIcon,traitIcon,portraitImage,dynastyArt,assetImage,eventImage} from '
 import {compactCandidates,successionPreview,activeBetrothal,betrothalCandidates} from './dynastic-politics.js';
 import {characterContext,campaignLinks,characterLink,provinceLink,sectionLink,contextualButton,realmWarContext} from './campaign-context.js';
 import {COURT_OFFICES,courtCandidates,courtModifiers,courtLifeView,COURT_STANDARDS,COURT_PROJECTS,courtProjectCandidates} from './royal-court.js';
-import {currentExpandedEvents,expandedDecisions,expandedChoiceStatus,currentEmergentEvent,emergentDecisions,extendedEmergentDecisions} from './expanded-content.js';
+import {currentExpandedEvents,expandedDecisions,expandedChoiceStatus,currentEmergentEvent,formatEmergentChoicePreview,emergentDecisions,extendedEmergentDecisions} from './expanded-content.js';
 import {COMMUNITY_POLICIES,characterHealth,officeOptions,researchPatronBonus} from './living-systems.js';
-import {willAnswerCall,nonAggression,guaranteePartners,aidOptions,aidStrength,militaryAccess,militaryAccessTerms,fieldAidOptions,activeHostages,coalitionAgainst,coalitionPartners,tributaryOf,callToArmsOptions,diplomaticThreat} from './diplomacy-systems.js';
-import {INSTITUTION_TYPES,institutionState,institutionTargets,institutionModifiers,tributeAccounts,estateReviewView,governmentSignatureActions} from './government-institutions.js';
+import {willAnswerCall,nonAggression,guaranteePartners,aidOptions,aidStrength,militaryAccess,militaryAccessTerms,fieldAidOptions,activeHostages,coalitionAgainst,coalitionPartners,tributaryOf,callToArmsOptions,diplomaticThreat,diplomaticThreatView} from './diplomacy-systems.js';
+import {INSTITUTION_TYPES,institutionState,institutionTargets,institutionModifiers,tributeAccounts,estateReviewView,governmentSignatureActions,governmentOverviewView} from './government-institutions.js';
 import {governmentMotionView} from './government-deliberations.js';
 import {civilServiceView} from './imperial-civil-service.js';
 import {merchantElectionView,steppePastureView} from './regional-institutions.js';
 import {regionalPoliticalView} from './regional-politics.js';
 import {crownInspectionView,memberAssemblyView} from './institution-procedures.js';
 import {localProgramView} from './local-institution-programs.js';
-import {PLOTS,SECRETS,plotTargets,activePlots,plotOdds,agentOptions,knownSecrets,hookStrength,heldHooks,courtWhispers,plotCategory,canStartPlot,networkView,agentMotive,knownThreats,schemeApproachView,schemeOutcomes} from './intrigue-systems.js';
+import {PLOTS,SECRETS,plotTargets,activePlots,plotOdds,plotPowerBreakdown,counterBlackmailThreats,agentOptions,knownSecrets,hookStrength,heldHooks,courtWhispers,plotCategory,canStartPlot,networkView,agentMotive,knownThreats,schemeApproachView,schemeOutcomes} from './intrigue-systems.js';
 import {TRADITIONS,INNOVATIONS,identityModifiers,researchOptions,localIdentities} from './identity-systems.js';
-import {FAITH_CHARTER,faithCharterView,faithConfidence,faithExchangeView,pilgrimageSanctuary,faithSystemView} from './faith-institutions.js';
+import {FAITH_CHARTER,faithCharterView,faithConfidence,faithExchangeView,pilgrimageSanctuary,faithSystemView,faithPoliticalImpact,holyWarCommandView} from './faith-institutions.js';
 import {cultureView,cultureProfile,suggestedHybridName} from './culture-systems.js';
 import {titleList,claimantCandidates,isImprisoned,regionalLoyalty,prisonerExchangeOptions} from './feudal-systems.js';
 import {regionalDecision,AMBITIONS,currentChain,relationshipList,personalOpinion,ambitionAvailable,ambitionProgress,vassalOpinionBreakdown,dynastyChronicleSummary,playerAchievements} from './chronicle-systems.js';
 import {temperament,strategicPlan,threatAssessment,borderRealms,militaryStrength,defenseSupport} from './strategic-ai.js';
 import {occupation,controller,availableCasusBelli,CASUS_BELLI} from './campaign-war.js';
 import {SHIPS,fleetStats,fleetDestinations,blockadeTargets,voyageMonths,portBlocked,embarked,navalUpkeep} from './naval-systems.js';
-import {REGIMENTS,ENGINES,MERCENARY_COMPANIES,RELIGIOUS_ORDERS,armyCompositionBreakdown,regimentOptions,armyReadiness,commanderCandidates} from './military-systems.js';
+import {REGIMENTS,ENGINES,MERCENARY_COMPANIES,RELIGIOUS_ORDERS,armyCompositionBreakdown,regimentOptions,armyReadiness,commanderCandidates,commanderDevotionView} from './military-systems.js';
 import {GOODS,INDUSTRIES,SETTLEMENTS,CRISES,HOLDING_BUILDINGS,HOLDING_TYPES,holdingBuildingCost,industryCost,tradeDestinations,economicLedgerBreakdown,economicForecast} from './economy-systems.js';
 import {HISTORICAL_TRADE_ROUTES,realmTradeRoutes,routeStatus} from './trade-routes.js';
 import {ACTIVITIES,RELICS,LEGACIES,activityDestinations,activityIncident,struggleView,heritageModifiers,activityPlanView,activityGuests,ACTIVITY_BUDGETS,ACTIVITY_ESCORTS,artifactMarkets} from './heritage-systems.js';
@@ -201,23 +206,30 @@ export function renderLegacy(g,esc){
 function marriageOptions(g,opts,esc,field){
  const rows=opts.map(m=>{
   const a=g.politics.people[m.a],b=g.politics.people[m.b];
-  const terms=marriageTerms(g,a,b);
-  const paid=!terms.accepted&&marriageTerms(g,a,b,'paternal_settlement').accepted;
+  const prev=marriageStrategicPreview(g,a,b);
+  const paid=!prev.accepted&&marriageTerms(g,a,b,'paternal_settlement').accepted;
   const father=a.sex==='male'?a:b,mother=father===a?b:a;
-  const status=terms.accepted?'Willing':paid?'Settlement required (280g)':'Declined';
+  const status=prev.accepted?(prev.hookUsed?'Compelled by Hook':'Willing'):paid?'Settlement required (280g)':'Declined';
   const parent=p=>p.house+' in '+(g.factions[p.realm]?.name||p.realm);
-  const details=[status,...terms.reasons,'Paternal line → '+parent(father),'Maternal line → '+parent(mother)];
-  if(terms.accepted||paid){
+  const details=[
+   `${prev.strategicRating} (${prev.strategicScore}/100)`,
+   status,
+   ...prev.bullets,
+   ...prev.reasons,
+   'Paternal → '+parent(father),
+   'Maternal → '+parent(mother)
+  ];
+  if(prev.accepted||paid){
    const balance=g.factions[a.realm].treasury-(paid?280:180);
-   details.push(balance<0?'Short by '+Math.ceil(-balance)+' gold':'After minimum cost '+Math.floor(balance)+' gold');
-   if(a.realm!==b.realm)details.push('Both courts gain 20 relations');
+   details.push(balance<0?'Short by '+Math.ceil(-balance)+'g':'Treasury after cost: '+Math.floor(balance)+'g');
   }
-  return {rank:terms.accepted?0:paid?1:2,details:details.join(' · '),
-   label:b.name+' ('+(g.factions[b.realm]?.name||b.realm)+') · '+status,id:b.id};
- }).sort((a,b)=>a.rank-b.rank);
+  const hookTag=prev.hookUsed?' · HOOK':'';
+  return {rank:prev.accepted?0:paid?1:2,score:prev.strategicScore,details:details.join(' · '),
+   label:`${b.name} (${g.factions[b.realm]?.name||b.realm}) · ${prev.strategicRating} · ${status}${hookTag}`,id:b.id};
+ }).sort((a,b)=>a.rank-b.rank||b.score-a.score);
  return '<select class="select" data-wedding-preview aria-label="Proposed spouse" id="'+esc(field)+'">'+
   rows.map(x=>'<option value="'+esc(x.id)+'" data-terms="'+esc(x.details)+'">'+esc(x.label)+'</option>').join('')+
-  '</select><p class="smallnote" aria-live="polite">'+esc(rows[0].details)+'</p>';
+  '</select><p class="smallnote p1-marriage-preview" aria-live="polite">'+esc(rows[0].details)+'</p>';
 }
 
 function renderPolitics(g,esc){
@@ -297,10 +309,10 @@ export function renderConflict(g,world,esc){
 export function renderCivic(g,world,esc){
  const c=g.civic;if(!c)return '<p>Society records unavailable.</p>';const realm=g.player,s=c.realms[realm],gov=GOVERNMENTS[s.government],p=g.politics,r=p.people[p.realms[realm].ruler],rc=r.civic,mods=civicModifiers(g,realm),place=id=>world.provinces.find(x=>x.id===id)?.name||id;
  const button=(action,id,label,extra='',input='')=>'<button class="rowbtn" data-action="civic" data-type="'+esc(action)+'" data-id="'+esc(id)+'" data-extra="'+esc(extra)+'" data-input="'+esc(input)+'">'+esc(label)+'</button>';
- let html=section('GOVERNMENT AND INSTITUTIONS')+'<div class="rule"><h3>'+esc(gov.name)+'</h3><div class="smallnote">Authority '+Math.round(s.authority)+'% · Cohesion '+Math.round(s.cohesion)+'% · Succession default '+esc(gov.law||'eldest')+'</div><div class="smallnote">Tax '+Math.round(mods.tax*100)+'% · Levies '+Math.round(mods.levy*100)+'% · Trade '+Math.round(mods.trade*100)+'% · Construction cost '+Math.round(mods.build*100)+'%</div><p class="paragraph">'+esc(gov.desc)+'</p>'+button('government','',gov.action+' ('+gov.cost+'g)')+'</div>';
+ let html=section('GOVERNMENT AND INSTITUTIONS')+renderInstitutions(g,world,esc);
+ html+='<div class="rule"><h3>'+esc(gov.name)+'</h3><div class="smallnote">Authority '+Math.round(s.authority)+'% · Cohesion '+Math.round(s.cohesion)+'% · Succession default '+esc(gov.law||'eldest')+'</div><div class="smallnote">Tax '+Math.round(mods.tax*100)+'% · Levies '+Math.round(mods.levy*100)+'% · Trade '+Math.round(mods.trade*100)+'% · Construction cost '+Math.round(mods.build*100)+'%</div><p class="paragraph">'+esc(gov.desc)+'</p>'+button('government','',gov.action+' ('+gov.cost+'g)')+'</div>';
  html+='<details class="rule"><summary>World government systems ('+Object.keys(GOVERNMENTS).length+' forms)</summary>'+Object.entries(GOVERNMENTS).map(([id,gd])=>'<div class="smallnote"><strong>'+esc(gd.name)+(id===s.government?' · Active':'')+'</strong> · Tax '+Math.round(gd.tax*100)+'% · Levy '+Math.round(gd.levy*100)+'% · Trade '+Math.round(gd.trade*100)+'% · '+esc(gd.desc)+'</div>').join('')+'</details>';
  if(s.government==='republic')html+='<p class="paragraph">Republican election in '+Math.max(0,60-g.turn+(s.lastElection??0))+' months. Elective succession is mandatory.</p>';
- html+=renderInstitutions(g,world,esc);
  html+=section('CULTURE AND FAITH')+'<div class="rule"><b>'+esc(s.culture)+'</b><p class="paragraph">'+esc(s.faith)+'</p><div class="smallnote">Patronage '+Math.round(s.patronage)+'% · Policy '+esc(s.policy)+'</div>'+['accommodation','pluralism','coercion'].filter(x=>x!==s.policy).map(x=>button('policy',x,'Adopt '+x+' (80g)')).join('')+button('patronage','','Support local institutions (110g)')+button('scholarship','','Fund scholarship (130g)')+'</div>';
  html+=section('PERSONAL LIFESTYLE')+'<div class="rule"><b>'+esc(r.name)+'</b><div class="smallnote">Focus '+esc(rc?.focus||'Unselected')+' · XP '+(rc?.xp||0)+' · Stress '+(rc?.stress||0)+'%</div><p class="paragraph">Perks: '+esc(rc?.perks.join(', ')||'None yet')+'</p>'+Object.entries(LIFESTYLES).filter(([id])=>id!==rc?.focus).map(([id,l])=>button('focus',id,'Study '+l.name)).join('')+button('rest','','Rest (70g)')+'</div>';
  const role=roleplayView(g,realm);html+=section('LIFESTYLE SPECIALIZATIONS')+role.branches.map(b=>'<div class="rule"><b>'+esc(b.name)+(b.selected?' · selected':'')+'</b><p class="smallnote">Branch XP '+b.xp+'/45 · rank '+b.rank+'/3</p><p class="paragraph">'+b.perks.map((p,i)=>(i<b.rank?'✓ ':'○ ')+esc(p)).join(' · ')+'</p>'+(b.canSelect?button('roleplay-branch',b.id,'Choose branch'):'')+(b.canUnlock?button('roleplay-unlock',b.id,'Unlock next perk (45 XP)'):'')+'</div>').join('');html+=section('COPING AND WELLBEING')+'<div class="rule"><p class="paragraph">Personal responses have an annual cooldown. Suitable personality traits improve the relief.</p>'+Object.entries(COPING).map(([id,v])=>button('roleplay-cope',id,v.name+' ('+v.cost+'g)')).join('')+(role.history||[]).slice(0,3).map(x=>'<p class="smallnote">'+esc(x.message)+'</p>').join('')+'</div>';
@@ -421,7 +433,24 @@ export function renderEconomy(g,world,esc){
  html+=section('ECONOMIC CHRONICLE')+e.history.filter(x=>x.realm===realm).slice(0,12).map(x=>'<div class="rule"><div class="smallnote">'+esc(x.message)+'</div></div>').join('')+'<p class="paragraph">Resources and trade connections use the existing synthetic map and are gameplay approximations.</p>';return html;
 }
 
-export function renderArmyCommand(g,a,esc,prefix='army'){const r=g.military?.armies[a.id],ready=armyReadiness(g,a),field=prefix+'-commander-'+a.id,people=commanderCandidates(g,a.id),btn=(type,label,input='')=>'<button class="rowbtn" data-action="military" data-type="'+type+'" data-id="'+esc(a.id)+'" data-input="'+esc(input)+'">'+esc(label)+'</button>';if(!r)return '';return '<div class="army-command"><b>Commander: '+(r.commander&&g.politics.people[r.commander]?characterLink(g.politics.people[r.commander],esc):'Not appointed')+'</b><p class="smallnote">Martial skill improves combat power and morale. Only available adult court members are listed.</p><label for="'+esc(field)+'" class="smallnote">Choose commander</label><select class="select" id="'+esc(field)+'" '+(people.length?'':'disabled')+'>'+people.map(c=>'<option value="'+esc(c.id)+'" '+(c.id===r.commander?'selected':'')+'>'+esc(c.name)+' · Martial '+c.skills.martial+'</option>').join('')+'</select>'+(people.length?btn('commander','Appoint commander',field):'<p class="smallnote">No eligible commander available.</p>')+(r.commander?btn('dismiss-commander','Remove commander'):'')+'</div>';}
+export function renderArmyCommand(g,a,esc,prefix='army'){
+ const r=g.military?.armies[a.id],field=prefix+'-commander-'+a.id,people=commanderCandidates(g,a.id),btn=(type,label,input='',disabled=false)=>'<button type="button" class="rowbtn" data-action="military" data-type="'+type+'" data-id="'+esc(a.id)+'" data-input="'+esc(input)+'"'+(disabled?' disabled':'')+'>'+esc(label)+'</button>';
+ if(!r)return '';
+ const dev=commanderDevotionView(g,a.id);
+ const riskTone=dev.loyaltyRisk==='Slighted Risk'?'neg':dev.loyaltyRisk==='Ambitious'?'warn':dev.loyaltyRisk==='Devoted'?'pos':'neutral';
+ const canTriumph=Boolean(r.commander&&(g.factions?.[g.player]?.treasury||0)>=90);
+ const bondsNotes=[];
+ if(dev.swornAllies.length)bondsNotes.push('Sworn Battle-Brothers: '+dev.swornAllies.slice(0,2).map(x=>x.name).join(', '));
+ if(dev.bloodNemeses.length)bondsNotes.push('Blood Nemeses: '+dev.bloodNemeses.slice(0,2).map(x=>x.name).join(', '));
+ const devotionHtml=r.commander&&dev.commanderId?`<div class="p2-devotion-box" data-testid="army-devotion-${esc(a.id)}">
+  <div class="p2-devotion-head"><span>Army Devotion to ${esc(dev.commanderName)}</span><span class="dossier-stamp tone-${riskTone}">${esc(dev.loyaltyRisk)} · ${dev.devotion}/100</span></div>
+  <div class="p2-devotion-bar" aria-label="Army devotion ${dev.devotion} of 100"><i style="width:${dev.devotion}%"></i></div>
+  <p class="smallnote">Victories <b>${dev.victories}</b> · Duels Won <b>${dev.duelsWon}</b> · Opinion <b>${dev.commanderOpinion>=0?'+':''}${dev.commanderOpinion}</b>${dev.powerBonus>0?' · <b>+8% Power &amp; +8 Morale Active</b>':' · Reach 65 Devotion for +8% Power'}${dev.triumphActive?' · <b>Campaign Triumph Active</b>':''}</p>
+  ${bondsNotes.length?`<p class="smallnote">${esc(bondsNotes.join(' · '))}</p>`:''}
+  ${btn('reward-commander','Award Campaign Triumph (90g · +18 Op, +10 Morale)','',!canTriumph)}
+ </div>`:'';
+ return '<div class="army-command"><b>Commander: '+(r.commander&&g.politics.people[r.commander]?characterLink(g.politics.people[r.commander],esc):'Not appointed')+'</b><p class="smallnote">Martial skill and Army Devotion boost combat power and morale. Dismissing celebrated commanders risks slighted-commander resentment.</p>'+devotionHtml+'<label for="'+esc(field)+'" class="smallnote">Choose commander</label><select class="select" id="'+esc(field)+'" '+(people.length?'':'disabled')+'>'+people.map(c=>'<option value="'+esc(c.id)+'" '+(c.id===r.commander?'selected':'')+'>'+esc(c.name)+' · Martial '+c.skills.martial+'</option>').join('')+'</select>'+(people.length?btn('commander','Appoint commander',field):'<p class="smallnote">No eligible commander available.</p>')+(r.commander?btn('dismiss-commander','Remove commander'):'')+'</div>';
+}
 export function renderMilitary(g,world,esc){
  const realm=g.player,btn=(action,id,label,extra='',input='')=>'<button class="rowbtn" data-action="military" data-type="'+esc(action)+'" data-id="'+esc(id)+'" data-extra="'+esc(extra)+'" data-input="'+esc(input)+'">'+esc(label)+'</button>';
  const armies=Object.values(g.armies).filter(a=>a.owner===realm),total=armies.reduce((n,a)=>n+a.infantry+a.archers+a.cavalry,0),provId=Object.values(g.provinces).find(p=>p.owner===realm&&controller(g,p.id)===realm)?.id||'';
@@ -469,7 +498,43 @@ export function renderStrategy(g,world,esc){
     (funded?'<div class="smallnote">Last funded order · '+esc(funded.order)+' · '+esc(String(funded.cost))+'g</div>':'');
  };
  const btn=(action,id,label,input='',second='')=>'<button class="rowbtn" data-action="strategy" data-type="'+esc(action)+'" data-id="'+esc(id)+'" data-input="'+esc(input)+'" data-second="'+esc(second)+'">'+esc(label)+'</button>';
- let html=section('STRATEGIC INTELLIGENCE')+'<p class="paragraph">Estimates reflect current forces, ruler temperament, relations and formal wars. Rivals reassess war opportunities every three months and respond to changing defenses when they mobilize.</p>';
+ const hp=playerHegemonProfile(g,world,realm);
+ const activeThreats=(g.kingdom?.threats||[]).length;
+ const diffModes=['peaceful','normal','hard','ruthless'];
+ const diffBtns=diffModes.map(mode=>{
+  const d=AI_DIFFICULTY_PROFILES[mode];
+  const isAct=hp.difficulty===mode;
+  return '<button type="button" class="rowbtn hegemon-diff-btn'+(isAct?' active':'')+(mode==='ruthless'?' ruthless':'')+'" data-action="hegemon-ai" data-type="set-difficulty" data-id="'+esc(mode)+'" aria-pressed="'+isAct+'">'+esc(d.label)+'</button>';
+ }).join('');
+ const coalHtml=hp.coalitionMembers.length
+  ?'<div class="hegemon-coalition-box"><div class="hegemon-subhead">ANTI-HEGEMON COALITION ('+hp.coalitionMembers.length+')</div><div class="hegemon-coalition-list">'+hp.coalitionMembers.map(m=>'<div class="hegemon-coalition-row"><strong>'+esc(m.name)+'</strong><span>Rel '+m.relations+' · Str '+m.power+'</span></div>').join('')+'</div></div>'
+  :'<div class="hegemon-quiet-note">No formal Anti-Hegemon Coalition yet — expand cautiously or rivals within 2 hops will unite against you.</div>';
+ const vulnHtml=hp.vulnerable
+  ?'<div class="hegemon-vuln-banner"><b>VULTURE WINDOW EXPOSED:</b> Hostile rulers detect '+esc(hp.vulnerableReasons.join(', '))+' and gain heightened war &amp; covert incentives.</div>'
+  :'';
+ const logHtml=hp.operationsLog.length
+  ?'<div class="hegemon-intel-feed"><div class="hegemon-subhead">FOREIGN COVERT &amp; COALITION INTEL</div>'+hp.operationsLog.slice(0,6).map(e=>'<div class="hegemon-intel-item"><span class="hegemon-intel-yr">'+esc(String(e.year||g.year||1450))+'</span><p>'+esc(e.headline||'')+'</p></div>').join('')+'</div>'
+  :'<div class="hegemon-quiet-note">No rival covert operations or coalition strikes logged yet. Watch for foreign rebel funding, war subsidies, and treaty betrayals as you expand.</div>';
+ const warRoom='<section class="hegemon-war-room" data-testid="hegemon-ai-panel">'
+  +'<div class="hegemon-head"><div><span class="hegemon-kicker">HEGEMON THREAT &amp; RIVAL AI WAR ROOM</span><h3 class="hegemon-title">Tier '+hp.tier+' · '+esc(hp.tierLabel)+'</h3></div><span class="hegemon-score-badge tone-'+esc(hp.tierTone)+'">Threat '+hp.score+'/100</span></div>'
+  +'<div class="hegemon-tier-bar"><i style="width:'+hp.score+'%" class="tone-'+esc(hp.tierTone)+'"></i></div>'
+  +'<p class="hegemon-summary">'+esc(hp.tierSummary)+'</p>'
+  +'<div class="hegemon-metrics">'
+   +'<div class="hegemon-metric"><small>PUNITIVE WAR READINESS</small><strong>'+hp.punitiveReadiness+'%</strong><span>'+hp.coalitionCount+' coalition member'+(hp.coalitionCount===1?'':'s')+'</span></div>'
+   +'<div class="hegemon-metric"><small>SIMULTANEOUS FRONTS</small><strong>'+activeThreats+' / '+hp.maxSimultaneousThreats+'</strong><span>Max active invasions</span></div>'
+   +'<div class="hegemon-metric"><small>HEGEMON BALANCE</small><strong>'+hp.powerRatio+'×</strong><span>'+hp.provCount+' districts · '+hp.infamy+' infamy</span></div>'
+  +'</div>'
+  +'<div class="hegemon-diff-section"><div class="hegemon-subhead">LIVE RIVAL SOVEREIGN AI HOSTILITY</div><div class="hegemon-diff-grid">'+diffBtns+'</div><div class="hegemon-diff-note">'+esc(AI_DIFFICULTY_PROFILES[hp.difficulty]?.shortDesc||'')+'</div></div>'
+  +vulnHtml
+  +coalHtml
+  +'<div class="hegemon-counter-section"><div class="hegemon-subhead">ANTI-COALITION &amp; COUNTER-INTELLIGENCE OPERATIONS</div><div class="hegemon-counter-grid">'
+   +'<button type="button" class="rowbtn hegemon-counter-btn" data-action="hegemon-ai" data-type="counter-intel"'+(hp.counterIntelActive?' disabled':'')+'><b>'+(hp.counterIntelActive?'Covert Shield Active ('+hp.counterIntelMonths+'m)':'Counter-Intelligence Purge')+'</b><small>'+(hp.counterIntelActive?'Blocking foreign subversion':'110g · −24 faction pressure &amp; 12m shield')+'</small></button>'
+   +'<button type="button" class="rowbtn hegemon-counter-btn" data-action="hegemon-ai" data-type="divide-coalition"'+(hp.coalitionCount===0?' disabled':'')+'><b>Divide &amp; Bribe Coalition Rival</b><small>'+(hp.coalitionCount>0?'150g · Pull 1 member out + 2yr truce':'Requires an active coalition')+'</small></button>'
+   +'<button type="button" class="rowbtn hegemon-counter-btn" data-action="hegemon-ai" data-type="mobilize-garrisons"'+(hp.garrisonMobilized?' disabled':'')+'><b>'+(hp.garrisonMobilized?'Garrisons Mobilized ('+hp.garrisonMonths+'m)':'Mobilize Frontier Garrisons')+'</b><small>'+(hp.garrisonMobilized?'+14% border defense active':'120g · +12 morale &amp; +14% border defense')+'</small></button>'
+  +'</div></div>'
+  +logHtml
+ +'</section>';
+ let html=warRoom+section('STRATEGIC INTELLIGENCE')+'<p class="paragraph">Estimates reflect current forces, ruler temperament, relations and formal wars. Rivals reassess war opportunities every three months and respond to changing defenses when they mobilize.</p>';
  const fronts=strategicPlan(g,realm)?.fronts||[];if(fronts.length){html+=section('ACTIVE FRONTS')+'<p class="smallnote">Highest threat first. Autonomous courts reserve distinct armies for reachable fronts.</p>'+fronts.map(x=>'<div class="rule"><b>'+esc(name(x.target))+'</b><p class="smallnote">'+esc(x.goal)+' · Priority '+x.priority+(x.occupied?' · War goal occupied':'')+'</p></div>').join('');}
  const ranked=borderRealms(g,world,realm).map(id=>({id,risk:threatAssessment(g,world,realm,id)})).sort((a,b)=>b.risk-a.risk);
  for(const {id,risk} of ranked){const t=temperament(g,id),p=strategicPlan(g,id);html+='<div class="rule"><h3>'+esc(name(id))+'</h3><div class="smallnote">'+esc(t.name)+' · Threat '+risk+'/100 · Field strength '+Math.round(militaryStrength(g,id))+'</div><p class="paragraph">Estimated objective: '+esc(describe(p))+'</p>'+intentions(p)+'<div class="smallnote">Aggression '+t.aggression+' · Prudence '+t.prudence+' · Commerce '+t.commerce+' · Diplomacy '+t.diplomacy+'</div></div>';}
@@ -479,10 +544,142 @@ export function renderStrategy(g,world,esc){
  return html;
 }
 
+ function renderNarrativeDramaHall(g,world,esc){
+ const view=narrativeDramaView(g,world,g.player);
+ if(!view)return '';
+ const s=view.stress||{value:0,pct:0,label:'Composed',tone:'pos'};
+ const active=view.active;
+ const queued=view.queued;
+ const era=view.era;
+ const tension=view.tension;
+ const prog=view.progress;
+ const soundProfile=regionalSoundscapeProfile(g.player,Object.values(g.conflict?.wars||{}).some(w=>w.status==='active'&&[w.attacker,w.defender].includes(g.player))?'war':'peace');
+ const ctaLabel=active
+  ?'Open Drama Chamber'
+  :queued
+   ?`Convene Act ${queued.act}/${queued.totalActs} Now`
+   :prog?.active
+    ?`Continue ${prog.name} (Stop ${Math.min(prog.currentStop+1,prog.totalStops)}/${prog.totalStops})`
+    :view.canConvene
+     ?'Convene Royal Audience'
+     :`Chancery Assembling (${view.audienceCooldown}m)`;
+ const ctaType=active?'open-chamber':'audience';
+ const ctaDisabled=!active&&!view.canConvene;
+ const decreeWord=view.chronicle.length===1?'decree':'decrees';
+ let html=section('ROYAL DRAMA & SOVEREIGN PSYCHOLOGY')
+  +'<div class="rule drama-hall" data-testid="narrative-drama-hall">'
+   +'<div class="drama-hall-head">'
+    +'<div>'
+     +'<strong class="drama-hall-sovereign">'+esc(view.rulerName)+(view.epithet?' <span class="drama-epithet-inline">'+esc(view.epithet.title)+'</span>':'')+'</strong>'
+     +'<div class="smallnote">Reign '+esc(view.generationRoman||'I')+' · '+(view.rulerTraits.length?esc(view.rulerTraits.join(' · ')):'Steadfast')+' · '+view.catalogStats.multiActSagas+' sagas · '+view.catalogStats.totalScenes+' scenes · ∞ emergent</div>'
+    +'</div>'
+   +'</div>'
+   +(view.destiny?'<div class="drama-destiny-strip" data-testid="campaign-destiny"><span class="drama-subhead">CAMPAIGN DESTINY · '+esc(view.destiny.title.toUpperCase())+'</span><div class="smallnote">'+esc(view.destiny.tagline)+'</div></div>':'')
+   +(era?'<div class="drama-era-box" data-testid="campaign-era-panel">'
+     +'<div class="drama-stress-labels"><span class="drama-subhead">ERA '+(era.index+1)+' · '+esc(era.title.toUpperCase())+'</span><b>'+esc(era.yearsLabel)+' · '+view.uniqueExperiencedCount+' unique</b></div>'
+     +'<div class="smallnote">'+esc(era.summary)+(era.nextEra?' · Next: '+esc(era.nextEra.title)+' in '+era.yearsToNext+'y':' · Final Century of Legacy')+'</div>'
+     +'<div class="drama-stress-labels"><span>Imperial Tension</span><b>'+tension.score+'/100 · '+esc(tension.label)+'</b></div>'
+     +'<div class="drama-stress-bar tone-'+esc(tension.tone||'neutral')+'"><i style="width:'+tension.score+'%"></i></div>'
+     +(tension.drivers?.length?'<div class="smallnote">'+esc(tension.drivers.join(' · '))+'</div>':'<div class="smallnote">Zero-repeat Story Director scales crises as your empire expands.</div>')
+    +'</div>':'')
+   +(view.epithet?'<div class="smallnote drama-epithet-note">'+esc(view.epithet.desc)+'</div>':'')
+   +'<div class="drama-stress-block">'
+    +'<div class="drama-stress-labels"><span>Sovereign Stress</span><b>'+s.value+'/300 · '+esc(s.label)+'</b></div>'
+    +'<div class="drama-stress-bar tone-'+esc(s.tone||'neutral')+'"><i style="width:'+s.pct+'%"></i></div>'
+    +'<div class="smallnote">Choices aligned with your traits ease stress; acting against your nature spikes stress toward Mental Breaks at 100 / 150 / 200.</div>'
+   +'</div>'
+   +'<button type="button" class="goldbtn drama-convene-btn" data-testid="convene-audience-btn" data-action="narrative" data-type="'+ctaType+'"'+(ctaDisabled?' disabled':'')+'>'+esc(ctaLabel)+'</button>';
+
+ if(prog?.active){
+  html+='<div class="drama-progress-active" data-testid="royal-progress-panel">'
+   +'<div class="drama-stress-labels"><span class="drama-subhead">ROYAL PROGRESS · '+esc(prog.name.toUpperCase())+'</span><b>Stop '+Math.min(prog.currentStop+1,prog.totalStops)+'/'+prog.totalStops+'</b></div>'
+   +'<div class="drama-progress-route">'+(prog.stops||[]).map((st,i)=>'<span class="drama-route-stop'+(st.visited?' done':i===prog.currentStop?' current':'')+'">'+(st.visited?'✓ ':'')+esc(st.provinceName)+'</span>').join('<span class="drama-route-sep">→</span>')+'</div>'
+   +'</div>';
+ }else{
+  html+='<details class="drama-progress-details" data-testid="royal-progress-panel"><summary>Royal Progress &amp; Grand Journeys · '+(view.progressCooldown>0?view.progressCooldown+'m refit':'Ready')+'</summary>'
+   +'<div class="smallnote">Embark on a 3-stop journey across your provinces for travel dramas, stress relief, loyalty, and lasting legends.</div>'
+   +'<div class="drama-progress-grid">'
+    +(view.progressModes||[]).map(m=>'<button type="button" class="rowbtn drama-progress-btn" data-action="narrative" data-type="start-progress" data-id="'+esc(m.id)+'"'+(m.ready?'':' disabled')+'>'
+      +'<b>'+esc(m.name)+'</b><small>'+m.cost+'g · '+m.stops+' stops</small></button>').join('')
+   +'</div></details>';
+ }
+
+ if(active){
+  const actTag=active.totalActs>1?`ACT ${active.act} OF ${active.totalActs} · `:'';
+  html+='<div class="drama-active-box">'
+   +'<div class="drama-active-kicker">'+esc(actTag+String(active.category||'COURT').toUpperCase())+' · '+active.monthsLeft+'m left</div>'
+   +'<h3>'+esc(active.title)+'</h3>'
+   +(active.priorChoiceLabel?'<div class="drama-prior-quote"><span>Previous chapter</span><strong>You chose: “'+esc(active.priorChoiceLabel)+'”</strong></div>':'')
+   +'<div class="smallnote">Confronting: <b>'+esc(active.cast.actorName)+'</b> ('+esc(active.cast.actorRole)+') · Regard '+(active.actorOpinion>0?'+':'')+active.actorOpinion+'</div>'
+   +'<p class="paragraph">'+esc(active.body)+'</p>'
+   +'<div class="drama-inline-choices">'+active.choices.map(c=>'<button type="button" class="rowbtn drama-inline-btn'+(c.isSignature?' signature':'')+'" data-action="narrative" data-type="resolve" data-id="'+esc(c.id)+'"'+(c.ready?'':' disabled')+'>'
+     +(c.isSignature?'✦ ':'')+esc(c.label)+(c.cost?' (−'+c.cost+'g)':'')
+     +'<small>'+esc(c.resonanceSummary||'Measured royal decree')+'</small>'
+     +'</button>').join('')+'</div>'
+  +'</div>';
+ }else if(queued){
+  html+='<div class="drama-queued-note"><b>Act '+queued.act+' of '+queued.totalActs+' Developing:</b> '+esc(queued.title)+' · Arrives naturally in '+queued.monthsUntil+'m'+(queued.priorChoiceLabel?' (following “'+esc(queued.priorChoiceLabel)+'”)':'')+'. Convene early above to press the matter now.</div>';
+ }
+
+ if(view.feuds?.length){
+  html+='<div class="drama-feuds-box" data-testid="house-feuds-panel"><div class="drama-subhead">GENERATIONAL HOUSE FEUDS ('+view.feuds.length+')</div>'
+   +view.feuds.slice(0,3).map(fd=>'<div class="drama-feud-item status-'+esc(fd.status||'active')+'">'
+    +'<div class="drama-chronicle-top"><b>'+esc(fd.houseName)+'</b><span>'+(fd.status==='active'?`Gen ${fd.generations||1} · Intensity ${fd.intensity}/100`:`Truce (${fd.resolvedYear||''})`) +'</span></div>'
+    +'<div class="smallnote">'+esc(fd.status==='active'?(fd.lastReason||fd.reason):(fd.resolution||'Settled by royal covenant'))+'</div>'
+    +(fd.status==='active'?'<div class="drama-feud-actions">'
+      +'<button type="button" class="rowbtn" data-action="narrative" data-type="feud-escalate" data-id="'+esc(fd.id)+'">Press Vendetta (55g)</button>'
+      +'<button type="button" class="rowbtn" data-action="narrative" data-type="feud-truce" data-id="'+esc(fd.id)+'">Blood-Truce (90g)</button>'
+     +'</div>':'')
+   +'</div>').join('')
+   +'</div>';
+ }
+
+ if(view.scars?.length){
+  html+='<div class="drama-scars-box" data-testid="dynasty-scars-list"><div class="drama-subhead">DYNASTY SCARS &amp; PERMANENT LEGENDS ('+view.scars.length+')</div>'
+   +view.scars.slice(0,4).map(sc=>'<div class="drama-scar-item tone-'+esc(sc.tone||'legend')+'">'
+    +'<div class="drama-chronicle-top"><b>'+esc(sc.title)+'</b><span>'+sc.year+' · '+esc(sc.rulerName)+'</span></div>'
+    +'<div class="smallnote">'+esc(sc.inheritedNote||sc.summary)+'</div>'
+   +'</div>').join('')
+   +'</div>';
+ }
+
+ if(view.echoes.length){
+  html+='<div class="drama-echoes-box"><div class="drama-subhead">PLANTED STORY ECHOES ('+view.echoes.length+')</div>'
+   +view.echoes.map(e=>'<div class="drama-echo-row"><b>'+esc(e.title)+'</b><small>From '+e.originYear+' · matures in '+e.monthsLeft+'m</small></div>').join('')
+   +'</div>';
+ }
+
+ if(view.chronicle.length){
+  html+='<details class="drama-chronicle-details" open><summary>Memorable Reign Biography ('+view.chronicle.length+' '+decreeWord+')</summary>'
+   +'<div class="drama-chronicle-list" data-testid="narrative-chronicle">'
+   +view.chronicle.slice(0,8).map(entry=>{
+    const sTag=entry.isEcho?'Delayed Echo':entry.stressDelta>0?`+${entry.stressDelta} Stress`:entry.stressDelta<0?`${entry.stressDelta} Stress`:'Steady';
+    return '<div class="drama-chronicle-item">'
+     +'<div class="drama-chronicle-top"><b>'+esc(entry.title)+'</b><span>'+entry.year+' · '+esc(sTag)+'</span></div>'
+     +'<div class="smallnote">'+(entry.isSignature?'✦ ':'')+esc(entry.choiceLabel)+(entry.actorName?' · with '+esc(entry.actorName):'')+'</div>'
+     +'</div>';
+   }).join('')
+   +'</div></details>';
+ }
+
+ html+='<details class="drama-audio-details" data-testid="audio-atmosphere-panel"><summary>Regional Soundscape · '+esc(soundProfile.label)+'</summary>'
+  +'<div class="smallnote">Active court motif: '+esc(soundProfile.instrument)+' · Reactive stingers sound automatically on duels, credit crises, coronations, and wax seals.</div>'
+  +'<div class="drama-audio-grid">'
+   +'<button type="button" class="rowbtn" data-action="audio-preview" data-type="parchment">Parchment</button>'
+   +'<button type="button" class="rowbtn" data-action="audio-preview" data-type="wax_seal">Wax Seal</button>'
+   +'<button type="button" class="rowbtn" data-action="audio-preview" data-type="war_horn">War Horn</button>'
+   +'<button type="button" class="rowbtn" data-action="audio-preview" data-type="duel_clash">Duel Steel</button>'
+   +'<button type="button" class="rowbtn" data-action="audio-preview" data-type="siege_drums">Siege Drums</button>'
+   +'<button type="button" class="rowbtn" data-action="audio-preview" data-type="coin_clink">Gold Coins</button>'
+  +'</div></details>';
+ return html+'</div>';
+}
+
 export function renderStories(g,world,esc){
  const realm=g.player,s=g.chronicles.realms[realm],r=g.politics.people[g.politics.realms[realm].ruler],d=regionalDecision(g,realm);
  const btn=(action,id,label,input='')=>'<button class="rowbtn" data-action="story" data-type="'+esc(action)+'" data-id="'+esc(id)+'" data-input="'+esc(input)+'">'+esc(label)+'</button>';
- let html=section('REGIONAL DECISION')+'<div class="rule"><h3>'+esc(d[0])+'</h3><p class="paragraph">'+esc(d[1])+'</p><div class="smallnote">180g · '+Math.max(0,36-g.turn+s.decisionAt)+' months cooldown remaining</div>'+btn('decision','','Enact decision')+'</div>';
+ let html=renderNarrativeDramaHall(g,world,esc);
+ html+=section('REGIONAL DECISION')+'<div class="rule"><h3>'+esc(d[0])+'</h3><p class="paragraph">'+esc(d[1])+'</p><div class="smallnote">180g · '+Math.max(0,36-g.turn+s.decisionAt)+' months cooldown remaining</div>'+btn('decision','','Enact decision')+'</div>';
  const rcView=reignChaptersView(g,realm),lgSum=generateLegacySummary(g,realm);
  if(rcView?.chapter){
   html+=section('MONARCH REIGN CHAPTERS & ROYAL LEGACY')+'<div class="rule reign-chapter-card"><b>'+esc(rcView.chapter.rulerName)+(rcView.chapter.epithet?' '+esc(rcView.chapter.epithet):'')+' · Since '+rcView.chapter.startYear+' · Legacy Score '+lgSum.totalScore+'</b>'+rcView.chapter.objectives.map(o=>'<div class="smallnote">'+(o.completed?'✓ ':'○ ')+'<b>'+esc(o.title)+'</b> ('+o.progress+'/'+o.target+') — '+esc(o.desc)+(!o.completed?' <button class="rowbtn" data-action="reign" data-type="refresh-objective" data-id="'+esc(o.id)+'">Swap Objective</button>':' · Epithet "'+esc(o.epithet)+'"')+'</div>').join('')+(rcView.monuments?.length?'<div class="smallnote"><b>Permanent Legacies (+'+Math.round((rcView.permanentEffects.tax-1)*100)+'% tax/trade):</b> '+rcView.monuments.slice(0,3).map(m=>esc(m.title)+' ('+m.year+')').join(', ')+'</div>':'')+(rcView.grievances?.length?'<div class="smallnote"><b>Inherited Strain:</b> '+rcView.grievances.map(esc).join(' · ')+'</div>':'')+(rcView.legacyLog?.length?'<details class="smallnote"><summary>Dynastic Hall of Records ('+rcView.legacyLog.length+' past reigns)</summary>'+rcView.legacyLog.map(l=>'<div>'+esc(l.rulerName)+(l.epithet?' '+esc(l.epithet):'')+' ('+l.startYear+'–'+l.endYear+') · '+l.objectivesCompleted+' chapters · '+l.score+' pts'+(l.debtNote?' · '+esc(l.debtNote):'')+'</div>').join('')+'</details>':'')+'</div>';
@@ -550,7 +747,47 @@ export function renderFeudal(g,world,esc){
 export function renderIdentity(g,world,esc){
  const realm=g.player,s=g.identity?.realms?.[realm],c=g.civic?.realms?.[realm],place=id=>world.provinces.find(p=>p.id===id)?.name||id;
  const btn=(action,id,label,extra='',input='')=>'<button class="rowbtn" data-action="identity" data-type="'+esc(action)+'" data-id="'+esc(id)+'" data-extra="'+esc(extra)+'" data-input="'+esc(input)+'">'+esc(label)+'</button>';
- const mod=identityModifiers(g,realm);let html=section('FAITH AND LOCAL INSTITUTIONS')+'<div class="rule"><h3>'+esc(c?.faith||'Traditions')+'</h3><p class="paragraph">Court culture: '+esc(c?.culture||'Court')+' · Institutional backing '+Math.round(s?.faithAuthority??50)+'/100</p><p class="paragraph">Institutions support existing local communities. Dialogue projects require trust and non-coercive policy. Local identities are simplified gameplay abstractions.</p></div>';
+ const mod=identityModifiers(g,realm);
+ const fpi=faithPoliticalImpact(g,realm);
+ let html=section('FAITH AND LOCAL INSTITUTIONS')+'<div class="rule"><h3>'+esc(c?.faith||'Traditions')+'</h3><p class="paragraph">Court culture: '+esc(c?.culture||'Court')+' · Institutional backing '+Math.round(s?.faithAuthority??50)+'/100</p><p class="paragraph">Institutions support existing local communities. Dialogue projects require trust and non-coercive policy. Local identities are simplified gameplay abstractions.</p></div>';
+ if(fpi){
+  html+=`<section class="p1-ledger" aria-label="Faith politics and clergy ledger">
+   <div class="p1-ledger-head">
+    <div><div class="dossier-eyebrow">FAITH POLITICS &amp; CLERGY LEDGER</div><h3>${esc(fpi.systemLabel)}</h3></div>
+    <span class="dossier-stamp tone-${fpi.excommunicated||fpi.heresyRisk==='High'?'neg':fpi.heresyRisk==='Elevated'?'neutral':'pos'}">${esc(fpi.excommunicated?'Excommunicated':'Heresy Risk: '+fpi.heresyRisk)}</span>
+   </div>
+   <p class="smallnote">${esc(fpi.summary)}</p>
+   <div class="p1-kv">
+    <div><span>Moral Authority</span><b>${Math.round(fpi.moralAuthority)}%</b></div>
+    <div><span>${esc(fpi.favorLabel)}</span><b>${Math.round(fpi.favor)}/100</b></div>
+    <div><span>Clergy Mood</span><b class="${(fpi.clergyApproval??0)>=0?'up':'down'}">${fpi.clergyApproval===null?'—':(fpi.clergyApproval>=0?'+':'')+fpi.clergyApproval} (${fpi.clergyApprovalDrift>=0?'+':''}${fpi.clergyApprovalDrift}/m)</b></div>
+    <div><span>Clergy Sway</span><b>${fpi.clergyInfluence===null?'—':fpi.clergyInfluence+'%'}</b></div>
+   </div>
+   ${fpi.factors.length?`<div class="p1-factor-list">${fpi.factors.map(fc=>`<div class="p1-factor-row tone-${esc(fc.tone)}"><b>${esc(fc.label)}</b><small>${esc(fc.detail)}</small></div>`).join('')}</div>`:''}
+  </section>`;
+ }
+ const hwc=holyWarCommandView(g,realm);
+ if(hwc){
+  html+=`<section class="p1-ledger" aria-label="Great Holy War and religious conclave command">
+   <div class="p1-ledger-head">
+    <div><div class="dossier-eyebrow">GREAT HOLY WAR &amp; CONCLAVE COMMAND</div><h3>${esc(hwc.conclave.title)}</h3></div>
+    <span class="dossier-stamp tone-${hwc.active?'neg':'neutral'}">${esc(hwc.active?hwc.kind+' Active':'No Active '+hwc.kind)}</span>
+   </div>
+   <div class="p1-kv">
+    <div><span>Conclave Standing</span><b>${esc(hwc.conclave.stat)}</b></div>
+    <div><span>${esc(hwc.active?hwc.kind+' War Chest':'Sacred Readiness')}</span><b>${esc(hwc.active?fmt(hwc.warChest)+'g · '+hwc.endsIn+'m left':(hwc.canDeclare?'Ready to Proclaim':'Awaiting Mandate'))}</b></div>
+   </div>
+   <p class="smallnote">${esc(hwc.conclave.detail)}</p>
+   ${hwc.active?`<div class="p1-subgame-box">
+    <div class="smallnote"><b>${esc(hwc.kind)} against ${esc(hwc.targetName)}</b> · Called by ${esc(hwc.callerName||'Faith Authority')}${hwc.pledged?` · Your rank #${hwc.playerRank||1} (${hwc.playerSharePct}% share)`:' · Not yet pledged'}</div>
+    ${hwc.leaderboard.length?`<div class="p1-factor-list">${hwc.leaderboard.map((row,idx)=>`<div class="p1-factor-row tone-${row.realm===realm?'pos':'neutral'}"><b>#${idx+1} ${esc(row.name)} · ${row.sharePct}% share</b><small>Contribution ${row.contribution} · Projected Chest ${fmt(row.warChestShare)}g${row.beneficiaryName?' · Beneficiary: '+esc(row.beneficiaryName):''}</small></div>`).join('')}</div>`:''}
+    <div class="p1-hook-actions">
+     ${hwc.canPledge?btn('faith-pledge-crusade','','Pledge Realm Banners'):''}
+     ${hwc.canSupply?'<button class="rowbtn" data-action="deep" data-type="crusade-supply">Send Crusade Supplies (120g · +25 pts)</button>':''}
+    </div>
+   </div>`:hwc.eligibleTargets.length?`<div class="smallnote"><b>Eligible ${esc(hwc.kind)} targets:</b> ${hwc.eligibleTargets.map(t=>`${esc(t.name)} (${esc(t.faith)})`).join(' · ')}</div>`:''}
+  </section>`;
+ }
  const faiths=localIdentities(g,realm).faith.filter(id=>id!==c?.faith);if(faiths.length)html+='<select class="select" id="identity-faith">'+faiths.map(id=>'<option value="'+esc(id)+'">'+esc(id)+'</option>').join('')+'</select>'+btn('adopt-faith','','Adopt a local faith (250g)','','identity-faith');
  for(const p of Object.values(g.provinces).filter(p=>p.owner===realm)){const l=g.civic.provinces[p.id],inst=g.identity.institutions[p.id],x=g.identity.projects[p.id];html+='<details class="rule"><summary>'+esc(place(p.id))+' · '+esc(l.faith)+'</summary><div class="smallnote">'+esc(l.culture)+' · Acceptance '+Math.round(l.acceptance)+' · Trust '+Math.round(l.localTrust)+' · Institution '+inst.level+'/3</div>'+btn('institution',p.id,'Expand local institution ('+180*(inst.level+1)+'g)')+btn('consult',p.id,'Consult community (100g)');
  if(x)html+='<p class="paragraph">'+esc(x.kind)+' dialogue · '+Math.round(x.progress)+'%</p>'+btn('cancel',p.id,'End dialogue');else{if(l?.faith!==c?.faith)html+=btn('dialogue',p.id,'Begin voluntary faith dialogue (180g)','faith');if(l?.culture!==c?.culture)html+=btn('dialogue',p.id,'Begin voluntary cultural dialogue (180g)','culture');}html+='</details>';}
@@ -677,21 +914,69 @@ export function renderIntrigue(g,esc){
  const options=people=>people.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+' · '+esc(g.factions[p.realm]?.name||p.realm)+'</option>').join('');
  const active=activePlots(g,realm);
  const threats=knownThreats(g,realm);
+ const blackmailRisks=counterBlackmailThreats(g,realm);
  const hooks=heldHooks(g,realm),whispers=courtWhispers(g,realm),secrets=knownSecrets(g,realm);
+ const rId=g.politics?.realms?.[realm]?.ruler;
+ const socMem=rId?g.deepSystems?.societies?.memberships?.[rId]:null;
+ const curSoc=socMem?SOCIETIES[socMem.societyId]:null;
+ const socThreshold=[0,80,180,320][socMem?.rank||1]??999;
+ const canAdvanceSoc=Boolean(socMem&&curSoc&&socMem.rank<4&&(socMem.devotion||0)>=socThreshold);
  let html=section('CHARACTER INTRIGUE')+`<div class="intrigue-overview">
   ${[['spymaster','Active schemes',active.length],['legitimacy','Hooks',hooks.length],['war','Known threats',threats.length]].map(([art,label,value])=>`<div><img src="assets/ui-v2/icons/painted-${art}.png" alt=""><b>${value}</b><small>${label}</small></div>`).join('')}
- </div>`+'<details class="rule"><summary>Plots, secrets and counterespionage ('+Object.keys(PLOTS).length+' schemes)</summary><p class="paragraph">Run one controlled scheme in each category: personal, political and hostile. Agents increase success but may expose hostile schemes.</p>';
- for(const p of active){const odds=plotOdds(g,p),field='agent-'+p.id,agents=agentOptions(g,p),approach=schemeApproachView(g,p),aid='approach-'+p.id;html+='<div class="rule"><b>'+esc(PLOTS[p.kind].name)+' · '+esc(name(p.target))+'</b><div class="smallnote">'+Math.max(0,p.due-g.turn)+' months · '+odds.chance+'% success · '+odds.exposure+'% exposure · '+p.agents.length+'/3 agents · preparation '+(p.preparation||0)+'</div>'+ (agents.length&&p.agents.length<3?'<select class="select" id="'+field+'">'+options(agents)+'</select>'+btn('agent',p.id,'Recruit agent (60g)',field):'') +'<p class="smallnote">Spent '+(p.spent??PLOTS[p.kind].cost)+'g · Approach '+esc(approach.options.find(x=>x.id===approach.selected)?.name||'Not selected')+'</p>'+(!approach.selected&&approach.options.some(x=>x.ready)?'<select class="select" id="'+aid+'">'+approach.options.filter(x=>x.ready).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+' · '+x.cost+'g · Success '+(x.chance>=0?'+':'')+x.chance+' · Exposure '+(x.exposure>=0?'+':'')+x.exposure+' · '+(x.months>=0?'+':'')+x.months+' months</option>').join('')+'</select>'+btn('approach',p.id,'Commit approach',aid):'')+(p.agents.length?'<select class="select" id="release-'+p.id+'">'+p.agents.map(id=>'<option value="'+esc(id)+'">'+esc(name(id))+'</option>').join('')+'</select>'+btn('release-agent',p.id,'Release selected agent','release-'+p.id):'')+btn('prepare',p.id,'Review preparations (80g)')+btn('cancel',p.id,'Abandon plot')+'</div>';}
+ </div>`;
+ if(blackmailRisks.length){
+  html+=`<section class="p1-ledger p1-alert-ledger" aria-label="Counter-blackmail alert">
+   <div class="p1-ledger-head">
+    <div><div class="dossier-eyebrow">COUNTER-BLACKMAIL ALERT</div><h3>Sovereign Secret Known Abroad</h3></div>
+    <span class="dossier-stamp tone-neg">${blackmailRisks.length} Exposed</span>
+   </div>
+   ${blackmailRisks.map(rk=>`<div class="p1-factor-row tone-neg"><b>${esc(rk.name)} (known to ${esc((rk.holders||[]).join(', '))})</b><small>Confessing publicly removes all foreign blackmail hooks at the cost of −5 prestige and −10 stress.</small></div>${btn('confess-secret',rk.secretId,'Confess Publicly & Neutralize Hooks')}`).join('')}
+  </section>`;
+ }
+ html+=`<section class="p1-ledger" aria-label="Secret societies and court orders">
+  <div class="p1-ledger-head">
+   <div><div class="dossier-eyebrow">SECRET SOCIETIES &amp; COURT ORDERS</div><h3>${esc(curSoc?curSoc.name:'Uninitiated Sovereign')}</h3></div>
+   <span class="dossier-stamp tone-${curSoc?'pos':'neutral'}">${esc(curSoc?(curSoc.ranks[(socMem.rank||1)-1]+' (Rank '+socMem.rank+'/4)'):'4 Orders Open')}</span>
+  </div>
+  ${curSoc?`<div class="p1-kv">
+    <div><span>Order Devotion</span><b>${Math.round(socMem.devotion||0)}${socMem.rank<4?' / '+socThreshold:' (Grandmaster)'}</b></div>
+    <div><span>Focus &amp; Standing</span><b>${esc(curSoc.focus.toUpperCase())} · Rank ${socMem.rank}/4</b></div>
+   </div>
+   <p class="smallnote">${esc(curSoc.desc)}</p>
+   <div class="p1-hook-actions">
+    <button class="rowbtn" data-action="deep" data-type="society-mission">Undertake Order Mission (+Devotion)</button>
+    ${socMem.rank<4?`<button class="rowbtn" data-action="deep" data-type="advance-society"${canAdvanceSoc?'':' disabled'}>Advance to ${esc(curSoc.ranks[socMem.rank]||'Next Rank')} (${socThreshold} dev)</button>`:''}
+   </div>`:`<p class="smallnote">Join a clandestine court order to unlock unique missions, passive ruler modifiers, and scheme power bonuses (Order of Shadows adds +12% plot power).</p>`}
+  <details><summary>${curSoc?'Switch or inspect all 4 orders':'Browse &amp; join one of the 4 orders'}</summary>
+   <div class="p1-factor-list">${Object.values(SOCIETIES).map(sd=>`<div class="p1-factor-row tone-${curSoc?.id===sd.id?'pos':'neutral'}"><b>${esc(sd.name)} · ${esc(sd.focus.toUpperCase())}</b><small>${esc(sd.desc)}</small><button class="rowbtn" data-action="deep" data-type="join-society" data-id="${esc(sd.id)}"${curSoc?.id===sd.id?' disabled':''}>${curSoc?.id===sd.id?'Current Order':'Join '+esc(sd.name)}</button></div>`).join('')}</div>
+  </details>
+ </section>`;
+ html+='<details class="rule" open><summary>Plots, co-conspirators and counterespionage ('+Object.keys(PLOTS).length+' schemes)</summary><p class="paragraph">Run one controlled scheme in each category: personal, political and hostile. Recruit paid agents or coerce hooked co-conspirators for 0 gold.</p>';
+ for(const p of active){
+  const bd=plotPowerBreakdown(g,p),field='agent-'+p.id,agents=agentOptions(g,p),approach=schemeApproachView(g,p),aid='approach-'+p.id;
+  const hookedAgents=agents.filter(a=>hookStrength(g,realm,a.id)>0);
+  html+='<div class="rule"><b>'+esc(PLOTS[p.kind].name)+' · '+esc(name(p.target))+'</b><div class="smallnote">'+Math.max(0,p.due-g.turn)+' months · <b>'+bd.chance+'% power</b> · '+bd.exposure+'% exposure · '+p.agents.length+'/3 co-conspirators</div>'+
+   '<div class="p1-plot-breakdown"><span>Ruler +'+(bd.rulerBonus)+'</span><span>Spymaster +'+(bd.spymasterBonus)+'</span><span>Agents +'+(bd.agentPower)+'</span>'+(bd.hookedBonus?'<span class="pos">Hooked +'+bd.hookedBonus+'</span>':'')+(bd.societyBonus?'<span class="pos">Shadows +'+bd.societyBonus+'</span>':'')+(bd.preparation?'<span>Prep +'+bd.preparation+'</span>':'')+'<span class="neg">Defense −'+bd.targetDefense+'</span></div>'+
+   (agents.length&&p.agents.length<3?'<select class="select" id="'+field+'">'+options(agents)+'</select>'+btn('agent',p.id,'Recruit co-conspirator (60g)',field)+(hookedAgents.length?btn('agent-hook',p.id,'Coerce via Hook (0g, +10%)',field):''):'')+
+   '<p class="smallnote">Spent '+(p.spent??PLOTS[p.kind].cost)+'g · Approach '+esc(approach.options.find(x=>x.id===approach.selected)?.name||'Not selected')+'</p>'+
+   (!approach.selected&&approach.options.some(x=>x.ready)?'<select class="select" id="'+aid+'">'+approach.options.filter(x=>x.ready).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+' · '+x.cost+'g · Success '+(x.chance>=0?'+':'')+x.chance+' · Exposure '+(x.exposure>=0?'+':'')+x.exposure+' · '+(x.months>=0?'+':'')+x.months+' months</option>').join('')+'</select>'+btn('approach',p.id,'Commit approach',aid):'')+
+   (p.agents.length?'<select class="select" id="release-'+p.id+'">'+p.agents.map(id=>'<option value="'+esc(id)+'">'+esc(name(id))+'</option>').join('')+'</select>'+btn('release-agent',p.id,'Release co-conspirator','release-'+p.id):'')+
+   btn('prepare',p.id,'Review preparations (80g)')+btn('cancel',p.id,'Abandon plot')+'</div>';
+ }
  for(const [id,d] of Object.entries(PLOTS)){if(!canStartPlot(g,realm,id))continue;const field='plot-'+id,targets=plotTargets(g,realm,id);if(targets.length)html+='<div class="rule"><b>'+esc(d.name)+'</b><div class="smallnote">' +esc(plotCategory(id))+' · '+d.cost+'g · '+d.months+' months</div><select class="select" id="'+field+'">'+options(targets)+'</select>'+btn('start',id,'Begin plot',field)+'</div>';}
  const network=networkView(g,realm);html+='<div class="rule"><b>Intelligence network</b><p class="paragraph">Retained contacts cost 10g per quarter and can assist controlled schemes.</p>';for(const x of network.members)html+='<div class="smallnote">'+esc(x.name)+' · '+esc(x.motive)+'</div>'+btn('network-dismiss',x.id,'Release contact');if(network.canRecruit&&network.candidates.length)html+='<select class="select" id="intrigue-network-contact">'+network.candidates.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+' · '+esc(agentMotive(g,realm,p.id))+'</option>').join('')+'</select><button class="rowbtn" data-action="intrigue" data-type="network-recruit" data-id="" data-input="intrigue-network-contact">Retain contact (80g)</button>';html+='</div>';for(const p of threats)html+='<div class="rule"><b>Discovered foreign scheme</b><p class="paragraph">'+esc(PLOTS[p.kind].name)+' · target '+esc(name(p.target))+' · '+Math.max(0,p.due-g.turn)+' months</p>'+(p.disrupted?'<div class="smallnote">Disrupted</div>':btn('disrupt',p.id,'Disrupt scheme (90g)'))+'</div>';
  html+='<div class="rule"><b>Counterespionage</b><p class="paragraph">'+Math.max(0,(s.security[realm]?.until||0)-g.turn)+' months remaining.</p>'+btn('security','','Strengthen security (120g)')+'</div>';
  html+='<div class="rule"><b>SPYMASTER SECRET &amp; HOOK REPORT</b><div class="smallnote">'+hooks.length+' active hook(s) · '+secrets.length+' known secret(s) · '+whispers.length+' court whisper(s)</div>';
  if(hooks.length){
+  const activePetitions=pendingVassalPetitions(g,realm);
   for(const hk of hooks){
+   const hasPet=activePetitions.some(x=>x.person===hk.person);
+   const ransomGold=65*(hk.strength||1);
    html+='<div class="rule"><b>'+esc(hk.name)+'</b><span class="hook-badge '+esc(hk.tier)+'">'+esc(hk.tier.toUpperCase())+' HOOK</span><div class="smallnote">Source: '+esc(hk.secretName)+' · '+hk.monthsLeft+' months remaining</div>'+
-    btn('hook-vote',hk.person,'Force Council Vote')+
-    btn('hook-ransom',hk.person,'Extort Ransom ('+(hk.tier==='strong'?'180g':'80g')+')')+
-    (hk.tier==='strong'?btn('hook-no-rebel',hk.person,'Block Rebellion (10y)')+btn('hook-succession',hk.person,'Force Succession Backing'):'')+
+    btn('hook-vote',hk.person,'Force Council Vote (2y)')+
+    (hasPet?btn('hook-petition',hk.person,'Withdraw Pending Petition'):'')+
+    btn('hook-ransom',hk.person,'Extort Tribute ('+ransomGold+'g)')+
+    (hk.tier==='strong'?btn('hook-no-rebel',hk.person,'Block Rebellion (5y)')+btn('hook-succession',hk.person,'Force Succession Backing'):'')+
     '</div>';
   }
  }else html+='<p class="smallnote">No active blackmail hooks yet. Uncover court secrets with your Spymaster to gain Weak or Strong Hooks.</p>';
@@ -707,8 +992,34 @@ export function renderIntrigue(g,esc){
 export function renderInstitutions(g,world,esc){
  const realm=g.player,s=institutionState(g,realm),d=INSTITUTION_TYPES[g.civic.realms[realm].government];if(!s||!d)return '';
  const place=id=>world.provinces.find(p=>p.id===id)?.name||id,name=id=>g.politics.people[id]?.name||id,targets=institutionTargets(g,realm),mod=institutionModifiers(g,realm);
+ const gov=governmentOverviewView(g,realm);
  const btn='<button class="rowbtn" data-action="institution" data-input="'+(targets.length?'institution-target':'')+'" data-second="'+(s.mode==='administration'?'institution-person':'')+'">'+esc(d.action)+' ('+d.cost+'g)</button>';
- let html='<details class="rule"><summary>'+esc(d.name)+'</summary><div class="smallnote">Next institutional action in '+Math.max(0,s.last+6-g.turn)+' months · Tax '+Math.round(mod.tax*100)+'% · Levies '+Math.round(mod.levy*100)+'% · Trade '+Math.round(mod.trade*100)+'%</div>';
+ let html=`<section class="p1-ledger" aria-label="Realm government and institutional identity">
+  <div class="p1-ledger-head">
+   <div><div class="dossier-eyebrow">GOVERNMENT &amp; INSTITUTIONAL IDENTITY</div><h3>${esc(gov.title)} · ${esc(gov.institutionName)}</h3></div>
+   <span class="dossier-stamp tone-neutral">${esc(gov.succession)}</span>
+  </div>
+  <div class="p1-kv">
+   <div><span>${esc(gov.metricLabel)}</span><b>${esc(gov.metricValue)}</b></div>
+   <div><span>Tax / Levies / Trade</span><b>${Math.round(mod.tax*100)}% · ${Math.round(mod.levy*100)}% · ${Math.round(mod.trade*100)}%</b></div>
+  </div>
+  <p class="smallnote">${esc(gov.metricDetail)}</p>
+  <div class="p1-pillars">
+   <div><span>Military Pillar</span><b>${esc(gov.militaryLoop)}</b></div>
+   <div><span>Economic Pillar</span><b>${esc(gov.economyLoop)}</b></div>
+   <div><span>Political Pillar</span><b>${esc(gov.politicsLoop)}</b></div>
+  </div>
+  ${gov.subgame?`<div class="p1-subgame-box">
+   <div class="p1-subgame-head"><b>${esc(gov.subgame.title)}</b><small>${esc(gov.subgame.countdown)}</small></div>
+   <div class="smallnote">${esc(gov.subgame.status)}</div>
+   ${gov.subgame.meter?`<div class="p1-meter-wrap"><div class="p1-meter-labels"><span>${esc(gov.subgame.meter.label)}</span><b>${gov.subgame.meter.value}/${gov.subgame.meter.max}</b></div><div class="unithealth"><div style="width:${Math.min(100,Math.round(gov.subgame.meter.value/Math.max(1,gov.subgame.meter.max)*100))}%"></div></div></div>`:''}
+   ${gov.subgame.rows?.length?`<div class="p1-factor-list">${gov.subgame.rows.map(rw=>`<div class="p1-factor-row tone-${esc(rw.tone||'neutral')}"><div class="dossier-list-row"><b>${esc(rw.label)}</b><small>${esc(rw.value)}</small></div>${rw.actionId?`<button class="rowbtn" data-action="institution" data-id="${esc(rw.actionId)}" data-extra="${esc(rw.actionExtra||'')}">${esc(rw.actionLabel||'Enact')}</button>`:''}</div>`).join('')}</div>`:''}
+   ${gov.subgame.cta?`<button class="rowbtn" data-action="institution" data-id="${esc(gov.subgame.cta.id)}" data-extra="${esc(gov.subgame.cta.extra||'')}">${esc(gov.subgame.cta.label)}</button>`:''}
+  </div>`:''}
+  ${gov.activeEdicts.length?`<div class="smallnote"><b>Active edicts:</b> ${gov.activeEdicts.map(e=>`${esc(e.label)} (${e.monthsLeft}m)`).join(' · ')}</div>`:''}
+  ${gov.signatureActions.length?`<div class="p1-sig-actions">${gov.signatureActions.map(a=>`<button class="rowbtn" data-action="institution" data-id="${esc(a.id)}"${a.ready?'':' disabled'}>${esc(a.label)}</button><div class="smallnote">${esc(a.desc)}${a.activeUntil>g.turn?' · Active ('+(a.activeUntil-g.turn)+'m)':''}</div>`).join('')}</div>`:''}
+ </section>`;
+ html+='<details class="rule"><summary>'+esc(d.name)+' · Actions &amp; Charters</summary><div class="smallnote">Next institutional action in '+Math.max(0,s.last+6-g.turn)+' months · Office rule: '+esc(gov.officeRule)+'</div>';
  const descriptions={estates:'Negotiate three-year estate compacts to improve local loyalty and levy support.',administration:'Assign qualified administrators to provinces. Stewardship affects tax yield.',merchants:'Invest in landed merchant houses. Their private wealth and trade influence grow over time.',retainers:'Fund retainer households to raise morale, levy capacity and their loyalty.',herds:'Maintain herds that provide food and levy capacity, but decline during shortages.',reserves:'Set aside communal food reserves for future shortages.',tribute:'Negotiate three-year monthly tribute payments with willing foreign realms.'};
  html+='<p class="paragraph">'+esc(descriptions[s.mode])+'</p>';
  if(targets.length)html+='<select class="select" id="institution-target">'+targets.map(id=>'<option value="'+esc(id)+'">'+esc(s.mode==='tribute'?g.factions[id].name:['estates','administration'].includes(s.mode)?place(id):name(id))+'</option>').join('')+'</select>';
@@ -853,7 +1164,22 @@ export function renderExpanded(g,world,esc){
  const effect=e=>!e?'':Object.entries(e).map(([k,v])=>k==='wedding'?'Creates a dynastic marriage':esc(labels[k]||k.replace(/([A-Z])/g,' $1'))+' '+(v>0?'+':'')+v).join(' · ');
  const btn=(type,id,label,status={ready:true})=>'<button class="rowbtn" data-action="expanded" data-type="'+esc(type)+'" data-id="'+esc(id)+'"'+(status.ready?'':' disabled title="'+esc(status.reason)+'"')+'>'+esc(label)+'</button>';
  let html=section('CAMPAIGN EVENTS'),events=currentExpandedEvents(g,r),emergent=currentEmergentEvent(g,r);
- if(emergent){html+='<div class="rule"><h3>'+esc(emergent.title)+'</h3><div class="smallnote">'+esc(emergent.category||'Emergent')+' · '+Math.max(0,(emergent.expires||g.turn)-g.turn)+' months remaining</div><p class="paragraph">'+esc(emergent.description)+'</p>';for(const [i,c] of (emergent.choices||[]).entries())html+='<button class="rowbtn" data-action="expanded" data-type="emergent-resolve" data-id="'+esc(emergent.id+':'+i)+'">'+esc(c.label)+(c.cost?' ('+c.cost+'g)':'')+'</button>';html+='</div>';}
+ if(emergent){
+  const cast=emergent.cast||{};
+  const castLinks=[];
+  if(cast.actorId&&g.politics?.people?.[cast.actorId])castLinks.push(characterLink(g.politics.people[cast.actorId],esc));
+  if(cast.rivalId&&cast.rivalId!==cast.actorId&&g.politics?.people?.[cast.rivalId]&&['emergent_boundary_duel','emergent_noble_conspiracy','emergent_royal_feud','em_dlc_blood_vendetta'].some(k=>emergent.id.startsWith(k)))castLinks.push(characterLink(g.politics.people[cast.rivalId],esc));
+  if(cast.provinceId)castLinks.push(provinceLink(cast.provinceId,world,esc));
+  const actBadge=emergent.totalActs>1?`<span class="dossier-stamp tone-neutral">ACT ${emergent.act||1} OF ${emergent.totalActs}</span>`:'';
+  const priorNote=emergent.priorChoiceLabel?`<div class="p1-prior-memory"><b>Previous chapter (${esc(emergent.priorTitle||'Prior Act')}):</b> You chose “${esc(emergent.priorChoiceLabel)}”.</div>`:'';
+  html+='<div class="rule"><div class="p1-ledger-head"><div><h3>'+esc(emergent.title)+'</h3><div class="smallnote">'+esc(emergent.category||'Emergent')+' · '+Math.max(0,(emergent.expires||g.turn)-g.turn)+' months remaining</div></div>'+actBadge+'</div>'+priorNote+(castLinks.length?'<div class="p1-cast-row"><span>Figures &amp; Places:</span> '+castLinks.join(' · ')+'</div>':'')+'<p class="paragraph">'+esc(emergent.description)+'</p>';
+  for(const [i,c] of (emergent.choices||[]).entries()){
+   const preview=formatEmergentChoicePreview(c,cast,emergent.id,i);
+   const cantAfford=c.cost&&(g.factions[r]?.treasury??0)<c.cost;
+   html+='<button class="rowbtn" data-action="expanded" data-type="emergent-resolve" data-id="'+esc(emergent.id+':'+i)+'"'+(cantAfford?' disabled':'')+'>'+esc(c.label)+(c.cost?' ('+c.cost+'g)':'')+'</button><div class="smallnote p1-choice-preview">'+esc(preview)+'</div>';
+  }
+  html+='</div>';
+ }
  if(events.length){for(const x of events){html+='<div class="rule">'+eventImage(x,r)+'<h3>'+esc(x.title)+'</h3><div class="smallnote">'+esc(x.category)+' · '+esc(target(x.target)||'Realm')+' · '+Math.max(0,x.expires-g.turn)+' months remaining</div><p class="paragraph">'+esc(x.description)+'</p>';if(g.turn<(x.availableAt??x.started))html+='<p class="smallnote">Follow-up available in '+(x.availableAt-g.turn)+' months.</p>';else for(const [i,c] of x.choices.entries()){const status=expandedChoiceStatus(g,r,x.target,c);html+=btn('resolve-event',x.id+':'+i,c.label+(c.cost?' ('+c.cost+'g)':''),status)+'<div class="smallnote">'+(effect(c.effects)||'No direct effect')+(c.next?' · Situation continues':'')+(status.ready?'':' · '+esc(status.reason))+'</div>';}html+='</div>';}}else if(!emergent)html+='<p class="paragraph">No new campaign event.</p>';
  const ds=[...expandedDecisions(g,world,r),...emergentDecisions(g,world,r),...extendedEmergentDecisions(g,world,r)],ready=ds.filter(d=>d.ready);
  html+='<details class="rule"><summary>Additional decisions · '+ready.length+' ready / '+ds.length+' relevant</summary>';
@@ -871,6 +1197,9 @@ export function renderCharacter(g,world,id,esc){const x=characterContext(g,id);i
  const gene=geneticAppearance(p,g.politics?.people);
  const geneHtml=gene?'<div class="smallnote" style="margin-top:4px"><span class="gene-badge">Eyes: '+esc(gene.eyes)+'</span><span class="gene-badge">Hair: '+esc(gene.hair)+'</span><span class="gene-badge">'+esc(gene.feature)+'</span>'+(gene.resembles?'<span class="gene-badge">Resembles '+esc(gene.resembles)+'</span>':'')+'</div>':'';
  const realm=g.factions[p.realm];
+ const forgedEp=sovereignEpithet(g,p.id,p.realm);
+ const charChronicle=(g.narrativeDrama?.realms?.[p.realm]?.chronicle||[]).filter(e=>e.rulerId===p.id||e.actorId===p.id).slice(0,5);
+ const charScars=(g.narrativeDrama?.realms?.[p.realm]?.scars||[]).filter(sc=>sc.rulerId===p.id||x.sovereign).slice(0,4);
  const household=[
   ['Consort',p.spouse],
   ['Expected heir',x.sovereign?successionPreview(g,p.realm)?.id:null]
@@ -888,8 +1217,9 @@ export function renderCharacter(g,world,id,esc){const x=characterContext(g,id);i
    </div>
    <div class="folio-name">
     <small>${esc(realm?.name||p.realm)}</small>
-    <h2>${esc(p.name)}</h2>
+    <h2>${esc(p.name)}${forgedEp?' <span class="drama-epithet-inline">'+esc(forgedEp.title)+'</span>':''}</h2>
     <p>${esc(p.house)} · ${p.age} years${x.sovereign?' · Sovereign':''}</p>
+    ${forgedEp?'<p class="smallnote">'+esc(forgedEp.desc)+'</p>':''}
     ${!p.alive?`<p>Deceased${p.deathReason?' · '+esc(p.deathReason):''}</p>`:x.prisoner?'<p>Imprisoned</p>':''}
     ${traitChips?'<div class="folio-traits">'+traitChips+'</div>':''}
    </div>
@@ -906,6 +1236,7 @@ export function renderCharacter(g,world,id,esc){const x=characterContext(g,id);i
   ${sectionLink('council','Council',esc)}${sectionLink('dynasty','Dynasty',esc)}
   ${realm&&p.realm!==g.player&&p.realm!=='independent'?'<button class="smallbtn" data-action="show-diplomacy" data-target="'+esc(p.realm)+'">Diplomacy</button>':''}
  </div>
+ ${renderCharacterDossier(g,world,p.id,esc)}
  ${family.length?section('FAMILY')+'<div class="folio-family">'+family.map(({id,relation})=>royalPortrait(g.politics.people[id],relation,esc)).join('')+'</div>':''}
  <details class="rule">
   <summary>Character records</summary>
@@ -915,7 +1246,9 @@ export function renderCharacter(g,world,id,esc){const x=characterContext(g,id);i
   ${dna?'<p class="smallnote">Genetic identifier: '+esc(dna.slice(0,8))+'</p>':''}
   ${cBls.map(bl=>'<p class="smallnote">'+esc(bl.name)+' · +'+(bl.vassalOpinion||0)+' opinion · +'+(bl.prestigeMonthly||0)+' prestige/mo</p>').join('')}
  </details>
- ${p.alive?`<div class="stress-meter"><div class="stress-meter-head"><span><b>Stress</b> · ${stressVal}/300</span><span>${esc(stressLabel)}</span></div><div class="stress-bar ${stressClass}"><span style="width:${stressPct}%"></span></div></div>`:''}`;
+ ${p.alive?`<div class="stress-meter"><div class="stress-meter-head"><span><b>Stress</b> · ${stressVal}/300</span><span>${esc(stressLabel)}</span></div><div class="stress-bar ${stressClass}"><span style="width:${stressPct}%"></span></div></div>`:''}
+ ${charScars.length?'<details class="rule" open><summary>Dynasty Scars &amp; Permanent Legends ('+charScars.length+')</summary>'+charScars.map(sc=>'<div class="smallnote"><b>'+esc(sc.title)+' ('+sc.year+')</b> — '+esc(sc.inheritedNote||sc.summary)+'</div>').join('')+'</details>':''}
+ ${charChronicle.length?'<details class="rule" open><summary>Royal Drama &amp; Reign Memory ('+charChronicle.length+')</summary>'+charChronicle.map(e=>'<div class="smallnote"><b>'+esc(e.title)+' ('+e.year+')</b> — '+esc(e.choiceLabel)+(e.stressDelta?' ('+(e.stressDelta>0?'+':'')+e.stressDelta+' Stress)':'')+'</div>').join('')+'</details>':''}`;
  if(x.own&&p.alive&&p.age<16){
   const focusId='child-focus-'+p.id,curFocus=p.childhoodFocus||'etiquette';
   h+='<div class="rule"><b>Childhood Education Focus</b><p class="smallnote">Current: '+esc(CHILDHOOD_FOCUSES[curFocus]?.name||curFocus)+' (determines age-16 education tier)</p><select class="select" id="'+esc(focusId)+'">'+Object.entries(CHILDHOOD_FOCUSES).map(([k,fd])=>'<option value="'+esc(k)+'" '+(curFocus===k?'selected':'')+'>'+esc(fd.name)+' ('+esc(fd.skill)+')</option>').join('')+'</select><button class="rowbtn" data-action="deep" data-type="child-focus" data-id="'+esc(p.id)+'" data-input="'+esc(focusId)+'">Set Childhood Focus</button></div>';
@@ -1107,11 +1440,31 @@ export function renderDiplomacyFacing(game, target, esc, allianceTermsObj, nonAg
  const hint=[];
  if(allianceTermsObj)hint.push('Alliance: '+(allianceTermsObj.accepted?'Likely':'Unlikely')+' ('+allianceTermsObj.score+'/'+allianceTermsObj.threshold+')');
  if(nonAggressionTermsObj)hint.push('Pact: '+(nonAggressionTermsObj.accepted?'Likely':'Unlikely'));
+ const threatView=diplomaticThreatView(game,game.player);
+ const detenteCd=Math.max(0,(game.diplomacy?.detenteCooldown?.[game.player+':'+target]||0)-(game.turn||0));
+ const atWarNow=Boolean(ours?.atWarWith?.includes(target));
+ const targetHasLand=Object.values(game.provinces||{}).some(p=>p.owner===target);
+ const detenteDisabled=atWarNow||target==='independent'||!targetHasLand||detenteCd>0||(ours?.treasury||0)<100;
+ const threatTone=threatView.threat>=60?'neg':threatView.threat>=35?'warn':'pos';
+ const alreadyGuaranteed=Boolean(game.diplomacy?.guarantees?.[game.player+':'+target]?.until>game.turn);
+ const coalitionBox=`<section class="p1-ledger p2-coalition-ledger" data-testid="diplomatic-coalition-ledger" aria-label="Coalition threat and diplomatic standing">
+  <div class="p1-ledger-head"><h3>Coalition Threat &amp; Diplomatic Standing</h3><span class="dossier-stamp tone-${threatTone}">Threat ${threatView.threat}/100 · ${esc(threatView.tier)}</span></div>
+  <div class="p1-kv">
+   <div><span>Diplomatic Credibility</span><b>${threatView.credibility}/100</b></div>
+   <div><span>Containment Coalition</span><b>${threatView.members.length?threatView.members.length+' Realm(s)':'None Active'}</b></div>
+  </div>
+  ${threatView.members.length?`<p class="smallnote"><b>Coalition Members Against You:</b> ${threatView.members.map(m=>esc(`${m.name} (${m.relations>=0?'+':''}${m.relations})`)).join(', ')}</p>`:'<p class="smallnote">No hostile containment coalition currently targets your crown. Rapid conquest raises Threat (coalitions form at 30+).</p>'}
+  ${threatView.activeGuarantees.length?`<p class="smallnote"><b>Active Guarantees:</b> ${threatView.activeGuarantees.slice(0,3).map(x=>esc(`${x.guarantorName} → ${x.protectedName} (${x.monthsLeft}m)`)).join(' · ')}</p>`:''}
+  <div class="p1-hook-actions">
+   <button type="button" class="rowbtn" data-action="diplomatic-agreement" data-type="detente-envoy" data-id="${esc(target)}"${detenteDisabled?' disabled':''}>Send Detente Envoy to ${esc(theirs?.name||target)} (100g · −12 Threat, +14 Rel)${detenteCd?` · ${detenteCd}m cd`:''}</button>
+   ${!atWarNow&&!alreadyGuaranteed&&ours?.treaties?.[target]!=='alliance'?`<button type="button" class="rowbtn" data-action="diplomatic-agreement" data-type="guarantee" data-id="${esc(target)}">Guarantee ${esc(theirs?.name||target)}</button>`:''}
+  </div>
+ </section>`;
  return `<section class="v2-diplo-duet envoy-header" aria-label="Diplomatic relations">
   ${sideCard(ours,rA,'Your Sovereign')}
   <div class="v2-diplo-mid"><span class="v2-stance-pill">${esc(stance)}</span><strong>${rel>0?'+':''}${rel}</strong><div class="v2-meter"><i style="width:${meterPct}%;background:${rel>=0?'#6eb568':'#c7534a'}"></i></div>${hint.length?`<small>${esc(hint.join(' · '))}</small>`:''}</div>
   ${sideCard(theirs,rB,'Foreign Ruler')}
- </section>`+report;
+ </section>`+coalitionBox+report;
 }
 
 export function renderDiplomacyHeader(game, target, esc) {
@@ -1157,7 +1510,8 @@ export function renderProvinceConnections(g,world,id,esc){const p=g.provinces[id
  else if(owner!==g.player&&g.politics?.realms?.[owner]){const claim=availableClaims(g,g.player).find(c=>c.province===id),wars=realmWarContext(g,owner),scheme=Object.values(g.conflict?.schemes||{}).find(s=>s.realm===g.player&&s.target===id&&s.kind==='fabricate'&&s.status==='active');out+=renderPreWarComparison(g,world,owner,esc)+'<div class="rule"><b>Claims and war</b>'+(wars.length?'<p class="paragraph">Active war · Score '+wars[0].ourScore+'</p>'+sectionLink('political','War and peace terms',esc,'WARS AND PEACE'):claim?btn('declare','Declare claim war (5 prestige)'):scheme?'<p class="smallnote">Claim in preparation · '+Math.max(0,scheme.due-g.turn)+' months remaining.</p>':contextualButton('conflict','scheme','fabricate','Fabricate claim (110g)',esc,id))+'</div>';}
  return out;}
 
-const portrait=(p,esc)=>{const a=portraitMark(p),ageInfo=characterAgeStage(p?.age??25);return '<span class="portrait-mark '+ageInfo.cssClass+'" style="background:'+a.color+'">'+(portraitImage(p)||esc(a.initials))+'</span>';};
+const safeCssHex=(v,fb='#7a5c38')=>typeof v==='string'&&/^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(v.trim())?v.trim():fb;
+const portrait=(p,esc)=>{const a=portraitMark(p),ageInfo=characterAgeStage(p?.age??25);return '<span class="portrait-mark '+ageInfo.cssClass+'" style="background:'+safeCssHex(a?.color)+'">'+(portraitImage(p)||esc(a.initials))+'</span>';};
 const charCard=(p,esc,detail='')=>`<button type="button" class="person-row portrait-link" data-character="${esc(p.id)}">
  ${portrait(p,esc)}<span><strong>${esc(p.name)}</strong><small>${esc(detail||p.house||'')}</small></span>
 </button>`;
@@ -1199,13 +1553,33 @@ function renderCrownPromises(g,s,r,heir,esc){
  }
  return html?section('CROWN AND FAMILY')+'<div class="rule">'+html+'</div>':'';
 }
-export function renderDynasty(g,esc){const p=g.politics,s=p.realms[g.player],r=p.people[s.ruler],heir=successionPreview(g,g.player),coa=getRealmCoA(g,g.player),node=id=>p.people[id]?charCard(p.people[id],esc,p.people[id].age+'y · '+(p.people[id].alive?'Living':'Deceased')+(heir?.id===id?' · HEIR':'')+(p.people[id].bastard?' · Bastard':'')+(crownExcluded(p.people[id],g.player)?' · Crown rights revoked':'')):'',row=(label,ids)=>'<div class="family-generation"><small>'+label+'</small>'+ids.map(node).join('')+'</div>';const line=successionCandidates(g,g.player),election=['elective','tanistry','patrician_elective'].includes(s.law)?electionView(g,g.player):null,ballot=election?section('CROWN ELECTION')+'<div class="rule"><p class="paragraph">Landed electors and councillors vote independently. Your nomination influences your own vote and supporters.</p>'+election.candidates.slice(0,20).map(x=>'<div class="rule">'+characterLink(p.people[x.id],esc)+' · '+x.votes+' votes'+(x.id===election.nominee?' · Nominated':'')+(x.id===election.winner?' · Leading':'')+contextualButton('politics','nominate-successor',x.id,'Nominate',esc)+'</div>').join('')+'<details><summary>Elector votes ('+election.electors.length+')</summary>'+election.electors.map(x=>'<p class="smallnote">'+characterLink(p.people[x.id],esc)+' → '+characterLink(p.people[x.vote],esc)+' · Weight '+x.weight+'</p>').join('')+'</details></div>':section('LINE OF SUCCESSION')+'<div class="rule">'+(line.length?line.slice(0,12).map((x,i)=>'<p class="smallnote">'+(i+1)+'. '+characterLink(x,esc)+'</p>').join(''):'<p class="paragraph">No eligible dynastic successor.</p>')+'</div>';const bastards=(r.children||[]).map(id=>p.people[id]).filter(c=>c?.alive&&c.bastard);const heldTitles=titleList(g,g.player).filter(t=>t.holder===r.id&&['crown','kingdom','duchy','regional','empire'].includes(t.tier));const houseBls=characterBloodlines(g,r.id)||[],treeHtml=renderLineage(g,r,heir,esc);return section('DYNASTY AND SUCCESSION')+renderCrownPromises(g,s,r,heir,esc)+renderPersonalUnions(g,esc)+'<div class="rule"><div class="legacy-coa-head">'+renderCoASvg(coa,{size:54,showMotto:true,esc})+'<div><h3>'+esc(r.house)+'</h3><p class="paragraph">Succession: '+esc(s.law)+' · '+esc(GENDER_LAWS[crownPolicy(g,g.player).gender])+' · '+esc(FAITH_LAWS[crownPolicy(g,g.player).faith])+' · Expected heir: '+characterLink(heir,esc)+'</p></div></div>'+(houseBls.length?'<div class="smallnote">Bloodlines: '+houseBls.map(b=>esc(b.name)).join(' · ')+'</div>':'')+(bastards.length?bastards.map(b=>contextualButton('politics','legitimize',b.id,'Legitimize '+b.name,esc)).join(''):'')+(heldTitles.length>1?'<details><summary>Per-title succession laws ('+heldTitles.length+')</summary>'+heldTitles.map(t=>'<div class="smallnote">'+esc(t.name)+' · '+esc(titleSuccessionLaw(g,t.id))+' '+['eldest','youngest','partition','seniority','elective'].filter(l=>l!==titleSuccessionLaw(g,t.id)).map(l=>'<button class="rowbtn" data-action="politics" data-type="title-law" data-id="'+esc(t.id)+'" data-extra="'+esc(l)+'">Set '+esc(l)+'</button>').join('')+'</div>').join('')+'</details>':'')+'</div>'+treeHtml+renderCoAStudio(g,esc,g.player)+renderRegency(g,esc)+ballot+'<details class="rule"><summary>Family and inheritance status</summary>'+row('Parents',r.parents||[])+row('Sovereign and consort',[r.id,r.spouse].filter(Boolean))+row('Children',r.children||[])+row('Grandchildren',(r.children||[]).flatMap(id=>p.people[id]?.children||[]))+'</details>'+sectionLink('court','Marriage arrangements and succession laws',esc,'SUCCESSION LAW');}
+export function renderDynasty(g,esc){const p=g.politics,s=p.realms[g.player],r=p.people[s.ruler],heir=successionPreview(g,g.player),coa=getRealmCoA(g,g.player),node=id=>p.people[id]?charCard(p.people[id],esc,p.people[id].age+'y · '+(p.people[id].alive?'Living':'Deceased')+(heir?.id===id?' · HEIR':'')+(p.people[id].bastard?' · Bastard':'')+(crownExcluded(p.people[id],g.player)?' · Crown rights revoked':'')):'',row=(label,ids)=>'<div class="family-generation"><small>'+label+'</small>'+ids.map(node).join('')+'</div>';const line=successionCandidates(g,g.player),election=['elective','tanistry','patrician_elective'].includes(s.law)?electionView(g,g.player):null,ballot=election?section('CROWN ELECTION')+'<div class="rule"><p class="paragraph">Landed electors and councillors vote independently. Your nomination influences your own vote and supporters.</p>'+election.candidates.slice(0,20).map(x=>'<div class="rule">'+characterLink(p.people[x.id],esc)+' · '+x.votes+' votes'+(x.id===election.nominee?' · Nominated':'')+(x.id===election.winner?' · Leading':'')+contextualButton('politics','nominate-successor',x.id,'Nominate',esc)+'</div>').join('')+'<details><summary>Elector votes ('+election.electors.length+')</summary>'+election.electors.map(x=>'<p class="smallnote">'+characterLink(p.people[x.id],esc)+' → '+characterLink(p.people[x.vote],esc)+' · Weight '+x.weight+'</p>').join('')+'</details></div>':section('LINE OF SUCCESSION')+'<div class="rule">'+(line.length?line.slice(0,12).map((x,i)=>'<p class="smallnote">'+(i+1)+'. '+characterLink(x,esc)+'</p>').join(''):'<p class="paragraph">No eligible dynastic successor.</p>')+'</div>';const bastards=(r.children||[]).map(id=>p.people[id]).filter(c=>c?.alive&&c.bastard);const heldTitles=titleList(g,g.player).filter(t=>t.holder===r.id&&['crown','kingdom','duchy','regional','empire'].includes(t.tier));const houseBls=characterBloodlines(g,r.id)||[],treeHtml=renderLineage(g,r,heir,esc);
+ const slv=successionLineView(g,g.player);
+ const forecastLedger=slv?`<section class="p1-ledger" aria-label="Succession forecast, partition split and claim ledger">
+  <div class="p1-ledger-head">
+   <div><div class="dossier-eyebrow">SUCCESSION FORECAST &amp; CLAIM LEDGER</div><h3>${esc(slv.lawLabel)} · ${esc(slv.genderLabel)}</h3></div>
+   <span class="dossier-stamp tone-${slv.partitionForecast.atRisk?'neg':'pos'}">${esc(slv.partitionForecast.atRisk?'Succession Risk':'Line Secured')}</span>
+  </div>
+  <div class="p1-kv">
+   <div><span>Dynastic Prestige</span><b>${fmt(slv.dynasticPrestige)}</b></div>
+   <div><span>Crown Domain Estates</span><b>${slv.partitionForecast.crownDomainCount} held · ${slv.partitionForecast.heirCount} heir(s)</b></div>
+  </div>
+  <p class="smallnote">${esc(slv.partitionForecast.summary)}</p>
+  <div class="p1-factor-list">
+   ${slv.line.length?slv.line.map(h=>`<div class="p1-factor-row tone-${h.sameHouse?'pos':'neg'}"><div class="dossier-list-row"><b>#${h.rank} ${characterLink(p.people[h.id],esc)} (${esc(h.relation)})</b><small>${h.age}y · ${esc(h.house)}${h.votes!==null?' · '+h.votes+' votes':''}</small></div></div>`).join(''):'<div class="p1-factor-row tone-neg"><b>No eligible heir</b><small>Arrange a royal marriage or reform succession laws immediately.</small></div>'}
+  </div>
+  ${slv.partitionForecast.splits.length>1?`<details><summary>Partition &amp; inheritance split forecast (${slv.partitionForecast.splits.length} heirs)</summary><div class="p1-factor-list">${slv.partitionForecast.splits.map(sp=>`<div class="p1-factor-row tone-${sp.isPrimary?'pos':'warn'}"><b>${esc(sp.heirName)} (${esc(sp.relation)})</b><small>${sp.provinces.length?'Inherits: '+sp.provinces.map(pr=>esc(pr.name)).join(', '):'No direct crown land'}${sp.gainsClaim?' · Gains rival throne claim':''}</small></div>`).join('')}</div></details>`:''}
+  ${slv.pressableClaims.length?`<div class="p1-subgame-box"><div class="smallnote"><b>Pressable Foreign Dynastic Claims (${slv.pressableClaims.length}):</b></div><div class="p1-factor-list">${slv.pressableClaims.map(cl=>`<div class="p1-factor-row tone-${cl.sameHouse?'pos':'neutral'}"><b>${characterLink(p.people[cl.personId],esc)} → ${esc(cl.foreignName)}</b><small>${cl.sameHouse?'Royal House claim':'Courtier claim'}${cl.activeClaim?' · Formal war claim active':' · Pressable in Diplomacy/War'}</small></div>`).join('')}</div></div>`:'<p class="smallnote">No foreign dynastic claims in court yet — wed heirs into foreign succession lines to seed future claims.</p>'}
+  ${slv.domesticClaimants.length?`<div class="smallnote"><b>Domestic Rival Claimants:</b> ${slv.domesticClaimants.map(dc=>`${characterLink(p.people[dc.personId],esc)} (${esc(dc.strength)})`).join(' · ')}</div>`:''}
+ </section>`:'';
+ return section('DYNASTY AND SUCCESSION')+renderCrownPromises(g,s,r,heir,esc)+renderPersonalUnions(g,esc)+'<div class="rule"><div class="legacy-coa-head">'+renderCoASvg(coa,{size:54,showMotto:true,esc})+'<div><h3>'+esc(r.house)+'</h3><p class="paragraph">Succession: '+esc(s.law)+' · '+esc(GENDER_LAWS[crownPolicy(g,g.player).gender])+' · '+esc(FAITH_LAWS[crownPolicy(g,g.player).faith])+' · Expected heir: '+characterLink(heir,esc)+'</p></div></div>'+(houseBls.length?'<div class="smallnote">Bloodlines: '+houseBls.map(b=>esc(b.name)).join(' · ')+'</div>':'')+(bastards.length?bastards.map(b=>contextualButton('politics','legitimize',b.id,'Legitimize '+b.name,esc)).join(''):'')+(heldTitles.length>1?'<details><summary>Per-title succession laws ('+heldTitles.length+')</summary>'+heldTitles.map(t=>'<div class="smallnote">'+esc(t.name)+' · '+esc(titleSuccessionLaw(g,t.id))+' '+['eldest','youngest','partition','seniority','elective'].filter(l=>l!==titleSuccessionLaw(g,t.id)).map(l=>'<button class="rowbtn" data-action="politics" data-type="title-law" data-id="'+esc(t.id)+'" data-extra="'+esc(l)+'">Set '+esc(l)+'</button>').join('')+'</div>').join('')+'</details>':'')+'</div>'+forecastLedger+treeHtml+renderCoAStudio(g,esc,g.player)+renderRegency(g,esc)+ballot+'<details class="rule"><summary>Family and inheritance status</summary>'+row('Parents',r.parents||[])+row('Sovereign and consort',[r.id,r.spouse].filter(Boolean))+row('Children',r.children||[])+row('Grandchildren',(r.children||[]).flatMap(id=>p.people[id]?.children||[]))+'</details>'+sectionLink('court','Marriage arrangements and succession laws',esc,'SUCCESSION LAW');}
 export function renderCouncilDirectory(g,esc,world){const p=g.politics,s=p.realms[g.player],r=p.people[s.ruler],skills={chancellor:'diplomacy',marshal:'martial',steward:'stewardship',spymaster:'intrigue',scholar:'learning'},duties={chancellor:'Foreign relations and political negotiations',marshal:'Military training and levies',steward:'Tax efficiency and administration',spymaster:'Intelligence and schemes',scholar:'Scholarship and community reconciliation'},busy=new Set([...Object.values(s.council),...Object.values(g.royalCourt?.realms?.[g.player]?.offices||{}).map(o=>o.person)]);const favors=activeFavors(g,r.id)||[],delegated=!!g.councilTasks?.delegated?.[g.player];const seats=Object.entries(s.council);
  const gallery='<div class="council-gallery">'+seats.map(([role,id])=>{
   const ag=councilorAgenda(g,g.player,role);
   const enabled=g.councilTasks?.byOffice?.[g.player]?.[role]??delegated;
   const color=ag.stance==='devoted'?'#89cf94':ag.stance==='self_serving'?'#ff8977':'#e6c779';
-  return '<div>'+royalPortrait(p.people[id],role,esc)+'<div class="smallnote" style="color:'+color+'">'+esc(ag.stance.replaceAll('_',' '))+' · '+esc(p.people[id]?.traits?.[0]||'—')+' · '+esc(ag.discovered?ag.personal?.title||'Public service':'Agenda unknown')+'</div>'+contextualButton('council-task','toggle-office',role,enabled?'Auto · '+role:'Manual · '+role,esc)+'</div>';
+  const motive=ag.discovered?(ag.personal?.title||'Public service'):(g.agency?.people?.[id]?.profile?.primaryLabel||(p.people[id]&&evaluateCharacterProfile(g,p.people[id])?.primaryLabel)||'Public service');
+  return '<div>'+royalPortrait(p.people[id],role,esc)+'<div class="smallnote" style="color:'+color+'">'+esc(ag.stance.replaceAll('_',' '))+' · '+esc(p.people[id]?.traits?.[0]||'—')+' · '+esc(motive)+'</div>'+contextualButton('council-task','toggle-office',role,enabled?'Auto · '+role:'Manual · '+role,esc)+'</div>';
  }).join('')+'</div>';
  return section('ROYAL COUNCIL')+gallery+'<div class="rule"><p class="smallnote">Auto-delegation directs idle councilors based on their loyalty & personal agendas.</p>'+contextualButton('council-task','toggle','delegate',delegated?'Disable Council Auto-Delegation':'Enable Council Auto-Delegation',esc)+'</div>'+(favors.length?'<div class="rule"><b>Conclave Favors Owed ('+favors.length+')</b><p class="smallnote">Active favors force councillors to support your law and war votes.</p></div>':'')+seats.map(([role,id])=>{const skill=skills[role]||'learning',field='council-candidate-'+role,ag=councilorAgenda(g,g.player,role),opts=Object.values(p.people).filter(c=>c.alive&&c.realm===g.player&&c.age>=18&&c.id!==r.id&&!busy.has(c.id)&&!isImprisoned(g,c.id)).sort((a,b)=>b.skills[skill]-a.skills[skill]),hasFav=favors.some(fv=>fv.debtorId===id);const task=g.councilTasks?.realms?.[g.player]?.[role],definition=COUNCIL_TASKS[role]?.[task?.kind],person=p.people[id];
  const taskLabel=definition?.name||'Awaiting assignment';
@@ -1234,12 +1608,33 @@ export function renderCouncilDirectory(g,esc,world){const p=g.politics,s=p.realm
 export function renderVassalDirectory(g,world,esc,sort){const est=politicalEstates(g,g.player),level=authorityLevel(g,g.player),mod=authorityModifiers(g,g.player,est),hierarchy=feudalHierarchy(g,g.player),obligations=obligationProfile(g,g.player,hierarchy),obsLaws=getObligationLaws(g,g.player),rows=vassalDirectory(g,sort);if(sort==='power')rows.sort((a,b)=>(est.byLord[b.id]?.power||0)-(est.byLord[a.id]?.power||0));const wait=Math.max(0,(g.authority?.realms?.[g.player]?.changed??-120)+60-g.turn),controls=[level-1,level+1].filter(n=>n>=0&&n<=3).map(n=>contextualButton('politics','authority',String(n),(n>level?'Raise: ':'Lower: ')+AUTHORITY[n].name+(n>level?' (200g)':''),esc)).join('');const obHtml=section('CONCLAVE OBLIGATION LAWS')+'<div class="rule"><p class="paragraph">Shift feudal, burgher, and temple contracts between balanced, tax-focused (+18% tax), or levy-focused (+18% troops).</p>'+[['feudal','Feudal Lords',obsLaws.feudalObligations],['city','Cities & Burghers',obsLaws.cityObligations],['temple','Temples & Clergy',obsLaws.templeObligations]].map(([ek,elabel,cur])=>'<div class="smallnote"><b>'+esc(elabel)+':</b> '+esc(OBLIGATION_POSTURES[cur]?.name||cur)+'</div><div class="contract-options">'+Object.entries(OBLIGATION_POSTURES).map(([pk,pd])=>'<button class="rowbtn" data-action="deep" data-type="obligation" data-id="'+ek+'" data-extra="'+pk+'"'+(cur===pk?' disabled':'')+'>'+esc(pd.name)+'</button>').join('')+'</div>').join('')+'</div>';
 const petitions=pendingVassalPetitions(g,g.player),requests=petitions.length?section('VASSAL PETITIONS')+petitions.map(x=>{
  const terms=petitionTerms(g,x);
- return '<div class="rule"><b>'+characterLink(g.politics.people[x.person],esc)+' · '+esc(terms.demand)+'</b><p class="smallnote">'+provinceLink(x.province,world,esc)+' · '+Math.max(0,x.deadline-g.turn)+' months to respond. '+esc(terms.summary)+'</p>'+(terms.available?contextualButton('politics','vassal-petition',x.id,terms.grant,esc,'accept'):'')+contextualButton('politics','vassal-petition',x.id,'Compromise ('+terms.price+'g)',esc,'compromise/'+terms.price)+
+ return '<div class="rule"><b>'+characterLink(g.politics.people[x.person],esc)+' · '+esc(terms.demand)+'</b><p class="smallnote">'+provinceLink(x.province,world,esc)+' · '+Math.max(0,x.deadline-g.turn)+' months to respond. '+esc(terms.summary)+'</p>'+(terms.factionRisk?'<p class="smallnote dossier-fallout-note"><b>If refused:</b> '+esc(terms.factionRisk)+'</p>':'')+(terms.available?contextualButton('politics','vassal-petition',x.id,terms.grant,esc,'accept'):'')+contextualButton('politics','vassal-petition',x.id,'Compromise ('+terms.price+'g)',esc,'compromise/'+terms.price)+
  (terms.swing?contextualButton('politics','vassal-petition',x.id,'Settle with '+terms.swing.name+' (40g)',esc,'separate/'+terms.swing.id):'')+
  contextualButton('politics','vassal-petition',x.id,'Reject',esc,'reject')+'</div>';
 }).join(''):'';
-const disputes=estateDisputes(g,g.player),conflicts=disputes.length?section('ESTATE TITLE DISPUTES')+disputes.map(x=>'<div class="rule"><h3>'+esc(x.status==='feud'?'Internal feud':'Disputed claim')+'</h3><p>'+characterLink(g.politics.people[x.claimant],esc)+' challenges '+characterLink(g.politics.people[x.defender],esc)+' for '+provinceLink(x.target,world,esc)+'</p><p class="smallnote">'+Math.max(0,x.deadline-g.turn)+' months remaining · Sovereign borders do not change.</p>'+contextualButton('politics','estate-dispute',x.id,'Mediate (90g)',esc,'mediate')+contextualButton('politics','estate-dispute',x.id,'Recognize claim (-5 legitimacy)',esc,'recognize')+contextualButton('politics','estate-dispute',x.id,'Deny claim',esc,'deny')+'</div>').join(''):'';
-return requests+conflicts+section('CROWN AUTHORITY')+'<div class="rule"><h3>'+esc(AUTHORITY[level].name)+'</h3><div class="statlist">'+stat('Direct domain',est.domain+' / '+est.limit)+stat('Tax modifier',fmt(mod.tax*100)+'%')+stat('Levy modifier',fmt(mod.levy*100)+'%')+stat('Vassal loyalty target',String(mod.loyalty))+stat('Direct vassal holdings',obligations.directCount)+stat('Sub-vassal holdings',obligations.subCount)+stat('Crown tax from sub-vassals',Math.round(obligations.indirectShare*100)+'%')+'</div>'+(est.excess?'<p class="smallnote">Above domain limit: grant holdings to reduce administration penalties.</p>':'')+(wait?'<p class="smallnote">Reform available in '+wait+' months.</p>':controls)+'</div>'+obHtml+section('VASSALS')+'<p class="paragraph">'+rows.length+' landed vassals. Powerful lords expect a council seat; neglect lowers long-term loyalty.</p><select class="select" id="vassal-sort" aria-label="Sort vassals">'+[['loyalty','Lowest loyalty'],['power','Most powerful'],['wealth','Highest wealth'],['holdings','Most holdings'],['population','Largest population']].map(([id,n])=>'<option value="'+id+'" '+(sort===id?'selected':'')+'>'+n+'</option>').join('')+'</select>'+rows.map(x=>{const p=est.byLord[x.id],op=vassalOpinionBreakdown(g,g.player,x.id);return '<div class="rule">'+charCard(x.person,esc,Math.round(x.loyalty)+'% loyalty · Opinion '+(op.total>=0?'+':'')+op.total+' · '+fmt(x.wealth)+'g')+'<div class="smallnote">'+x.holdings.length+' holdings · '+fmt(x.population)+'k population · '+Math.round((p?.share||0)*100)+'% of estate power'+(p?.powerful?' · Powerful vassal':'')+(p?.grievance?' · Wants council seat':p?.onCouncil?' · On council':'')+'</div>'+(p?.grievance?sectionLink('council','Review council appointments',esc):'')+'<p class="smallnote">Agenda: '+esc(vassalCourt(g,x.id)?.agenda||'Maintain estates')+' · Liege: '+characterLink(g.politics.people[hierarchy.byLord[x.id]?.liege],esc)+'</p>'+(hierarchy.byLord[x.id]?.subjects.length?'<p class="smallnote">Subordinate lords: '+hierarchy.byLord[x.id].subjects.map(id=>characterLink(g.politics.people[id],esc)).join(', ')+'</p>':'')+'<details><summary>Opinion breakdown ('+(op.total>=0?'+':'')+op.total+')</summary><div class="opinion-list">'+(op.items.length?op.items.map(it=>'<div class="opinion-row"><span>'+esc(it.label)+'<span class="tag">['+esc(it.type)+']</span></span><span class="'+(it.delta>=0?'pos':'neg')+'">'+(it.delta>=0?'+':'')+it.delta+'</span></div>').join(''):'<div class="smallnote">Neutral standing with the crown.</div>')+'</div></details><details><summary>Holdings and obligations</summary>'+x.holdings.map(id=>'<div class="rule">'+provinceLink(id,world,esc)+'<button class="rowbtn" data-action="deep" data-type="viceroyalty" data-id="'+esc(id)+'" data-extra="'+esc(x.id)+'">Grant as Life Viceroyalty</button>'+renderProvinceLord(g,world,id,esc)+'</div>').join('')+'</details></div>';}).join('')+sectionLink('political','Factions and civil wars',esc,'FACTIONS AND CIVIL WARS');}
+const disputes=estateDisputes(g,g.player),conflicts=disputes.length?section('PRIVATE VASSAL WARS & TITLE DISPUTES')+disputes.map(x=>{
+ const hasBelligerentHook=hookStrength(g,g.player,x.claimant)>0||hookStrength(g,g.player,x.defender)>0;
+ return '<div class="rule"><h3>'+esc(x.status==='feud'?'Private Vassal Border War':'Disputed Estate Claim')+'</h3><p>'+characterLink(g.politics.people[x.claimant],esc)+' challenges '+characterLink(g.politics.people[x.defender],esc)+' for '+provinceLink(x.target,world,esc)+'</p><p class="smallnote">'+Math.max(0,x.deadline-g.turn)+' months remaining · Intervene as Liege or collect war-escrow taxes.</p>'+
+  (hasBelligerentHook?contextualButton('politics','estate-dispute',x.id,'Enforce Realm Peace (Hook, 0g)',esc,'enforce-hook'):'')+
+  contextualButton('politics','estate-dispute',x.id,'Mediate Peace (90g)',esc,'mediate')+
+  contextualButton('politics','estate-dispute',x.id,'Back Defender (+35 retainers, 50g)',esc,'back-defender')+
+  contextualButton('politics','estate-dispute',x.id,'Tax War Spoils (+95g)',esc,'tax-spoils')+
+  contextualButton('politics','estate-dispute',x.id,'Recognize Claim (-5 leg)',esc,'recognize')+
+  contextualButton('politics','estate-dispute',x.id,'Deny Claim',esc,'deny')+'</div>';
+}).join(''):'';
+const renderHoldingContracts=(holdingId,lordId)=>{
+ const h=g.politics.holdings[holdingId];if(!h)return '';
+ const hasHook=hookStrength(g,g.player,lordId)>0;
+ const activeList=Object.entries(VASSAL_CONTRACT_CLAUSES).filter(([ck])=>h.contracts?.[ck]).map(([,d])=>d.name);
+ return '<div class="p1-contract-box"><div class="smallnote"><b>Individual Feudal Contract</b> · '+(activeList.length?esc(activeList.join(' · ')):'Standard Feudal Terms')+'</div><div class="p1-hook-actions">'+
+  Object.entries(VASSAL_CONTRACT_CLAUSES).map(([ck,cd])=>{
+   const on=Boolean(h.contracts?.[ck]);
+   return '<button class="rowbtn'+(on?' active':'')+'" data-action="politics" data-type="vassal-contract" data-id="'+esc(holdingId)+'" data-extra="'+esc(ck+':'+(on?'revoke':'grant'))+'" title="'+esc(cd.desc)+'">'+(on?'✓ ':'+ ')+esc(cd.name.replace(' Rights Guaranteed','').replace(' Revocation','').replace('Sanctioned Internal ','').replace('Border ',''))+'</button>';
+  }).join('')+
+  (hasHook?'<button class="rowbtn" data-action="politics" data-type="vassal-contract" data-id="'+esc(holdingId)+'" data-extra="hook-tax">Hook: Raise Tax (0 Tyranny)</button><button class="rowbtn" data-action="politics" data-type="vassal-contract" data-id="'+esc(holdingId)+'" data-extra="hook-levy">Hook: Raise Levies (0 Tyranny)</button>':'')+
+  '</div></div>';
+};
+return requests+conflicts+section('CROWN AUTHORITY')+'<div class="rule"><h3>'+esc(AUTHORITY[level].name)+'</h3><div class="statlist">'+stat('Direct domain',est.domain+' / '+est.limit)+stat('Tax modifier',fmt(mod.tax*100)+'%')+stat('Levy modifier',fmt(mod.levy*100)+'%')+stat('Vassal loyalty target',String(mod.loyalty))+stat('Direct vassal holdings',obligations.directCount)+stat('Sub-vassal holdings',obligations.subCount)+stat('Crown tax from sub-vassals',Math.round(obligations.indirectShare*100)+'%')+'</div>'+(est.excess?'<p class="smallnote">Above domain limit: grant holdings to reduce administration penalties.</p>':'')+(wait?'<p class="smallnote">Reform available in '+wait+' months.</p>':controls)+'</div>'+obHtml+section('VASSALS')+'<p class="paragraph">'+rows.length+' landed vassals. Powerful lords expect a council seat; negotiate bespoke feudal contracts or leverage hooks to adjust dues without tyranny.</p><select class="select" id="vassal-sort" aria-label="Sort vassals">'+[['loyalty','Lowest loyalty'],['power','Most powerful'],['wealth','Highest wealth'],['holdings','Most holdings'],['population','Largest population']].map(([id,n])=>'<option value="'+id+'" '+(sort===id?'selected':'')+'>'+n+'</option>').join('')+'</select>'+rows.map(x=>{const p=est.byLord[x.id],op=vassalOpinionBreakdown(g,g.player,x.id);return '<div class="rule">'+charCard(x.person,esc,Math.round(x.loyalty)+'% loyalty · Opinion '+(op.total>=0?'+':'')+op.total+' · '+fmt(x.wealth)+'g')+'<div class="smallnote">'+x.holdings.length+' holdings · '+fmt(x.population)+'k population · '+Math.round((p?.share||0)*100)+'% of estate power'+(p?.powerful?' · Powerful vassal':'')+(p?.grievance?' · Wants council seat':p?.onCouncil?' · On council':'')+'</div>'+(p?.grievance?sectionLink('council','Review council appointments',esc):'')+'<p class="smallnote">Agenda: '+esc(vassalCourt(g,x.id)?.agenda||'Maintain estates')+' · Liege: '+characterLink(g.politics.people[hierarchy.byLord[x.id]?.liege],esc)+'</p>'+(hierarchy.byLord[x.id]?.subjects.length?'<p class="smallnote">Subordinate lords: '+hierarchy.byLord[x.id].subjects.map(id=>characterLink(g.politics.people[id],esc)).join(', ')+'</p>':'')+'<details><summary>Opinion breakdown ('+(op.total>=0?'+':'')+op.total+')</summary><div class="opinion-list">'+(op.items.length?op.items.map(it=>'<div class="opinion-row"><span>'+esc(it.label)+'<span class="tag">['+esc(it.type)+']</span></span><span class="'+(it.delta>=0?'pos':'neg')+'">'+(it.delta>=0?'+':'')+it.delta+'</span></div>').join(''):'<div class="smallnote">Neutral standing with the crown.</div>')+'</div></details><details><summary>Holdings, feudal contracts &amp; obligations</summary>'+x.holdings.map(id=>'<div class="rule">'+provinceLink(id,world,esc)+renderHoldingContracts(id,x.id)+'<button class="rowbtn" data-action="deep" data-type="viceroyalty" data-id="'+esc(id)+'" data-extra="'+esc(x.id)+'">Grant as Life Viceroyalty</button>'+renderProvinceLord(g,world,id,esc)+'</div>').join('')+'</details></div>';}).join('')+sectionLink('political','Factions and civil wars',esc,'FACTIONS AND CIVIL WARS');}
 
 function renderCouncilAssignments(g,world,role,esc){const r=g.player,t=g.councilTasks?.realms?.[r]?.[role],defs=COUNCIL_TASKS[role]||{},place=id=>world?.provinces?.find(p=>p.id===id)?.name||id;if(t){const d=defs[t.kind],person=g.politics.people[t.person],skill=Math.max(1,person?.skills?.[d?.skill]||1),pct=Math.min(100,Math.round(t.progress/t.required*100));return '<div class="rule"><b>'+esc(d?.name||t.kind)+'</b><p class="smallnote">'+pct+'% complete · approximately '+Math.ceil((t.required-t.progress)/skill)+' months remaining</p><div class="unithealth"><div style="width:'+pct+'%"></div></div>'+contextualButton('council-task','cancel',role,'Cancel assignment',esc)+'</div>';}return '<details class="rule"><summary>Assign council task</summary>'+Object.entries(defs).map(([id,d])=>{const field='task-'+role+'-'+id,targets=councilTaskTargets(g,r,role,id),label=target=>d.target==='foreign'?g.factions[target]?.name:d.target==='realm'?g.factions[r].name:d.target==='army'?place(g.armies[target].province)+' · '+(g.armies[target].infantry+g.armies[target].archers+g.armies[target].cavalry)+' troops':place(target);return '<div class="rule"><b>'+esc(d.name)+'</b><p class="smallnote">'+d.cost+' gold · '+d.months+' months at skill 3</p>'+(targets.length?'<select class="select" id="'+field+'">'+targets.map(x=>'<option value="'+esc(x)+'">'+esc(label(x)||x)+'</option>').join('')+'</select>'+contextualButton('council-task',id,role,'Begin assignment',esc,'',field):'<p class="smallnote">No eligible target.</p>')+'</div>';}).join('')+'</details>';}
 
@@ -1262,5 +1657,141 @@ export function renderCampaignSearch(g,world,esc,query=''){
 
 
 export function renderRegency(g,esc){const r=g.player,x=regencyView(g,r);if(!x)return '';const p=g.politics.people,head=p[x.sovereign],opts=regentCandidates(g,r).filter(c=>c.id!==x.regent),wait=Math.max(0,x.lastAction+6-g.turn);return section('REGENCY AND AUTHORITY')+'<div class="rule"><h3>'+characterLink(p[x.regent],esc)+'</h3><p class="paragraph">'+(head.age<18?'Minority regency':'Entrenched regency')+' · Influence '+x.influence+'/100</p><p class="smallnote">'+(x.influence>=65?'The regent can block wars and reforms, depending on loyalty and personality.':'The crown retains effective control of major decisions.')+'</p>'+(wait?'<p class="smallnote">Negotiations available in '+wait+' months.</p>':contextualButton('politics','regency-concession',x.regent,'Negotiate concession (100g)',esc)+(head.age>=18?contextualButton('politics','regency-assert',x.regent,'Assert authority (20 prestige)',esc):'')+(opts.length&&x.influence<65?'<select class="select" id="regent-candidate">'+opts.map(c=>'<option value="'+esc(c.id)+'">'+esc(p[c.id].name)+'</option>').join('')+'</select>'+contextualButton('politics','regency-replace','', 'Replace regent (120g)',esc,'','regent-candidate'):''))+'</div>';}
+
+export function renderCharacterDossier(g,world,id,esc){
+ const d=explainCharacter(g,id,world);
+ if(!d)return '';
+ const link=pid=>characterLink(g.politics.people[pid],esc);
+ const place=pid=>provinceLink(pid,world,esc);
+ const arc=d.wants.careerArc;
+ const arcStepNames=['Wealth','Marriage','Allies','Office','Broker','Legacy'];
+ const arcBar=arc?`<div class="dossier-arc">
+  <div class="dossier-arc-head">
+   <span><b>Lifetime Arc:</b> ${esc(arc.stageLabel)}</span>
+   <span class="dossier-stamp tone-${arc.path==='opposition'?'neg':arc.path==='insider'?'pos':'neutral'}">${esc(arc.path==='opposition'?'Opposition Broker':arc.path==='insider'?'Crown Insider':'Rising')}</span>
+  </div>
+  <div class="dossier-arc-steps" aria-label="Career arc progress">${arcStepNames.map((lbl,idx)=>`<span class="${idx<arc.stageIndex?'done':idx===arc.stageIndex?'active':''}">${esc(lbl)}</span>`).join('')}</div>
+  <p class="smallnote"><b>Next step:</b> ${esc(arc.nextStep)}</p>
+  ${arc.milestones.length?`<p class="smallnote"><b>Recent milestone:</b> ${esc(arc.milestones[0])}</p>`:''}
+ </div>`:'';
+
+ const stanceBlock=d.rulerStance.isRuler
+  ?`<p class="smallnote">Reigning sovereign of ${esc(d.identity.realmName)}.</p>`
+  :`<div class="dossier-stance-head">
+    <span class="dossier-score tone-${d.rulerStance.tone}">${d.rulerStance.total>=0?'+':''}${d.rulerStance.total} · ${esc(d.rulerStance.label)}</span>
+    <span class="smallnote">Ruler’s view: ${d.rulerStance.reverseTotal>=0?'+':''}${d.rulerStance.reverseTotal}</span>
+   </div>
+   <div class="dossier-factor-list">${d.rulerStance.factors.length
+    ?d.rulerStance.factors.map(f=>`<div class="dossier-factor-row"><span>${esc(f.label)}</span><b class="${f.delta>=0?'up':'down'}">${f.delta>=0?'+':''}${f.delta}</b></div>`).join('')
+    :'<p class="smallnote">No strong grievances or favors toward the ruler yet.</p>'}</div>`;
+
+ const supportersHtml=d.supporters.members.length
+  ?`<div class="dossier-list">${d.supporters.members.map(m=>`<div class="dossier-list-row"><span>${link(m.id)}</span><small>${esc(m.relation+(m.detail?' · '+m.detail:''))}</small></div>`).join('')}</div>`
+  :`<p class="smallnote">No formal backers, compacts, or allied houses recorded yet.</p>`;
+
+ const possessionsHtml=`<div class="dossier-kv">
+   <div><span>Personal gold</span><b>${fmt(d.possessions.personalGold)}g</b></div>
+   <div><span>Estate coffers</span><b>${fmt(d.possessions.estateGold)}g</b></div>
+   <div><span>Retainers</span><b>${fmt(d.possessions.totalRetinue)}</b></div>
+   <div><span>Realm clout</span><b>${d.possessions.estatePowerShare}%</b></div>
+  </div>
+  ${d.possessions.holdings.length?`<div class="dossier-sublist">${d.possessions.holdings.slice(0,4).map(h=>`<div class="dossier-list-row"><span>${place(h.id)}</span><small>${h.loyalty}% loyalty · Tax ${h.tax}/2 · Aut ${h.autonomy}/2</small></div>`).join('')}</div>`:'<p class="smallnote">Holds no direct provincial estates.</p>'}
+  ${d.possessions.contracts?.length?`<p class="smallnote"><b>Feudal Contracts:</b> ${esc(d.possessions.contracts.join(' · '))}</p>`:''}
+  ${d.society?`<p class="smallnote"><b>Secret Order:</b> ${esc(d.society.name)} — ${esc(d.society.rankName)} (Rank ${d.society.rank}/4)</p>`:''}
+  ${d.possessions.councilRoles.length||d.possessions.courtOffices.length?`<p class="smallnote"><b>Offices:</b> ${esc([...d.possessions.councilRoles,...d.possessions.courtOffices].join(', '))}</p>`:''}
+  ${d.capitalDistricts?.length?`<p class="smallnote"><b>Capital Stewardship:</b> ${d.capitalDistricts.map(cd=>esc(`${cd.label} (Lv ${cd.level}${cd.hasUncompLoss?`, −${cd.wealthLost}g siege loss`:''})`)).join(', ')}</p>`:''}
+  ${d.creditorRole?`<p class="smallnote"><b>Crown Financier:</b> ${fmt(d.creditorRole.owedDebt)}g crown debt · ${esc(d.creditorRole.freezeReason)}</p>`:''}
+  ${d.possessions.armies.length?`<p class="smallnote"><b>Commands:</b> ${d.possessions.armies.map(a=>`${fmt(a.troops)} troops at ${esc(a.provinceName)} (Devotion ${a.devotion}/100 · ${esc(a.loyaltyRisk)})`).join('; ')}</p>`:''}
+  ${d.possessions.claims.length?`<p class="smallnote"><b>Claims:</b> ${d.possessions.claims.map(c=>`${esc(c.titleId)} (${esc(c.strength)})`).join(', ')}</p>`:''}`;
+
+ const bondsHtml=d.bonds?.length
+  ?`<div class="dossier-sublist">${d.bonds.map(b=>`<div class="dossier-list-row"><span>${link(b.otherId)} <span class="dossier-stamp tone-${b.kind==='sworn_ally'?'pos':'neg'}">${esc(b.label)}</span></span><small>${esc(b.reason||'Since '+b.year)}</small></div>`).join('')}</div>`
+  :'';
+
+ const fearsHtml=`<div class="dossier-list">${d.fears.map(f=>`<div class="dossier-threat"><b>${esc(f.label)}</b><small>${esc(f.detail)}</small></div>`).join('')}</div>`;
+
+ const plansHtml=d.currentPlans.items.length
+  ?`<div class="dossier-list">${d.currentPlans.items.map(it=>`<div class="dossier-plan"><b>${esc(it.label)}</b><small>${esc(it.detail)}</small></div>`).join('')}</div>`
+  :`<p class="smallnote">No active court petition, scheme, or faction recorded.</p>`;
+
+ const forecastsHtml=d.decisionForecasts.length
+  ?`<div class="dossier-forecast-list">${d.decisionForecasts.map(fc=>`<div class="dossier-forecast tone-${fc.tone}"><b>${esc(fc.decision)}</b><small>${esc(fc.outcome)}</small></div>`).join('')}</div>`
+  :`<p class="smallnote">Forecasts appear for vassals, councillors, and rivals.</p>`;
+
+ const hookBar=(()=>{
+  if(d.identity.isRuler||d.identity.realm!==g.player||!d.identity.alive)return '';
+  const hs=d.hookStatus;
+  if(hs?.strength>0){
+   const ransom=65*hs.strength;
+   return `<div class="p1-hook-bar">
+    <div class="p1-hook-bar-head"><b>${esc(hs.tier==='strong'?'Strong':'Weak')} Crown Hook Held (${hs.monthsLeft}m)</b><small>${esc(hs.secretName)}</small></div>
+    <div class="p1-hook-actions">
+     <button class="rowbtn" data-action="intrigue" data-type="hook-vote" data-id="${esc(id)}">Force Vote (2y)</button>
+     ${hs.hasPendingPetition?`<button class="rowbtn" data-action="intrigue" data-type="hook-petition" data-id="${esc(id)}">Withdraw Petition</button>`:''}
+     <button class="rowbtn" data-action="intrigue" data-type="hook-ransom" data-id="${esc(id)}">Extort ${ransom}g</button>
+     ${hs.tier==='strong'?`<button class="rowbtn" data-action="intrigue" data-type="hook-no-rebel" data-id="${esc(id)}">Block Rebellion (5y)</button>`:''}
+    </div>
+   </div>`;
+  }
+  if(hs?.knownSecret){
+   return `<div class="p1-hook-bar">
+    <div class="p1-hook-bar-head"><b>Known Secret: ${esc(hs.knownSecret.name)}</b><small>Unexploited court leverage</small></div>
+    <div class="p1-hook-actions">
+     <button class="rowbtn" data-action="intrigue" data-type="blackmail" data-id="${esc(hs.knownSecret.id)}">Blackmail for Hook</button>
+     <button class="rowbtn" data-action="intrigue" data-type="expose" data-id="${esc(hs.knownSecret.id)}">Expose Secret</button>
+    </div>
+   </div>`;
+  }
+  return '';
+ })();
+
+ const headerStamps=[...d.identity.tags.slice(0,3),d.identity.feudalTier,d.society?d.society.rankName:null].filter(Boolean);
+
+ return `<section class="character-dossier" aria-label="Character motives and forecast">
+  <div class="dossier-header">
+   <div>
+    <div class="dossier-eyebrow">CHARACTER DOSSIER · MOTIVES &amp; FORECAST</div>
+    <h3>${esc(d.identity.archetype)}</h3>
+    <p class="smallnote">${esc(d.identity.summary)}</p>
+   </div>
+   <div class="dossier-stamps">${headerStamps.map(t=>`<span class="dossier-stamp">${esc(t)}</span>`).join('')}</div>
+  </div>
+  ${hookBar}
+  <div class="dossier-grid">
+   <article class="dossier-card">
+    <h4>What They Want</h4>
+    <p class="dossier-lead"><b>${esc(d.wants.primaryLabel)}</b>${d.wants.secondaryLabel?' <span class="muted">· Secondary: '+esc(d.wants.secondaryLabel)+'</span>':''}</p>
+    ${d.wants.reasons.length?`<p class="smallnote">${esc(d.wants.reasons.slice(0,3).join(' · '))}</p>`:''}
+    ${d.wants.inheritedStanding?`<p class="smallnote"><b>Inherited standing:</b> +${d.wants.inheritedStanding.inheritedInfluence} influence from ${esc(d.wants.inheritedStanding.fromName)}.</p>`:''}
+    ${arcBar}
+   </article>
+   <article class="dossier-card">
+    <h4>Why They ${d.rulerStance.total>=0?'Support':'Oppose'} the Ruler</h4>
+    ${stanceBlock}
+   </article>
+   <article class="dossier-card">
+    <h4>Who Supports Them (${d.supporters.count})</h4>
+    ${supportersHtml}
+    ${bondsHtml?`<div class="smallnote" style="margin-top:4px"><b>Blood Bonds &amp; Sworn Oaths</b></div>${bondsHtml}`:''}
+   </article>
+   <article class="dossier-card">
+    <h4>What They Own</h4>
+    ${possessionsHtml}
+   </article>
+   <article class="dossier-card">
+    <h4>What They Fear</h4>
+    ${fearsHtml}
+   </article>
+   <article class="dossier-card">
+    <h4>What They Are Planning</h4>
+    ${plansHtml}
+   </article>
+  </div>
+  <article class="dossier-card dossier-card-wide">
+   <h4>How They Might Respond to Your Decisions</h4>
+   ${forecastsHtml}
+  </article>
+ </section>`;
+}
 
 export function renderPersonalLife(g,p,esc){const x=characterLifeView(g,p.id);if(!x)return '';const link=id=>characterLink(g.politics.people[id],esc),goal=x.goal;let h='<details class="rule" open><summary>Personal life and ambitions</summary><div class="statlist"><label>Health</label><strong>'+esc(x.health.condition)+' · '+x.health.severity+'/100</strong><label>Stress</label><strong>'+x.stress+'/100</strong><label>Agenda</label><strong>'+esc(x.agenda||'Not established')+'</strong></div>';if(goal)h+='<p class="paragraph">'+esc(goal.kind)+' · '+esc(goal.status)+' · Progress '+Math.floor(goal.progress)+(goal.target?' · '+link(goal.target):'')+'</p>';if(p.age<18)h+='<p>Guardian: '+link(x.guardian)+' · '+esc(x.educationFocus||'General education')+' · '+x.education+'/8</p>';if(humanControlsCharacter(g,p.id)&&p.alive&&p.age>=18){const button=(action,target,label)=>'<button class="rowbtn" data-action="player-life" data-id="'+esc(p.id)+'" data-type="'+action+'" data-extra="'+esc(target)+'">'+esc(label)+'</button>';h+='<h3>Your personal goals</h3>';const chosen=x.chosenGoal;if(chosen)h+='<p>'+esc(chosen.label)+' · '+esc(chosen.status)+' · '+chosen.progress+'/'+chosen.required+(chosen.target?' · '+link(chosen.target):'')+(chosen.skill?' · '+esc(chosen.skill):'')+'</p>';if(chosen?.status==='active')h+=button('abandon','','Abandon goal');else h+=Object.entries(PERSONAL_GOALS).filter(([key])=>!x.completed['player:'+key]).map(([key,label])=>button('goal',key,label)).join('');h+='<h3>Personal actions</h3>'+button('rest','','Rest (30 personal gold)')+Object.entries(p.skills||{}).filter(([k,v])=>v<5).map(([k])=>button('train',k,'Train '+k+' (60 personal gold)')).join('');if(chosen?.status==='active'&&chosen.kind==='friend'&&chosen.target)h+=button('befriend',chosen.target,'Cultivate friendship (35 personal gold)');}h+='<h3>Personal decisions</h3>';for(const d of personalDilemmas(g,p.id)){h+='<div class="rule"><b>'+esc(d.kind)+'</b><p>'+link(d.actor)+' and '+link(d.target)+' · '+(d.deadline-g.turn)+' months remaining</p>'+['mediate','support','decline'].map((c,i)=>'<button class="rowbtn" data-action="personal-life" data-id="'+esc(d.id)+'" data-type="'+c+'">'+['Mediate (40 personal gold)','Support petitioner (60 personal gold)','Decline'][i]+'</button>').join('')+'</div>';}h+='<h3>Relationships</h3>'+ (x.relations.length?x.relations.map(r=>'<p>'+link(r.other)+' · '+'Opinion of this contact '+r.opinion+' · Contact’s opinion '+r.reverseOpinion+' · Trust '+r.trust+' · Grievance '+r.grievance+'</p>').join(''):'<p class="smallnote">No recorded relationships.</p>')+'<h3>Personal memories</h3>'+ (x.memories.length?x.memories.slice(0,12).map(m=>'<p class="smallnote">'+esc(m.text)+'</p>').join(''):'<p class="smallnote">No recorded personal events.</p>')+'</details>';return h;}

@@ -53,6 +53,19 @@ body.ui-v2 #realm-search {
   padding: 8px 10px;
   margin-top: 6px;
 }
+body.ui-v2 #campaign-seed {
+  margin-left: 6px;
+  padding: 5px 9px;
+  border-radius: 4px;
+  border: 1px solid #796b4c;
+  background: #0b1b1d;
+  color: #efe2c7;
+  font: inherit;
+  font-size: 12px;
+}
+body.ui-v2 #campaign-seed::placeholder {
+  color: #8ea59e;
+}
 body.ui-v2 .goldbtn.primary#start-new {
   margin-top: 12px;
   padding: 11px 18px;

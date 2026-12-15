@@ -48,6 +48,7 @@ import {initCausalChronicle} from './causal-chronicle.js';
 import {initSuccessionPipeline} from './succession-pipeline.js';
 import {initOperationalWarfare,tickOperationalWarfare,fortZocDefenseBonus,addAggressiveExpansion,coalitionDefenseBonus,isWinterMonth} from './operational-warfare.js';
 import {initGreatPowerFlavor,greatPowerModifiers} from './great-powers-flavor.js';
+import {initNarrativeDrama} from './narrative-drama.js';
 export const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
 export const BUILDINGS={farm:{name:'Farmstead',cost:180,icon:'🌾',desc:'+food and population growth'},market:{name:'Market Hall',cost:260,icon:'⚖',desc:'+tax and trade income'},barracks:{name:'Barracks',cost:320,icon:'⚔',desc:'stronger army recruitment'},fort:{name:'Fortification',cost:440,icon:'▣',desc:'larger defending army and advantage'}};
 export const POLICY={tax:['Lenient','Moderate','Heavy'],levy:['Voluntary','Standard','Mass levy'],tolerance:['Restrictive','Pragmatic','Pluralist']};
@@ -77,7 +78,7 @@ export function createGame(world,player='ottomans',campaignSeed){
  }
  initializeKingdomSystems(game,world);
  const difficulty=settings?.difficulty??settings?.aiAggression;
- if(['peaceful','normal','hard'].includes(difficulty))game.kingdom.difficulty=difficulty;
+ if(['peaceful','normal','hard','ruthless'].includes(difficulty))game.kingdom.difficulty=difficulty;
  initDeepSystems(game,world);
  initDlcSystems(game,world);
  initCrossroads(game,world);
@@ -90,6 +91,7 @@ export function createGame(world,player='ottomans',campaignSeed){
  initSuccessionPipeline(game);
  initOperationalWarfare(game);
  initGreatPowerFlavor(game);
+ initNarrativeDrama(game);
  if(campaignSeed!==undefined){
   for(const [name,system] of Object.entries(game)){
    if(Number.isInteger(system?.seed))system.seed=campaignStream(campaignSeed,name);
@@ -849,9 +851,6 @@ function rehydrateSaveDefaults(o){
     if(parts[0]==='b'&&parts.length>=3){b.province??=parts[1];b.kind??=parts[2];}
    }
    b.wealth??=0;b.tax??=1;b.levy??=1;b.level??=1;
-   if(b.province&&!b.parent)b.parent='c:'+b.province;
-   if(b.province&&!b.deFactoLiege)b.deFactoLiege='c:'+b.province;
-   if(b.kind&&!b.holdingType)b.holdingType=b.kind;
   }
  }
  if(o.economy?.provinces){
@@ -872,9 +871,15 @@ function rehydrateSaveDefaults(o){
   }
  }
 }
+import {packReplay,unpackReplay} from './replay-tables.js';
 export function snapshot(g){
+ // A parsed export can be re-saved or converted to the legacy format.
+ if(g?.replayLayouts){
+  g=unpackReplay({...g});
+  if(g.replayVersion===1 && g.replayNames)return JSON.stringify(packReplay(g));
+ }
  // Compact legacy saves omit AI plans, court funds and small bonds.
- if(g?.replayVersion===1)return JSON.stringify({...g,replayNames:snapshotNames(g)});
+ if(g?.replayVersion===1)return JSON.stringify(packReplay({...g,replayNames:snapshotNames(g)}));
  if(!g||typeof g!=='object')return JSON.stringify(g);
  const shallow={...g};
  const realmCiv=g.civic?.realms||{};
@@ -927,8 +932,13 @@ export function snapshot(g){
    if(ax.compact)compacted.compact=ax.compact;
    if(ax.intention)compacted.intention=ax.intention;
    if(ax.ambition)compacted.ambition=ax.ambition;
+   if(ax.careerArc)compacted.careerArc=ax.careerArc;
+   if(ax.profile)compacted.profile=ax.profile;
+   if(Array.isArray(ax.petitionMemory)&&ax.petitionMemory.length)compacted.petitionMemory=ax.petitionMemory.slice(0,6);
+   if(ax.inheritedStanding)compacted.inheritedStanding=ax.inheritedStanding;
    if(ax.chosenGoal)compacted.chosenGoal=ax.chosenGoal;
    if(Number.isFinite(ax.lastAid))compacted.lastAid=ax.lastAid;
+   if(Number.isFinite(ax.lastPatronage))compacted.lastPatronage=ax.lastPatronage;
    if(ax.goals&&Object.keys(ax.goals).length)compacted.goals=ax.goals;
    if(ax.bonds){
     const bEntries=Object.entries(ax.bonds).filter(([,bv])=>bv&&(isPlayer?(bv.trust||bv.grievance):(Math.abs(bv.trust||0)>=10||(bv.grievance||0)>=10)));
@@ -956,7 +966,7 @@ export function snapshot(g){
    if(!vc||(vc.realm!==g.player&&vc.lastInvestment===-120&&vc.lastPetition===-120))continue;
    vCourts[vid]=vc;
   }
-  shallow.vassalCourts={...g.vassalCourts,courts:vCourts,history:(g.vassalCourts.history||[]).slice(0,60)};
+  shallow.vassalCourts={...g.vassalCourts,courts:vCourts,guarantees:g.vassalCourts.guarantees||{},consequences:(g.vassalCourts.consequences||[]).slice(0,60),history:(g.vassalCourts.history||[]).slice(0,60)};
  }
  if(g.feudal){
   const feudalCopy={...g.feudal};
@@ -1002,7 +1012,7 @@ export function snapshot(g){
  return JSON.stringify(shallow);
 }
 export function restoreGame(text,world){
- const o=JSON.parse(text);if(o.version!==1||!o.factions?.[o.player]||o.player==='independent'||!o.provinces||!o.armies)throw Error('Invalid or incompatible save file');
+ const o=unpackReplay(JSON.parse(text));if(o.version!==1||!o.factions?.[o.player]||o.player==='independent'||!o.provinces||!o.armies)throw Error('Invalid or incompatible save file');
  if((o.mapVersion||'legacy')!==(world.meta?.mapVersion||'legacy')||Object.keys(o.provinces).length!==world.provinces.length||world.provinces.some(p=>!o.provinces[p.id]))throw Error('Map version mismatch');
  if(o.replayVersion===1){
   if(!validCampaignSeed(o.campaignSeed)||!validCampaignSeed(o.seed)||!validCampaignSeed(o.courtSeed)||
@@ -1030,6 +1040,7 @@ export function restoreGame(text,world){
  initSuccessionPipeline(o);
  initOperationalWarfare(o);
  initGreatPowerFlavor(o);
+ initNarrativeDrama(o);
  reconcilePoliticalHoldings(o);reconcileCareer(o);
  advanceReign(o,true);
  return o;

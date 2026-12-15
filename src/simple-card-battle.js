@@ -101,7 +101,7 @@ export function assignAiReserves(groups,side='defender',opts={}){
  const own=groups.filter(g=>g.side===side&&!g.routed&&!g.isCommander);
  if(own.length<4)return [];
  const candidates=own.filter(g=>cardRole(g)==='foot'||cardRole(g)==='mounted').sort((a,b)=>(b.troopCount||0)-(a.troopCount||0)||byId(a,b));
- const count=opts.difficulty==='hard'&&own.length>=6?2:1;
+ const count=['hard','ruthless'].includes(opts.difficulty)&&own.length>=6?2:1;
  const picked=candidates.slice(0,count);
  for(const g of picked)g.reserve=true;
  return picked;

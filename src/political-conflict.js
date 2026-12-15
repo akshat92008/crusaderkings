@@ -16,6 +16,7 @@ import {strategicPlan,militaryStrength,defenseSupport} from './strategic-ai.js';
 import {civicModifiers} from './civic-systems.js';
 import {startingTroops,militaryDoctrine} from './military-doctrines.js';
 import {hasActiveFavor,oweFavor,callInFavor} from './ck2-deep-systems.js';
+import {petitionVoteModifier} from './character-decisions.js';
 export {oweFavor,callInFavor};
 
 // Concurrent 8-type vassal/popular factions, council consent, schemes, claims, and map-level civil wars.
@@ -59,7 +60,8 @@ export function councilVotes(g,realm,proposal='law'){
   const hook=hookStrength(g,realm,id),base=personalOpinion(g,id,s.ruler);
   const concerns=estateOpinionItems(g,realm,person,g.politics.people[s.ruler]);
   const op=cap(base+concerns.reduce((sum,item)=>sum+item.delta,0),-100,100);
-  const score=18+(f.legitimacy-50)*.7+(f.stability-50)*.3+(person.traits.includes('ambitious')?-20:0)+(person.traits.includes('content')?15:0)+(person.traits.includes('just')&&proposal==='revoke'?-28:0)+(person.traits.includes('cautious')&&proposal==='war'?-25:0)+(role==='marshal'&&proposal==='war'?22:0)+(favor?55:0)+op*.35+hook*18;
+  const petMod=petitionVoteModifier(g,id);
+  const score=18+(f.legitimacy-50)*.7+(f.stability-50)*.3+(person.traits.includes('ambitious')?-20:0)+(person.traits.includes('content')?15:0)+(person.traits.includes('just')&&proposal==='revoke'?-28:0)+(person.traits.includes('cautious')&&proposal==='war'?-25:0)+(role==='marshal'&&proposal==='war'?22:0)+(favor?55:0)+op*.35+hook*18+petMod.delta;
   const reasons=[];
   if(favor)reasons.push('Active favor secured (+55)');
   if(hook>0)reasons.push('Hook leverage (+'+Math.round(hook*18)+')');
@@ -70,6 +72,7 @@ export function councilVotes(g,realm,proposal='law'){
   if(role==='marshal'&&proposal==='war')reasons.push('Marshal backs war (+22)');
   if(f.legitimacy<40)reasons.push('Low legitimacy ('+Math.round((f.legitimacy-50)*.7)+')');
   if(op||concerns.length)reasons.push((op<0?'Hostile opinion':'Personal opinion')+' ('+Math.round(op*.35)+')'+(concerns.length?' · '+concerns.map(x=>x.label).join(', '):''));
+  if(petMod.reasons.length)reasons.push(...petMod.reasons);
   return {role,id,name:person.name||id,yes:favor||score>=25,score:Math.round(score),favor,hook,reasons};
  });
 }
@@ -678,7 +681,7 @@ export function tickConflict(g,world){
     const est=politicalEstates(g,realm);
     x.members=local.filter(([,v])=>v.loyalty<52&&v.lord!==s.ruler&&!isImprisoned(g,v.lord)&&(est.byLord[v.lord]?.grievance>0||(g.feudal?.tyranny?.[realm]||0)>=15)).map(([id])=>id);
    }else{
-    x.members=disloyalIds;
+    x.members=[...disloyalIds];
    }
    if(!x.members.length){settleFaction(g,x,'dissolved',world);continue;}
 
@@ -716,7 +719,7 @@ export function tickConflict(g,world){
      id:key,realm,kind:next.kind,
      leader:next.kind==='popular'?'popular':(lords[0]||null),
      claimant:next.claimant||null,
-     members:next.members,memberLords:lords,secretMembers:[],
+     members:[...next.members],memberLords:lords,secretMembers:[],
      pressure:15,discontent:15,power:power(g,next.members),
      status:'organizing',started:g.turn
     };

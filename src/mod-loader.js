@@ -9,6 +9,12 @@
  * - Safe key sanitation blocking __proto__ / constructor / prototype
  */
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const HEX_COLOR_RE = /^#[0-9a-f]{3}([0-9a-f]{3})?$/i;
+
+export function safeHexColor(val, fallback = '#b8860b') {
+ const s = typeof val === 'string' ? val.trim() : '';
+ return HEX_COLOR_RE.test(s) ? s : fallback;
+}
 
 function sanitizeModObject(val, depth = 0) {
  if (depth > 14) throw new Error('Mod JSON exceeds maximum nesting depth.');
@@ -148,7 +154,7 @@ export function applyModPack(g, world, raw) {
     ...(existing || {}),
     id: rid,
     name: String(kd.name),
-    color: String(kd.color || existing?.color || '#b8860b'),
+    color: safeHexColor(kd.color, safeHexColor(existing?.color, '#b8860b')),
     government: String(kd.governmentLabel || existing?.government || 'Feudal monarchy'),
     continent: String(kd.continent || provObj?.continent || existing?.continent || 'Europe'),
     capital: capCoord,
@@ -223,7 +229,7 @@ export function applyModPack(g, world, raw) {
    g.economy?.realms && (g.economy.realms[rid] ??= { inflation: 0, credit: 60, tariff: 1, tradeNet: 0, history: [] });
    g.identity?.realms && (g.identity.realms[rid] ??= { faithAuthority: 60, research: { id: 'charters', progress: 0 }, culturalCourt: {} });
    g.expanded?.realms && (g.expanded.realms[rid] ??= { active: null, concurrent: [], last: {}, decisions: {}, lastDecision: -12, lastEvent: -12 });
-   g.mods.customKingdoms[rid] = kd;
+   g.mods.customKingdoms[rid] = { ...kd, color: safeHexColor(kd.color, safeHexColor(existing?.color, '#b8860b')) };
    appliedCount++;
   }
  }
@@ -234,7 +240,7 @@ export function applyModPack(g, world, raw) {
    const target = g.factions?.[fid];
    if (!target || !patch || typeof patch !== 'object') continue;
    if (typeof patch.name === 'string') target.name = patch.name;
-   if (typeof patch.color === 'string') target.color = patch.color;
+   if (typeof patch.color === 'string') target.color = safeHexColor(patch.color, safeHexColor(target.color, '#b8860b'));
    if (Number.isFinite(patch.treasury)) target.treasury = patch.treasury;
    if (Number.isFinite(patch.prestige)) target.prestige = patch.prestige;
    appliedCount++;
