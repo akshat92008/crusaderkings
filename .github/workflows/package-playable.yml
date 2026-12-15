@@ -30,15 +30,16 @@ jobs:
       - name: Upload playtest ZIP artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Crown-of-Nations-1450-Cultural-Warfare-Playtest
-          path: dist/Crown-of-Nations-1450-Cultural-Warfare-Playtest.zip
+          name: Reign-1450-Playtest
+          path: dist/Reign-1450-Playtest.zip
           if-no-files-found: error
       - name: Publish public prerelease download
+        if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG=v0.7.0-cultural-warfare
-          ZIP=dist/Crown-of-Nations-1450-Cultural-Warfare-Playtest.zip
+          ZIP=dist/Reign-1450-Playtest.zip
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$ZIP" --clobber
           else
