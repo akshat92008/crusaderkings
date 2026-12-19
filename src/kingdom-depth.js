@@ -33,7 +33,7 @@ import {initStrategy,tickStrategy,strategicPlan,temperament} from './strategic-a
 import {controller,initCampaignWar,tickCampaignWar} from './campaign-war.js';
 import {embarked,initNaval,tickNaval,portBlocked} from './naval-systems.js';
 import {ENGINES,eligibleCommander,equipSiegeEngine,initMilitary,onArmyMarch,tickMilitary} from './military-systems.js';
-import {embargoed,initEconomy,tickEconomy,economyModifiers,tickEconomicDilemmas} from './economy-systems.js';
+import {GRAIN_IMPORT_COST,GRAIN_IMPORT_SUPPLY,importEmergencyGrain,embargoed,initEconomy,tickEconomy,economyModifiers,tickEconomicDilemmas} from './economy-systems.js';
 import {initHeritage,tickHeritage,heritageModifiers} from './heritage-systems.js';
 import {initCivic,tickCivic,civicModifiers} from './civic-systems.js';
 import {initConflict,tickConflict} from './political-conflict.js';
@@ -631,16 +631,29 @@ function aiMonthly(g,world,fiscal){
    const prolonged=g.turn-nation.disarmedSince>=3;
    const rates=levyRates(g,realm);
    const recruitmentLand=land.filter(p=>!native.some(a=>a.province===p.id&&invasionReserved(g,a.id)));
-   const viableMusters=rankLimit=>recruitmentLand
+   const viableMusters=(rankLimit,state=g)=>recruitmentLand
     .flatMap(p=>['infantry','archers','cavalry'].map(type=>{
      const limit=rankLimit(p);
-     return {p,type,limit,q:recruitmentQuote(g,p.id,type,realm,rates,limit)};
+     return {p,type,limit,q:recruitmentQuote(state,p.id,type,realm,rates,limit)};
     }))
     .filter(({limit,q})=>limit>0&&q&&(q.available||q.fundingOnly))
     .sort((a,b)=>a.q.cost-b.q.cost||a.p.unrest-b.p.unrest);
-   let offer=viableMusters(()=>Infinity)[0];
+   // A court without provisions cannot get a funding-only quote. Forecast
+   // the same grain purchase as the famine dilemma before spending anything.
+   // Recheck the real quote after purchase and never borrow for the shipment.
+   const emergencyLimit=p=>localManpower(p)>=20?localManpower(p):0;
+   let offer=viableMusters(()=>Infinity)[0]??viableMusters(emergencyLimit)[0];
+   if(!offer && nation.food<5 && nation.treasury>=GRAIN_IMPORT_COST &&
+      g.turn-(nation.lastGrainImport??-12)>=12){
+    const provisioned={...nation,food:nation.food+GRAIN_IMPORT_SUPPLY,treasury:nation.treasury-GRAIN_IMPORT_COST};
+    const preview={...g,factions:{...g.factions,[realm]:provisioned}};
+    const ready=viableMusters(emergencyLimit,preview).find(x=>x.q.available);
+    if(ready){
+     importEmergencyGrain(g,realm);
+     offer=viableMusters(emergencyLimit).find(x=>x.q.available);
+    }
+   }
    const disarmedMonths=g.turn-nation.disarmedSince;
-   if(!offer)offer=viableMusters(p=>localManpower(p)>=20?localManpower(p):0)[0];
    const last=nation.lastReliefLoan??-24;
    const forecast=fiscal?.get(realm);
    if(offer&&disarmedMonths>=36&&nation.treasury<=-450&&forecast&&

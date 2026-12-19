@@ -356,3 +356,34 @@ test('a prolonged disarmed court restructures arrears without creating reserves 
  for(let i=0;i<24&&!f.lastMuster;i++)advanceMonth(g,world);
  assert.ok(f.lastMuster?.count>0);
 });
+
+test('a disarmed solvent court buys grain before mustering, without a free levy or emergency loan',()=>{
+ for(const difficulty of ['normal','hard']){
+  const {g,world,france}=neighbors();
+  g.kingdom.difficulty=difficulty;
+  const f=g.factions.france;
+  Object.assign(f,{food:-80,treasury:900});
+  for(const a of Object.values(g.armies))if(a.owner==='france')delete g.armies[a.id];
+  advanceMonth(g,world);
+  assert.ok(f.lastMuster?.count>0);
+  assert.equal(g.provinces[france.id].conscripted,f.lastMuster.count);
+  assert.equal(g.causalEconomy.realms.france.debt,0);
+  assert.ok(g.economy.history.some(x=>x.realm==='france'&&x.message.includes('grain shipments')));
+  assert.equal(f.lastGrainImport,1);
+  assert.ok(f.food>0&&f.food<160);
+  const loaded=restoreGame(snapshot(g),world);
+  assert.equal(loaded.factions.france.lastGrainImport,1);
+  assert.deepEqual(loaded.factions.france.lastMuster,f.lastMuster);
+ }
+});
+
+test('a disarmed court cannot borrow or spend its last reserves on an unaffordable grain shipment',()=>{
+ const {g,world}=neighbors();
+ const f=g.factions.france;
+ Object.assign(f,{food:-100,treasury:0});
+ for(const a of Object.values(g.armies))if(a.owner==='france')delete g.armies[a.id];
+ advanceMonth(g,world);
+ assert.equal(f.lastGrainImport,undefined);
+ assert.equal(f.lastMuster,undefined);
+ assert.equal(g.causalEconomy.realms.france.debt,0);
+});

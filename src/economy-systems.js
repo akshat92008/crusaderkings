@@ -451,6 +451,16 @@ export function economicForecast(g,realm=g?.player,stats=null){
  };
 }
 
+export const GRAIN_IMPORT_COST=140, GRAIN_IMPORT_SUPPLY=160;
+export function importEmergencyGrain(g,realm){
+   const f=g.factions[realm];
+   f.treasury=Math.round((f.treasury||0)-GRAIN_IMPORT_COST);
+   f.food=cap((f.food||0)+GRAIN_IMPORT_SUPPLY,-1000,50000);
+   f.stability=cap((f.stability||50)+3,0,100);
+   note(g,realm,'Emergency grain shipments purchased from foreign ports.');
+   f.lastGrainImport=g.turn;
+}
+
 export function tickEconomicDilemmas(g){
  const e=g?.economy;if(!e||!humanControlsRealm(g,g.player))return;
  const realm=g.player,f=g.factions?.[realm],s=e.realms?.[realm];
@@ -516,10 +526,7 @@ export function resolveEconomicDilemma(g,choiceId){
    f.legitimacy=cap((f.legitimacy||50)+6,0,100);
    note(g,realm,'Famine decree: royal granaries opened to starving subjects.');
   }else{
-   f.treasury=Math.round((f.treasury||0)-140);
-   f.food=cap((f.food||0)+160,-1000,50000);
-   f.stability=cap((f.stability||50)+3,0,100);
-   note(g,realm,'Emergency grain shipments purchased from foreign ports.');
+   importEmergencyGrain(g,realm);
   }
  }else if(d.id==='banker_ultimatum'){
   if(choiceId==='debase_coinage'){
