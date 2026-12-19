@@ -1,11 +1,13 @@
 # Reign 1450 | Private playtest
 
-Extract the complete archive before launching. The browser preview runs locally with Python 3.8 or newer. It requires no account or online game service.
+Extract the complete `Reign-1450-Playtest.zip` archive before launching. The browser preview runs locally with Python 3.8 or newer. It requires no account or online game service.
 
 - On macOS, open Play.command or run `python3 launch.py` from the extracted folder.
 - On Windows, open Play.bat or run `py -3 launch.py` in that folder.
 - Use Demo.command or Demo.bat for the 1450–1480 preview. The four starts are Vijayanagara, France, the Ottomans and Ming. The full preview retains the other campaigns. The demo uses a different port so browser saves remain separate.
 - Keep the terminal open while playing. Press Ctrl+C there to stop the server. Opening index.html directly will prevent the game from loading its campaign data.
+
+To check the download, run `shasum -a 256 -c Reign-1450-Playtest.zip.sha256` beside the ZIP on macOS. On Windows compare `Get-FileHash Reign-1450-Playtest.zip` with the supplied checksum. The archive name comes from `scripts/release.json` in the source repository.
 
 ## Playtest route
 

@@ -13,6 +13,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - name: Resolve playtest path
+        run: echo "PLAYTEST=dist/$(python3 -c 'import json;print(json.load(open("scripts/release.json"))["playtest"])')" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -27,5 +29,8 @@ jobs:
           python3 scripts/check_release_package.py
       - uses: actions/upload-artifact@v4
         with:
-          name: crown-of-nations-cultural-warfare-zip
-          path: dist/Crown-of-Nations-1450-Cultural-Warfare-Playtest.zip
+          name: reign-1450-playtest
+          path: |
+            ${{ env.PLAYTEST }}
+            ${{ env.PLAYTEST }}.sha256
+          if-no-files-found: error

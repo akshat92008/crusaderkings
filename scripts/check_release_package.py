@@ -1,62 +1,59 @@
-"""Validate that downloadable build includes *all* required browser-facing assets."""
-from pathlib import Path
+"""Verify the staged 2D runtime, desktop wrapper and launchers inside the ZIP."""
+import hashlib
+import json
+from pathlib import Path, PurePosixPath
 from zipfile import ZipFile
-ROOT=Path(__file__).resolve().parents[1]
-zip_path=ROOT/'dist/Crown-of-Nations-1450-Cultural-Warfare-Playtest.zip'
-required=[
- 'crown-of-nations/assets/characters_3d/ashigaru-foot-soldier-806707.glb',
- 'crown-of-nations/assets/characters_3d/daimyo-lord-78364a.glb',
- 'crown-of-nations/assets/characters_3d/LICENSE-Polyfork.txt',
- 'crown-of-nations/assets/game-art/manifest.json',
- 'crown-of-nations/assets/game-art/portraits/western-00.webp',
- 'crown-of-nations/assets/game-art/events/council-00.webp',
- 'crown-of-nations/assets/game-art/realms/europe-00.webp',
- 'crown-of-nations/assets/icons/Strategy_game_trait_icon_sheet_807567b6.jpg',
- 'crown-of-nations/assets/icons/Character_trait_icon_sheet_fe2300f5.jpg',
- 'crown-of-nations/assets/icons/Medieval_strategy_game_skill_icons_c1080878.jpg',
- 'crown-of-nations/assets/icons/Medieval_political_office_icon_s…_7042e0b0.jpg',
- 'crown-of-nations/assets/icons/Create_historical_strategy_game_…_7e8a58fa.jpg',
- 'crown-of-nations/assets/icons/Medieval_strategy_game_icon_sheet_8967b69f.jpg',
- 'crown-of-nations/assets/video/Medieval_war_table_map_animation_ac51bb4b.mp4',
- 'crown-of-nations/index.html','crown-of-nations/styles.css',
- 'crown-of-nations/src/hometown.js','crown-of-nations/src/hometown-ui.js','crown-of-nations/src/hometown-scene.js','crown-of-nations/assets/hometown.css','crown-of-nations/assets/hometown/manifest.json','crown-of-nations/assets/hometown/CREDITS.txt','crown-of-nations/assets/hometown/sprites/village_hall.webp',
- 'crown-of-nations/assets/court-theme.css','crown-of-nations/assets/court-compass.svg','crown-of-nations/assets/monarch-crest.svg','crown-of-nations/src/historical-context.js','crown-of-nations/src/interface-experience.js','crown-of-nations/src/roleplay-systems.js','crown-of-nations/src/supplemental-content.js','crown-of-nations/docs/HISTORICAL_CONTEXT.md',
- 'crown-of-nations/src/battle.js','crown-of-nations/src/three-battle.bundle.js',
- 'crown-of-nations/src/kingdom-depth.js','crown-of-nations/src/kingdom-ui.js',
- 'crown-of-nations/src/invasions.js','crown-of-nations/src/military-doctrines.js',
- 'crown-of-nations/assets/battle/characters/Knight.glb',
- 'crown-of-nations/assets/battle/characters/Rogue_Hooded.glb',
- 'crown-of-nations/assets/battle/characters/LICENSE.txt',
- 'crown-of-nations/data/world.json','crown-of-nations/data/historical-polities-1450.json',
- 'crown-of-nations/manifest.webmanifest','crown-of-nations/sw.js',
- 'crown-of-nations/src/crossroads-eras.js','crown-of-nations/src/reign-chapters.js',
- 'crown-of-nations/src/mod-ui.js','crown-of-nations/src/world-kingdoms-1450.js',
- 'crown-of-nations/src/dispatch-ui.js','crown-of-nations/src/mobile-storage.js',
- 'crown-of-nations/src/content/mandates-decisions.js',
- 'crown-of-nations/assets/branding/sovereign-logo.webp',
- 'crown-of-nations/assets/branding/icon-192.png',
- 'crown-of-nations/assets/branding/icon-512.png',
- 'crown-of-nations/assets/audio/music/main_theme.mp3',
- 'crown-of-nations/assets/audio/music/main_theme_alt.mp3',
- 'crown-of-nations/assets/audio/music/campaign_europe.mp3',
- 'crown-of-nations/assets/audio/music/campaign_india.mp3',
- 'crown-of-nations/assets/audio/music/campaign_east_asia.mp3',
- 'crown-of-nations/assets/audio/music/warfare_1.mp3',
- 'crown-of-nations/assets/audio/music/warfare_2.mp3',
- 'crown-of-nations/assets/audio/music/intrigue_1.mp3',
- 'crown-of-nations/assets/audio/music/intrigue_2.mp3',
- 'crown-of-nations/assets/audio/music/succession_1.mp3',
- 'crown-of-nations/assets/audio/music/succession_2.mp3'
-]
-with ZipFile(zip_path) as z:
- missing=[x for x in required if x not in z.namelist()]
- if missing:raise RuntimeError('The playtest ZIP is missing runtime assets: '+', '.join(missing))
- bad=z.testzip()
- if bad:raise RuntimeError('ZIP checksum failed: '+bad)
- for name in ('Knight','Rogue_Hooded'):
-  data=z.read('crown-of-nations/assets/battle/characters/'+name+'.glb')
-  if data[:4]!=b'glTF' or len(data)<1000000:raise RuntimeError('Bad GLB '+name)
- if len(z.read('crown-of-nations/src/three-battle.bundle.js'))<200000:raise RuntimeError('Three bundle missing or stubbed')
- if b'CC0' not in z.read('crown-of-nations/assets/battle/characters/LICENSE.txt'):raise RuntimeError('CC0 license missing')
- if any('/source/' in n or '/node_modules/' in n for n in z.namelist()):raise RuntimeError('Unexpected authoring assets in runtime package')
-print('Validated portable playtest:',zip_path,zip_path.stat().st_size,'bytes with',len(required),'required runtime files')
+
+ROOT = Path(__file__).resolve().parents[1]
+CONFIG = json.loads((ROOT / 'scripts/release.json').read_text())
+PLAYTEST = ROOT / 'dist' / CONFIG['playtest']
+MANIFEST = 'data/runtime-asset-manifest.json'
+
+
+def validate(archive, source):
+    prefix = CONFIG['folder'] + '/'
+    web = prefix + 'www/'
+    staged = {prefix + p.relative_to(source).as_posix(): p
+              for p in source.rglob('*') if p.is_file()}
+    required = {prefix + f for f in ('Play.command','Demo.command','Play.bat','Demo.bat',
+                                      'launch.py','READ-ME.md','package.json','main.js','preload.js')}
+    required.update(web + f for f in (
+        'index.html','demo.html','styles.css','sw.js','manifest.webmanifest',
+        'src/main.js','src/production-world.js','src/simulation.js','src/simple-card-battle.js',
+        'src/kingdom-depth.js','src/hometown.js','src/mobile-storage.js','data/world.json',
+        'data/historical-polities-1450.json','data/build-metadata.json',MANIFEST,
+        'LICENSE','THIRD_PARTY_LICENSES.txt','docs/HISTORICAL_CONTEXT.md',
+        'assets/game-art/manifest.json','assets/game-art/portraits/western-00.webp',
+        'assets/hometown/manifest.json','assets/hometown/CREDITS.txt',
+        'assets/hometown/sprites/village_hall.webp','assets/battle/sprites/manifest.json',
+        'assets/court-theme.css','assets/branding/icon-192.png','assets/branding/icon-512.png'))
+    with ZipFile(archive) as z:
+        names = set(z.namelist())
+        if len(names) != len(z.infolist()) or names != staged.keys() or not required <= names:
+            raise ValueError(f'Archive mismatch. Missing {sorted((required | staged.keys()) - names)[:10]}, unexpected {sorted(names - staged.keys())[:10]}')
+        manifest = json.loads(z.read(web + MANIFEST))
+        entries = {web + row['file']: row for row in manifest['files']}
+        runtime = {n for n in names if n.startswith(web)} - {web + MANIFEST}
+        if entries.keys() != runtime or len(entries) != len(manifest['files']) or len(entries) != manifest['runtimeFileCount']:
+            raise ValueError('Runtime manifest and ZIP inventory disagree')
+        total = 0
+        for name, path in staged.items():
+            parts = PurePosixPath(name).parts
+            if any(p in parts for p in ('..','source','sources','packs','node_modules','characters_3d','0ad')) or path.suffix.lower() in {'.mp3','.glb','.gltf','.zip','.7z','.blend','.psd'}:
+                raise ValueError('Authoring asset in runtime '+name)
+            data = z.read(name)  # Also checks ZIP CRC.
+            if not data or data != path.read_bytes():
+                raise ValueError('Missing or stale file '+name)
+            if name in entries:
+                row = entries[name]
+                total += len(data)
+                if row['bytes'] != len(data) or row['sha256'] != hashlib.sha256(data).hexdigest():
+                    raise ValueError('Manifest mismatch '+name)
+        if total != manifest['runtimeTotalBytes'] or total >= 400_000_000:
+            raise ValueError('Invalid runtime size')
+    return len(entries)
+
+
+if __name__ == '__main__':
+    count = validate(PLAYTEST, ROOT/'dist/desktop-app')
+    print('Validated', count, 'runtime entries in', PLAYTEST.name)

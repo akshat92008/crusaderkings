@@ -12,6 +12,10 @@ import { runBattleAssetAudit } from './audit_battle_assets.mjs';
 import { buildRuntimeManifest } from './build_runtime_manifest.mjs';
 import { generateCapabilityReport } from './generate_capability_report.mjs';
 
+const release = JSON.parse(readFileSync(new URL('./release.json',import.meta.url)));
+const playtest = 'dist/'+release.playtest;
+if (!existsSync(playtest)) throw Error('Missing required artifact '+playtest+'. Run npm run build:preview first.');
+
 const args = new Set(process.argv.slice(2));
 const skipTests = args.has('--skip-tests');
 
@@ -191,9 +195,7 @@ report.steps.push({
 if (!skipTests) {
  report.steps.push(runCmd(process.execPath, ['--test', 'tests/*.test.mjs'], 'npm:test'));
 }
-if (existsSync('dist/Crown-of-Nations-1450-Cultural-Warfare-Playtest.zip')) {
- report.steps.push(runCmd('python3', ['scripts/check_release_package.py'], 'package:check'));
-}
+report.steps.push(runCmd('python3', ['scripts/check_release_package.py'], 'package:check'));
 
 report.buildMetadata = JSON.parse(readFileSync('data/build-metadata.json', 'utf8'));
 report.ok = report.steps.every(s => s.ok);
@@ -216,8 +218,8 @@ const checksumTargets = [
  'verification/0ad-obligations-audit.json',
  'verification/battle-asset-audit.json',
  'verification/hardware-benchmark.json',
- 'dist/Crown-of-Nations-1450-Cultural-Warfare-Playtest.zip',
- 'dist/Reign-1450-Commercial-Clean.zip'
+ playtest,
+ 'dist/'+release.commercial
 ].filter(p => existsSync(p));
 
 const checksumLines = checksumTargets.map(p => `${sha256File(p)}  ${p}`);
