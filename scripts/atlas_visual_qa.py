@@ -93,10 +93,12 @@ try:
                 page.wait_for_function("document.body.dataset.state==='playing'")
                 shot('reload')
             except Exception as exc:
+                print(width, args.phase, str(exc)[:1200],flush=True)
                 failures.append(f'{width}: {exc}')
                 shot('error')
             finally:
                 page.close()
+                print('Browser failures', failures[:3],flush=True)
         browser.close()
 finally:
     server.shutdown()

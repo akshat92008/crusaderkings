@@ -216,6 +216,7 @@ export class BattleGame {
     this.ctx = chosen.renderer;
     if (this.ctx) this.ctx.terrainType = this.terrainType;
     this.rendererMode = chosen.mode;
+    this.ctx.setGraphicsQuality?.(descriptor.graphicsQuality||'medium');
     this.mobile = coarse;
     this.frameRemainder = 0;
 
@@ -1550,7 +1551,7 @@ export class BattleGame {
     if(!this.ctx?.isBannerRenderer)this.updateCamera(Math.min(dt, 0.05));
     else {
       const step=Math.min(dt,.05)*480;
-      this.ctx.panBy((Number(this.keys.has('arrowleft'))-Number(this.keys.has('arrowright')))*step,
+      this.ctx.panBy?.((Number(this.keys.has('arrowleft'))-Number(this.keys.has('arrowright')))*step,
        (Number(this.keys.has('arrowup'))-Number(this.keys.has('arrowdown')))*step);
     }
     const before = this.elapsed;

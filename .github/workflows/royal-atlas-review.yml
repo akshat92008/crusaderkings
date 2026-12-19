@@ -11,11 +11,24 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/source/
+            !/docs/
+            !/qa-screenshots/
+            !/assets/packs/
+            !/assets/battle/0ad/
+            !/assets/battle/characters/
+            !/assets/hometown/0ad/
+            !/assets/audio/*.zip
+            !/assets/*.png
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Tactical regression tests
-        run: node --test tests/atlas-orders.test.mjs tests/simple-card-battle.test.mjs tests/field-tactics.test.mjs tests/battle-overhaul.test.mjs
+        run: node --test tests/atlas-orders.test.mjs tests/simple-card-battle.test.mjs tests/field-tactics.test.mjs tests/battle-overhaul.test.mjs tests/field-forces.test.mjs tests/battle-presentation.test.mjs tests/strategic-battle-parity.test.mjs tests/battlefield-layout.test.mjs
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -24,8 +37,10 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Compare source build and review build
         run: |
-          git fetch --depth=1 origin 48d2de3d7aa6306259ee9cb3deee9488d7fd0866
-          git worktree add --detach ../baseline FETCH_HEAD
+          git fetch --filter=blob:none --depth=1 origin 48d2de3d7aa6306259ee9cb3deee9488d7fd0866
+          mkdir ../baseline
+          git archive FETCH_HEAD index.html styles.css manifest.webmanifest src data sw.js | tar -x -C ../baseline
+          ln -s "$PWD/assets" ../baseline/assets
           python scripts/atlas_visual_qa.py ../baseline before || echo "::warning::Baseline playthrough encountered an error"
           python scripts/atlas_visual_qa.py . after
       - uses: actions/upload-artifact@v4

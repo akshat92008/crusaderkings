@@ -291,7 +291,7 @@ export function issueGroupMoveOrder(group, x, z, opts = {}) {
   syncOrderAliases(group, 'move', mx, mz);
   group.targetX = mx;
   group.targetZ = mz;
-  {
+  if(!opts.attackMove) {
     group.focusTargetId = null;
     group.focusTarget = null;
   }

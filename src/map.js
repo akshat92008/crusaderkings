@@ -1,3 +1,4 @@
+import {realmWarContext} from './campaign-context.js';
 import {realmArt} from './game-art.js';
 import {pickArmyMarker} from './campaign-hud.js';
 import {geographicIndex,seatSignature,frameCoalescer} from './render-performance.js';
@@ -642,7 +643,7 @@ export class CampaignMap{
   const province=this.provinceIndex.get(a.province);if(!province)return;
   const [x,y]=project(...province.centroid);if(x<20||y<32||x>this.w-25||y>this.h-30)return;
   const mine=a.owner===this.game?.player;
-  const enemyWar=this.game?.factions?.[this.game?.player]?.atWarWith?.includes(a.owner);
+  const enemyWar=this.hostiles?.has(a.owner);
   const tier=this._activeTier();
   const has3dPawn=gpu&&tier.id!=='low'&&this.zoom>1.35;
 
@@ -862,6 +863,7 @@ export class CampaignMap{
   const visible=this.geoIndex.query(viewport),visibleWorld={...this.visualWorld,provinces:visible};
   const seats=this._realmSeats();
   const groups=this.game?atlasArmyGroups(this.game.armies,this.game.naval?.voyages):[];
+  this.hostiles=new Set(this.game?[...realmWarContext(this.game).map(w=>w.opponent),...(this.game.factions?.[this.game.player]?.atWarWith||[])]:[]);
 
   // Sync GPU political state palette & 3D dynamic props before Three.js renders
   if(this.useRelief&&this.terrain?.ready){
@@ -949,7 +951,7 @@ export class CampaignMap{
    const counts=new Map(),placedForeign=[];
    const compactMobile=this.w<680&&this.zoom<1.9;
    for(const a of groups){
-    const mine=a.owner===this.game.player,enemyWar=this.game.factions?.[this.game.player]?.atWarWith?.includes(a.owner);
+    const mine=a.owner===this.game.player,enemyWar=this.hostiles.has(a.owner);
     if(!mine&&!enemyWar&&this.zoom<3.8&&!['forts','supply'].includes(this.mode)&&this.hover?.id!==a.province)continue;
     if(compactMobile&&!mine&&!enemyWar){
      const prov=this.provinceIndex.get(a.province);

@@ -190,12 +190,14 @@ export class BannerRenderer{
   this.canvas=canvas;
   this.terrainType=terrainType||'plains';
   this.isBannerRenderer=true;
+  this.quality='medium';
   this.zoom=1;
   this.panX=0;
   this.panY=0;
   ensureSprites(null,this.terrainType,false);
  }
 
+ setGraphicsQuality(level){this.quality=['low','high'].includes(level)?level:'medium';}
  get spritesReady(){return SPRITE_STATE.total>0&&SPRITE_STATE.loaded>=SPRITE_STATE.total;}
  get loadedSpriteCount(){return SPRITE_STATE.loaded;}
 
@@ -232,7 +234,7 @@ export class BannerRenderer{
  ground(b,x,y){return bannerUnproject(this.viewport(b),x,y);}
 
  resize(){
-  const dpr=Math.min(globalThis.devicePixelRatio||1,2);
+  const dpr=Math.min(globalThis.devicePixelRatio||1,this.quality==='low'?1:this.quality==='high'?2:1.5);
   const w=this.canvas.clientWidth||this.canvas.width||960,h=this.canvas.clientHeight||this.canvas.height||620;
   if(this.canvas.width!==Math.round(w*dpr)||this.canvas.height!==Math.round(h*dpr)){
    this.canvas.width=Math.round(w*dpr);
@@ -246,6 +248,7 @@ export class BannerRenderer{
  renderBattle(b){
   const {w,h,c}=this.resize();if(!c)return;
   const v=this.viewport(b),P=(x,z,y=0)=>bannerProject(v,x,z,y),home=v.home,selected=b.selectedGroup?.(),t=b.elapsed||0;
+  const reduced=globalThis.document?.documentElement?.dataset?.motion==='reduce'||globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
   const kind=String(this.terrainType||'plains').toLowerCase();
   const theme=TERRAIN_THEMES[kind]||TERRAIN_THEMES.plains;
 
@@ -256,9 +259,10 @@ export class BannerRenderer{
 
   const arenaImg=SPRITE_STATE.images.get('arena:'+arenaKeyFor(kind,!!b.siege));
   if(arenaImg&&arenaImg.width&&arenaImg.height){
-   const sc=Math.max(w/arenaImg.width,h/arenaImg.height);
+   const sc=Math.max(w/arenaImg.width,h/arenaImg.height)*v.zoom;
    const dw=arenaImg.width*sc,dh=arenaImg.height*sc;
-   c.drawImage(arenaImg,(w-dw)/2,(h-dh)/2,dw,dh);
+   // Scale about the same ground origin as the regiments.
+   c.drawImage(arenaImg,v.cx-dw/2,v.cy+(h/2-v.cy+this.panY)*v.zoom-dh/2,dw,dh);
   }else{
    // Procedural ridge & road fallback for headless tests / pre-image load frame
    c.save();
@@ -407,7 +411,7 @@ export class BannerRenderer{
   for(const {g,sx,sy} of drawList){
    const isSel=b.isSelected?b.isSelected(g):(g===selected);
    if(!isSel||g.routed)continue;
-   const focusId=g.focusTargetId||g.targetId;
+   const focusId=g.fieldOrder==='move'?null:g.focusTargetId||g.targetId;
    if(b.deployment||g.reserve||(!focusId&&['brace','hold'].includes(g.fieldOrder)))continue;
    const targetUnit=focusId?live.find(u=>u.id===focusId&&u.life>0&&!u.routed):null;
    const destX=targetUnit?targetUnit.x:g.targetX;
@@ -452,7 +456,9 @@ export class BannerRenderer{
 
   for(const {g} of drawList){
    const mounted=['cavalry','horsebow','elephants'].includes(unitSheetKey(g));
-   const n=g.routed?2:clamp(Math.ceil((g.troops||g.troopCount||30)/(mounted?15:8)),mounted?2:4,mounted?5:12);
+   const far=this.quality==='low'||v.s<5;
+   const limit=mounted?(far?4:7):(far?7:this.quality==='high'?18:12);
+   const n=g.routed?2:clamp(Math.ceil((g.troops||g.troopCount||30)/(mounted?15:8)),mounted?2:4,limit);
    const offs=soldierOffsets(g,n),row=unitFacingRow(g,home);
    const {img,meta,key:sheetKey}=resolveUnitSprite(g,SPRITE_STATE.manifest);
    const cmd=resolveCommanderSprite(g,SPRITE_STATE.manifest);
@@ -592,7 +598,7 @@ export class BannerRenderer{
 
    c.save();
    if(s.g.routed)c.globalAlpha=.45;
-   else if((s.g.hitFlash||0)>0)c.filter='brightness(1.45)';
+   else if(!reduced&&this.quality!=='low'&&(s.g.hitFlash||0)>0)c.filter='brightness(1.45)';
    c.translate(s.px,s.py);
    if(s.img&&s.meta){
     c.imageSmoothingEnabled=true;
@@ -614,11 +620,20 @@ export class BannerRenderer{
     c.restore();
    }
    if(s.isCmd){
-    // Heraldic standard pole & colored team pennon
-    c.fillStyle='#241e18';
-    c.fillRect(s.px-1,s.py-28*spriteScale,2,26*spriteScale);
-    c.fillStyle=sideTint;
-    c.beginPath();c.moveTo(s.px+1,s.py-28*spriteScale);c.lineTo(s.px+14*spriteScale,s.py-24*spriteScale);c.lineTo(s.px+1,s.py-20*spriteScale);c.closePath();c.fill();c.strokeStyle="#271d12";c.lineWidth=1;c.stroke();
+    // A split tail and a triangular pennon stay distinct without color.
+    const friendly=s.g.side==='attacker',drop=reduced?0:Math.sin(t*4+s.g.x*.16)*1.7;
+    c.save();c.translate(s.px,s.py);c.scale(spriteScale,spriteScale);
+    c.fillStyle='#382616';c.fillRect(-1,-43,2,42);
+    c.fillStyle='#ffdda0';c.fillRect(-.6,-42,.8,40);
+    c.beginPath();c.moveTo(0,-47);c.lineTo(2.3,-43);c.lineTo(0,-40);c.lineTo(-2.3,-43);c.closePath();c.fill();
+    c.beginPath();c.moveTo(1,-41);
+    if(friendly){c.quadraticCurveTo(9,-44,21,-40+drop);c.lineTo(15,-34+drop);c.lineTo(21,-27+drop)}
+    else c.lineTo(22,-34+drop);
+    c.quadraticCurveTo(8,-29,1,-27);c.closePath();
+    c.fillStyle=friendly?'#144b74':'#922932';c.strokeStyle='#261b15';c.lineWidth=2.3;c.stroke();c.fill();
+    c.lineWidth=.9;c.strokeStyle='#ffe6a6';c.stroke();c.fillStyle='#ffedb1';
+    c.beginPath();c.moveTo(7,-39);c.lineTo(10,-35);c.lineTo(7,-31);c.lineTo(4,-35);c.closePath();c.fill();
+    c.restore();
    }
   }
 

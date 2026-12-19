@@ -431,7 +431,7 @@ export function stepCardBattle(state,dt,terrainInfo=null){
   }
   const fieldOrder=siegeActive&&g.side===assaultSide&&!g.siegeHold?null:g.fieldOrder;
   const focus=(!siegeActive||g.side!==assaultSide)&&enemies.find(enemy=>enemy.id===g.focusTargetId);
-  const e=rangedEnemy||focus||contact||(old&&oldScore<=bestScore+4?old:best);
+  const e=rangedEnemy||(g.attackMove&&contact?contact:focus)||contact||(old&&oldScore<=bestScore+4?old:best);
   if(!e)continue;
   g.cardTargetId=e.id;
   targetLoad.set(e.id,(targetLoad.get(e.id)||0)+soldiers(g));
@@ -461,9 +461,11 @@ export function stepCardBattle(state,dt,terrainInfo=null){
    if(next){
     g.anchorX=g.moveX=next[0];g.anchorZ=g.moveZ=next[1];
     g.attackMove=!!g.waypointModes?.shift();
+    if(!g.attackMove)g.focusTargetId=g.focusTarget=null;
    }else{
     g.fieldOrder=g.order=g.manualOrder||fieldOrder==='fallback'?'hold':'advance';
     g.attackMove=false;
+    g.focusTargetId=g.focusTarget=null;
    }
   }
   g.targetX=anchored?g.moveX:target.x;g.targetZ=anchored?g.moveZ:target.z;g.phase=(g.phase||0)+dt*(role==='mounted'?10:5);
