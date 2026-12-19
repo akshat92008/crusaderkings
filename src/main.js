@@ -38,7 +38,7 @@ import {campaignOutliner,renderCampaignOutliner,renderPinButton,toggleCampaignPi
 import {characterLink,contextualButton,realmWarContext,sectionLink} from './campaign-context.js';
 import {marriageCandidates,currentPartitionEvent,resolvePartitionEvent,currentSuccessionWarEvent,resolveSuccessionWarEvent} from './dynastic-politics.js';
 import {freshBattleCanvas} from './battle-lifecycle.js';
-import {SAVE_KEY,MAX_SAVE_BYTES,validatePortableSave,saveFilename,persistCampaign} from './portable-save.js';
+import {MAX_SAVE_BYTES,validatePortableSave,saveFilename} from './portable-save.js';
 import {MANUAL_SLOTS,saveCampaignDurable,loadCampaignDurable,listSaveSlots,readBestLocalSave,saveModPacksDurable,loadModPacksDurable} from './mobile-storage.js';
 import {exportModTemplate,applyModPack,removeModPack} from './mod-loader.js';
 import {renderModStudio} from './mod-ui.js';
@@ -131,11 +131,30 @@ const player=()=>game?.factions[game.player];
 const displayProvince=p=>p.name.replace(' Province ',' March ');
 function message(msg){const t=el('toast');t.textContent=msg;t.classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('visible'),3400);}
 function clickResult(r){if(!r?.ok){message(r?.msg||'Action unavailable');browserCampaignAudio.playSfx('alert');}else{message(r.msg);browserCampaignAudio.playSfx('seal');render();save(false);}}
-function loadRaw(raw,portable=false){el('hometown-screen').hidden=true;pageHistory.reset();characterId=null;tab='realm';deferredModalEvents.clear();closeEventModal();if(portable)validatePortableSave(raw);const next=worldForSave(raw,legacyWorld,atlasV2,atlasV3,atlasV4,atlasWorld),restored=restoreGame(raw,next);if(!playable(restored.player)||(demo&&restored.year>1480))throw Error('This save requires the full campaign.');repairWorldStateIntegrity(restored,next);if(portable){saveCampaignDurable(snapshot(restored),{storage:localStorage}).catch(()=>{});try{persistCampaign(localStorage,snapshot(restored));}catch{message('Saved in durable browser storage.');}}clearInterval(speedInterval);speedInterval=null;el('auto-time').textContent='▶';cancelMarch();setDrawer(null);useWorld(next);game=restored;el('start-screen').hidden=true;document.body.classList.add('in-campaign');document.body.classList.remove('in-battle');document.body.dataset.state='playing';selected=capitalDistrict(world,game.player,game.provinces)?.id||null;map.setGame(game);map.select(selected);map.focus(...(staticById[selected]?.centroid||player().capital),3);render();onboarding?.render();syncAudioState();if(!openIncomingBattle())message('Saved campaign restored.');}
+function loadRaw(raw,portable=false){el('hometown-screen').hidden=true;pageHistory.reset();characterId=null;tab='realm';deferredModalEvents.clear();closeEventModal();if(portable)validatePortableSave(raw);const next=worldForSave(raw,legacyWorld,atlasV2,atlasV3,atlasV4,atlasWorld),restored=restoreGame(raw,next);if(!playable(restored.player)||(demo&&restored.year>1480))throw Error('This save requires the full campaign.');repairWorldStateIntegrity(restored,next);if(portable)saveCampaignDurable(snapshot(restored)).then(result=>{if(!result.ok)message('Imported in memory only. Browser storage is unavailable. Keep your backup file.');}).catch(()=>message('Import opened but could not be saved. Keep your backup file.'));clearInterval(speedInterval);speedInterval=null;el('auto-time').textContent='▶';cancelMarch();setDrawer(null);useWorld(next);game=restored;el('start-screen').hidden=true;document.body.classList.add('in-campaign');document.body.classList.remove('in-battle');document.body.dataset.state='playing';selected=capitalDistrict(world,game.player,game.provinces)?.id||null;map.setGame(game);map.select(selected);map.focus(...(staticById[selected]?.centroid||player().capital),3);render();onboarding?.render();syncAudioState();if(!openIncomingBattle())message('Saved campaign restored.');}
 let saveSlotsCache=[];
 function refreshSaveSlots(){listSaveSlots().then(slots=>{saveSlotsCache=slots;if(game&&tab==='realm'&&!el('management-panel').hidden)renderTab();}).catch(()=>{});}
-function load(slot='autosave'){loadCampaignDurable({slot,storage:localStorage}).then(res=>{if(res?.raw){loadRaw(res.raw);if(res.recovered)message('Primary save damaged — restored latest backup cleanly.');return;}if(slot==='autosave'){const local=readBestLocalSave(localStorage);if(local){loadRaw(local);return;}}message('No saved campaign found in '+slot+'.');}).catch(e=>message('Unable to load save: '+e.message));}
-function save(notify=true,slot='autosave'){if(!game||battle)return false;let raw;try{raw=snapshot(game);}catch(e){if(notify!==false)message('Save serialization failed: '+e.message);return false;}let localSyncOk=false;if(slot==='autosave'){try{persistCampaign(localStorage,raw);localSyncOk=true;}catch{localSyncOk=false;}}saveCampaignDurable(raw,{slot,storage:localStorage}).then(res=>{refreshSaveSlots();if(res.ok){if(notify!==false)message('Campaign saved to '+(slot==='autosave'?'browser':'slot '+slot)+(res.idb?' (IndexedDB)':res.local?' (Local)':'')+'.');}else if(localSyncOk){if(notify!==false)message('Campaign saved to local browser storage.');}else{message('Save failed: browser storage unavailable. Export a .json backup!');}}).catch(err=>{if(localSyncOk){if(notify!==false)message('Campaign saved to local browser storage.');}else message('Save failed: '+(err?.message||'storage error'));});return true;}
+function load(slot='autosave'){loadCampaignDurable({slot}).then(res=>{if(res?.raw){loadRaw(res.raw);if(res.recovered)message('Primary save damaged — restored latest backup cleanly.');return;}if(slot==='autosave'){const local=readBestLocalSave();if(local){loadRaw(local);return;}}message('No saved campaign found in '+slot+'.');}).catch(e=>message('Unable to load save: '+e.message));}
+function save(notify=true,slot='autosave'){
+ if(!game||battle)return false;
+ let raw;
+ try{raw=snapshot(game);}
+ catch(e){message('Save serialization failed: '+e.message);return false;}
+ // The storage layer writes the local fallback synchronously before queuing
+ // IndexedDB. Writing it twice can repeat expensive quota recovery work.
+ saveCampaignDurable(raw,{slot}).then(result=>{
+  if(!result.ok){
+   message('Save failed. Export a JSON backup before closing the game.');
+   return;
+  }
+  refreshSaveSlots();
+  if(notify!==false){
+   const target=slot==='autosave'?'browser':'slot '+slot;
+   message('Campaign saved to '+target+(result.idb?' (IndexedDB).':' (Local).'));
+  }
+ }).catch(err=>message('Save failed: '+(err?.message||'storage error')));
+ return true;
+}
 const activeObjectUrls=new Set();
 function revokeObjectUrls(){for(const u of activeObjectUrls){try{URL.revokeObjectURL(u);}catch{}}activeObjectUrls.clear();}
 function exportSave(){if(!game||battle)return;const blob=new Blob([snapshot(game)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');activeObjectUrls.add(url);a.href=url;a.download=saveFilename(game);document.body.append(a);a.click();a.remove();setTimeout(()=>{if(activeObjectUrls.delete(url))try{URL.revokeObjectURL(url);}catch{}},1000);message('Campaign backup exported.');}
@@ -862,8 +881,8 @@ function filterStartRealms(preferred=el('start-faction').value){const list=searc
 el('featured-starts')?.addEventListener('click',e=>{const b=e.target.closest('[data-pick-realm]');if(!b)return;el('realm-search').value='';filterStartRealms(b.dataset.pickRealm);});
 el('realm-search').addEventListener('input',()=>filterStartRealms());el('start-faction').addEventListener('change',renderStartFaction);filterStartRealms('vijayanagara');
 el('start-new').addEventListener('click',()=>{if(atlasWorld.factions.some(f=>f.id===el('start-faction').value))start(el('start-faction').value);});
-try{if(readBestLocalSave(localStorage))el('load-existing').hidden=false;}catch{}
-loadCampaignDurable({storage:localStorage}).then(res=>{if(res?.raw&&el('load-existing'))el('load-existing').hidden=false;}).catch(()=>{});
+try{if(readBestLocalSave())el('load-existing').hidden=false;}catch{}
+loadCampaignDurable().then(res=>{if(res?.raw&&el('load-existing'))el('load-existing').hidden=false;}).catch(()=>{});
 el('mobile-thumb-bar')?.addEventListener('click',e=>{const b=e.target.closest('[data-thumb-nav]');if(!b||!game||battle)return;const nav=b.dataset.thumbNav;if(nav==='map')setDrawer(null);else if(nav==='dispatch')navigateTab('realm');else if(nav==='court')navigateTab('court');else if(nav==='diplomacy')navigateTab('diplomacy');else if(nav==='search')navigateTab('search');});
 if(typeof navigator!=='undefined'&&'serviceWorker'in navigator&&['http:','https:'].includes(location.protocol)){navigator.serviceWorker.register('./sw.js').catch(()=>{});}
 el('load-existing').addEventListener('click',()=>load('autosave'));

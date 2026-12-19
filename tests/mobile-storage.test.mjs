@@ -183,3 +183,36 @@ test('rapid autosaves preserve the newest local and IndexedDB snapshots in reque
  assert.equal((await loadCampaignDurable({storage,idb})).turn,2);
  assert.equal((await loadCampaignDurable({slot:'autosave-backup',storage,idb})).turn,1);
 });
+
+test('blocked local storage does not hide a valid database save or its backups',async()=>{
+ const idb=fakeIndexedDb();
+ const storage={getItem(){throw Error('blocked')},setItem(){throw Error('quota')}};
+ const raw=JSON.stringify({version:1,turn:1,year:1450,month:1,player:'england',factions:{england:{id:'england',treasury:200,food:50,stability:80,policies:{}}},provinces:{},armies:{}});
+ const result=await saveCampaignDurable(raw,{storage,idb});
+ assert.deepEqual([result.local,result.idb],[false,true]);
+ assert.equal((await loadCampaignDurable({storage,idb})).raw,raw);
+ assert.equal(readBestLocalSave(storage),null);
+});
+
+test('same-length valid JSON damage in a large payload recovers the previous autosave',async()=>{
+ const idb=fakeIndexedDb(), storage=null;
+ const make=turn=>JSON.stringify({version:1,turn,year:1450,month:turn,player:'england',factions:{england:{id:'england',treasury:200,food:50,stability:80,policies:{}}},provinces:{},armies:{},pad:'x'.repeat(50000)});
+ await saveCampaignDurable(make(1),{storage,idb});
+ await saveCampaignDurable(make(2),{storage,idb});
+ await new Promise(resolve=>{
+  const request=idb.open();
+  request.onsuccess=()=>{
+   const tx=request.result.transaction('saves','readwrite');
+   const store=tx.objectStore('saves'), get=store.get('slot:autosave');
+   get.onsuccess=()=>{
+    const record=get.result;
+    record.raw=record.raw.slice(0,1001)+'y'+record.raw.slice(1002);
+    store.put(record,'slot:autosave');
+   };
+   tx.oncomplete=resolve;
+  };
+ });
+ const recovered=await loadCampaignDurable({storage,idb});
+ assert.equal(recovered.raw,make(1));
+ assert.equal(recovered.recovered,true);
+});

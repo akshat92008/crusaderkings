@@ -7,17 +7,28 @@ export const STORE_SAVES = 'saves';
 export const STORE_MODS = 'mods';
 export const MANUAL_SLOTS = ['slot-1', 'slot-2', 'slot-3'];
 
-function hashSave(str) {
+function browserStorage(name) {
+ try { return globalThis[name]; } catch { return null; }
+}
+
+function localRecord(storage,key) {
+ try { return inspectSave(storage?.getItem(key)); } catch { return null; }
+}
+
+// Older records sampled the string. New records cover every code unit,
+// including edits that still parse and preserve the original length.
+function hashSave(str, legacy = false) {
  let h = 2166136261;
- for (let i = 0; i < str.length; i += Math.max(1, Math.floor(str.length / 4096))) {
+ const stride = legacy ? Math.max(1, Math.floor(str.length / 4096)) : 1;
+ for (let i = 0; i < str.length; i += stride) {
   h = Math.imul(h ^ str.charCodeAt(i), 16777619);
  }
- return (h >>> 0).toString(16) + ':' + str.length;
+ return (legacy ? '' : 'full:') + (h >>> 0).toString(16) + ':' + str.length;
 }
 
 function inspectSave(raw, expectedHash = null) {
  if (typeof raw !== 'string' || !raw.length) return null;
- if (expectedHash && hashSave(raw) !== expectedHash) return null;
+ if (expectedHash && (typeof expectedHash !== 'string' || hashSave(raw,!expectedHash.startsWith('full:')) !== expectedHash)) return null;
  try {
   const g = validatePortableSave(raw);
   return { raw, turn: g.turn || 0, year: g.year || 1450, month: g.month || 0, player: g.player };
@@ -26,7 +37,7 @@ function inspectSave(raw, expectedHash = null) {
  }
 }
 
-function openDb(idb = globalThis.indexedDB) {
+function openDb(idb = browserStorage('indexedDB')) {
  if (!idb) return Promise.resolve(null);
  return new Promise(resolve => {
   try {
@@ -44,7 +55,7 @@ function openDb(idb = globalThis.indexedDB) {
  });
 }
 
-function idbPut(storeName, key, value, idb = globalThis.indexedDB) {
+function idbPut(storeName, key, value, idb = browserStorage('indexedDB')) {
  return openDb(idb).then(db => {
   if (!db) return false;
   return new Promise(resolve => {
@@ -61,7 +72,7 @@ function idbPut(storeName, key, value, idb = globalThis.indexedDB) {
  });
 }
 
-function idbGet(storeName, key, idb = globalThis.indexedDB) {
+function idbGet(storeName, key, idb = browserStorage('indexedDB')) {
  return openDb(idb).then(db => {
   if (!db) return null;
   return new Promise(resolve => {
@@ -77,7 +88,7 @@ function idbGet(storeName, key, idb = globalThis.indexedDB) {
  });
 }
 
-function idbGetAllKeys(storeName, idb = globalThis.indexedDB) {
+function idbGetAllKeys(storeName, idb = browserStorage('indexedDB')) {
  return openDb(idb).then(db => {
   if (!db) return [];
   return new Promise(resolve => {
@@ -93,10 +104,10 @@ function idbGetAllKeys(storeName, idb = globalThis.indexedDB) {
  });
 }
 
-export function readBestLocalSave(storage = globalThis.localStorage) {
+export function readBestLocalSave(storage = browserStorage('localStorage')) {
  if (!storage) return null;
- const brand = inspectSave(storage.getItem(BRAND_SAVE_KEY));
- const legacy = inspectSave(storage.getItem(SAVE_KEY));
+ const brand = localRecord(storage,BRAND_SAVE_KEY);
+ const legacy = localRecord(storage,SAVE_KEY);
  if (brand && legacy) return legacy.turn > brand.turn ? legacy.raw : brand.raw;
  return (brand || legacy)?.raw || null;
 }
@@ -112,7 +123,7 @@ function queueSaveWrite(idb, operation) {
  return next.finally(() => { if (pendingWrites.get(idb) === next) pendingWrites.delete(idb); });
 }
 
-export async function saveCampaignDurable(raw, { slot = 'autosave', storage = globalThis.localStorage, idb = globalThis.indexedDB } = {}) {
+export async function saveCampaignDurable(raw, { slot = 'autosave', storage = browserStorage('localStorage'), idb = browserStorage('indexedDB') } = {}) {
  const valid = inspectSave(raw);
  if (!valid) return { ok: false, idb: false, local: false, slot, reason: 'invalid' };
  let localOk = false;
@@ -120,8 +131,6 @@ export async function saveCampaignDurable(raw, { slot = 'autosave', storage = gl
  if (storage && slot === 'autosave') {
   try {
    persistCampaign(storage, raw);
-   if (raw.length < 1800000) storage.setItem(BRAND_SAVE_KEY, raw);
-   else storage.removeItem?.(BRAND_SAVE_KEY);
    localOk = true;
   } catch {}
  }
@@ -142,7 +151,7 @@ export async function saveCampaignDurable(raw, { slot = 'autosave', storage = gl
  return {ok:idbOk||localOk,idb:idbOk,local:localOk,slot,bytes:raw.length};
 }
 
-export async function loadCampaignDurable({ slot = 'autosave', storage = globalThis.localStorage, idb = globalThis.indexedDB } = {}) {
+export async function loadCampaignDurable({ slot = 'autosave', storage = browserStorage('localStorage'), idb = browserStorage('indexedDB') } = {}) {
  if (idb && pendingWrites.has(idb)) await pendingWrites.get(idb).catch(() => false);
  const primaryRec = await idbGet(STORE_SAVES, 'slot:' + slot, idb);
  const primaryIdb = primaryRec?.raw ? inspectSave(primaryRec.raw, primaryRec.checksum) : null;
@@ -155,9 +164,9 @@ export async function loadCampaignDurable({ slot = 'autosave', storage = globalT
  if (primaryIdb) candidates.push({ ...primaryIdb, source: 'indexeddb', priority: 3 });
 
  if (storage) {
-  const brand = inspectSave(storage.getItem(BRAND_SAVE_KEY));
+  const brand = localRecord(storage,BRAND_SAVE_KEY);
   if (brand) candidates.push({ ...brand, source: 'sovereign-local', priority: 2 });
-  const legacy = inspectSave(storage.getItem(SAVE_KEY));
+  const legacy = localRecord(storage,SAVE_KEY);
   if (legacy) candidates.push({ ...legacy, source: 'legacy-migrated', priority: 1 });
  }
 
@@ -181,7 +190,7 @@ export async function loadCampaignDurable({ slot = 'autosave', storage = globalT
  return { raw: best.raw, source: best.source, recovered: !!best.recovered, turn: best.turn, slot };
 }
 
-export async function listSaveSlots({ idb = globalThis.indexedDB } = {}) {
+export async function listSaveSlots({ idb = browserStorage('indexedDB') } = {}) {
  const keys = await idbGetAllKeys(STORE_SAVES, idb);
  const slots = [];
  for (const k of keys) {
@@ -202,7 +211,7 @@ export async function listSaveSlots({ idb = globalThis.indexedDB } = {}) {
  return slots.sort((a, b) => a.slot.localeCompare(b.slot));
 }
 
-export async function saveModPacksDurable(packs, { idb = globalThis.indexedDB, storage = globalThis.localStorage } = {}) {
+export async function saveModPacksDurable(packs, { idb = browserStorage('indexedDB'), storage = browserStorage('localStorage') } = {}) {
  const clean = Array.isArray(packs) ? packs : [];
  const ok = await idbPut(STORE_MODS, 'registry', clean, idb);
  if (!ok && storage) {
@@ -211,7 +220,7 @@ export async function saveModPacksDurable(packs, { idb = globalThis.indexedDB, s
  return ok;
 }
 
-export async function loadModPacksDurable({ idb = globalThis.indexedDB, storage = globalThis.localStorage } = {}) {
+export async function loadModPacksDurable({ idb = browserStorage('indexedDB'), storage = browserStorage('localStorage') } = {}) {
  const rec = await idbGet(STORE_MODS, 'registry', idb);
  if (Array.isArray(rec)) return rec;
  if (storage) {
