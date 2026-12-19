@@ -7,9 +7,16 @@ import {findInvasionOptions,planEnemyInvasion,progressEnemyInvasions,resolveInva
 import {controller,occupation} from '../src/campaign-war.js';
 const world=JSON.parse(readFileSync(new URL('../data/world.json',import.meta.url)));
 
-test('15 military traditions and ten functional tactical formations available',()=>{
+test('15 military traditions and fourteen functional tactical formations available',()=>{
  assert.equal(Object.keys(DOCTRINES).length,15);
- assert.equal(Object.keys(FORMATIONS).length,10);
+ assert.deepEqual(Object.keys(FORMATIONS).sort(),[
+  'shield_wall','pike_square','cavalry_wedge','skirmish','volley_line',
+  'longbow_line','encirclement','elephant_push','flank','ambush',
+  'line','column','deep','loose'
+ ].sort());
+ for(const form of Object.values(FORMATIONS)){
+  for(const key of ['damage','defense','speed','range'])assert.ok(form[key]>0);
+ }
  assert.equal(world.factions.length,44);
  for(const f of world.factions){const d=militaryDoctrine(f);
   assert.ok(d.unique.length>3);
