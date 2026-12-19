@@ -1,0 +1,36 @@
+name: Royal Atlas desktop playthrough
+on:
+  push:
+    branches: [feature/royal-atlas-field-command-48d2de3]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  desktop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Tactical regression tests
+        run: node --test tests/atlas-orders.test.mjs tests/simple-card-battle.test.mjs tests/field-tactics.test.mjs tests/battle-overhaul.test.mjs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Compare source build and review build
+        run: |
+          git fetch --depth=1 origin 48d2de3d7aa6306259ee9cb3deee9488d7fd0866
+          git worktree add --detach ../baseline FETCH_HEAD
+          python scripts/atlas_visual_qa.py ../baseline before || echo "::warning::Baseline playthrough encountered an error"
+          python scripts/atlas_visual_qa.py . after
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: royal-atlas-browser-frames
+          path: verification/atlas/
+          retention-days: 7
