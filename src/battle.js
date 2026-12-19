@@ -188,6 +188,7 @@ export class BattleGame {
     this.battleSpeed = 1;
     this.rallyCooldowns = {};
     this.fieldSeed = 1450;
+    this.battleSeed = ((game?.campaignSeed??1450) ^ Math.imul(game?.turn??0,31) ^ (descriptor.fieldRevision??0))>>>0;
     this.effects = [];
     ensureTacticalStats(this);
     this.camera = { yaw: 0.25, distance: 56, target: [0, 0.5, 4], eye: [0, 32, 54] };
@@ -1619,6 +1620,7 @@ export class BattleGame {
       reason: this.finishReason || null,
       seconds: Math.round(this.elapsed),
       tacticalStats,
+      tacticalBySide:this.tacticalBySide,
       summaryReasons,
       lifecycle: 'Applied'
     });

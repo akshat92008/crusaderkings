@@ -2,6 +2,13 @@ import {siegeTarget,siegeDamage,siegeBreached,siegeCorridorBreached} from './mil
 // Banner Lines: deterministic, renderer-independent card battles.
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+function recordStrike(state,side,key){
+ const total=state.tacticalStats??={};
+ const sides=state.tacticalBySide??={attacker:{},defender:{}};
+ const ledger=sides[side]??={};
+ total[key]=(total[key]||0)+1;
+ ledger[key]=(ledger[key]||0)+1;
+}
 const byId=(a,b)=>String(a.id).localeCompare(String(b.id));
 export const CARD_BATTLE_LIMIT=100;
 export const BATTLE_PRESETS=[
@@ -153,6 +160,7 @@ export function coordinateCardBattleAI(state,opts={}){
    g.rallyBuffTimer=8;
    rallied++;sx+=g.x;sz+=g.z;
   }
+  recordStrike(state,side,'ralliesUsed');
   state.rallyCooldowns[side]=now+25;
   if(rallied>0){
    state.effects??=[];
@@ -496,7 +504,15 @@ export function stepCardBattle(state,dt,terrainInfo=null){
   const defBraced=e.fieldOrder==='brace';
   const defMult=(defForm==='shield_wall'&&role==='ranged'?.78:defBraced&&role==='ranged'?.84:1)*((defForm==='skirmish'||defForm==='loose')&&role==='ranged'?.75:1)*(defForm==='ambush'&&enemyTerrain?.inForestCover?.84:1)*(defBraced&&role!=='ranged'?.88:1);
   const moraleMult=(chargeReady?1.45:1)*(rear?1.55:flanking?1.3:1)*(defForm==='shield_wall'||defForm==='deep'||defBraced?.82:1);
-  if(chargeReady)g.chargeSpent=true;
+  if(chargeReady){
+   g.chargeSpent=true;
+   if(role==='mounted')recordStrike(state,g.side,'cavalryCharges');
+  }
+  if(flanking)recordStrike(state,g.side,'flankStrikes');
+  if(role==='ranged'){
+   recordStrike(state,g.side,'volleyHits');
+   if(highGround>1)recordStrike(state,g.side,'highGroundShots');
+  }
   if(flanking)g.statusFlags.push(rear?'REAR':'FLANK');
   const moraleSwing=0.88+0.24*clamp((g.morale??75)/100,0.2,1);
   let battleVar=1;
@@ -509,6 +525,7 @@ export function stepCardBattle(state,dt,terrainInfo=null){
   const prev=hits.get(e)||{loss:0,morale:0};
   hits.set(e,{loss:prev.loss+loss,morale:prev.morale+loss*moraleMult});
   if((defForm==='pike_square'||defBraced)&&role==='mounted'){
+   recordStrike(state,e.side,'bracedCounters');
    const selfPrev=hits.get(g)||{loss:0,morale:0};
    hits.set(g,{loss:selfPrev.loss+loss*.16,morale:selfPrev.morale+loss*.24});
   }

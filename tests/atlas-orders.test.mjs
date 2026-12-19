@@ -118,3 +118,28 @@ test('Outliner includes local besieged districts, owned projects and player plot
  assert.equal(o.count,3);assert.equal(o.sieges[0].name,'Paris');
  assert.equal(o.works.length,1);assert.equal(o.plots.length,1);
 });
+import {battleRoster} from '../src/battle-presentation.js';
+import {applyFieldForceLosses} from '../src/field-forces.js';
+import {validateFieldResult} from '../src/simulation.js';
+test('A copied deployment report cannot be replayed after the campaign revision advances',()=>{
+ const g=JSON.parse(JSON.stringify({turn:5,fieldRevision:3}));
+ const battle={type:'battle',campaignTurn:5,fieldRevision:2};
+ const result={fieldBattle:true,victory:false,attackerRemaining:1,enemyRemaining:1};
+ assert.equal(validateFieldResult(g,battle,result).ok,false);
+});
+test('A field roster transfers survivor-weighted morale without creating troops',()=>{
+ const a=unit('a'),b=unit('b');
+ a.morale=80;b.morale=20;b.life=50;
+ const report=battleRoster([a,b],'attacker');
+ assert.equal(report.morale,60);
+ const armies=[{id:'first',infantry:240,archers:0,cavalry:0,morale:80}];
+ applyFieldForceLosses(armies,{fieldBattle:true,roster:{attacker:report}},'attacker',0);
+ assert.equal(armies[0].infantry,180);assert.equal(armies[0].morale,70);
+});
+test('The field record counts actual volleys once, for the firing side',()=>{
+ const {battle,a,b,enemy}=fixture();
+ b.reserve=true;a.type='archers';a.range=18;enemy.x=0;enemy.z=-10;
+ stepField(battle,1/30);stepField(battle,1/30);
+ assert.equal(battle.tacticalStats.volleyHits,1);
+ assert.equal(battle.tacticalBySide.attacker.volleyHits,1);
+});

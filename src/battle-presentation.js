@@ -243,11 +243,13 @@ export function battleRoster(groups, side, field = true) {
   let total = 0;
   let surviving = 0;
   let routed = 0;
+  let moraleWeight=0;
   for (const g of groups.filter(g => g.side === side)) {
     const initial = Math.max(0, g.troopCount || 0);
     const remaining = initial * cap((g.life || 0) / Math.max(1, g.initialLife || 100), 0, 1) * (g.routed ? (field ? 0.65 : 0) : 1);
     total += initial;
     surviving += remaining;
+    moraleWeight+=remaining*cap(g.morale??75,0,100);
     if (g.routed) routed += remaining;
     const t = byType[g.type];
     if (t) {
@@ -256,7 +258,7 @@ export function battleRoster(groups, side, field = true) {
       if (g.routed) t.routed += remaining;
     }
   }
-  return { initial: Math.round(total), surviving: Math.round(surviving), losses: Math.round(total) - Math.round(surviving), routed: Math.round(routed), fraction: cap(surviving / Math.max(1, total), 0, 1), byType };
+  return { morale: Math.round(moraleWeight/Math.max(1,surviving)), initial: Math.round(total), surviving: Math.round(surviving), losses: Math.round(total) - Math.round(surviving), routed: Math.round(routed), fraction: cap(surviving / Math.max(1, total), 0, 1), byType };
 }
 
 export function battleImpactParticles(effect, terrain = null) {

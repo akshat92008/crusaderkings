@@ -14,7 +14,7 @@ import {inflictCharacterCondition} from './living-systems.js';
 import {realmTradeRouteIncome} from './trade-routes.js';
 import {buildMonthlyLedger,softCapTaxMultiplier} from './economy-ledger.js';
 import {borderBattleOutcome,proportionalLoss,campaignGarrison} from './border-battle.js';
-import {participatingArmies,applyFieldForceLosses} from './field-forces.js';
+import {aggregateForce,participatingArmies,applyFieldForceLosses} from './field-forces.js';
 import {capitalDistrict} from './historical-world.js';
 import {nonAggression,mayEnterWithAccess,fieldContingentsAt,hasHostageBar,addDiplomaticThreat} from './diplomacy-systems.js';
 import {campaignWorld} from './independence-systems.js';
@@ -355,13 +355,13 @@ export function startMarch(g,world,fromId,toId){
  const zoc=fortZocDefenseBonus(g,world,g.player,toId);
  const coalBonus=coalitionDefenseBonus(g,opponent,g.player);
  const garrison=Math.round(campaignGarrison(target)*hometownModifiers(g,opponent).defense*zoc.multiplier*(1+coalBonus))+defenseSupport(g,opponent,g.player);
- return {ok:true,type:'battle',campaignTurn:g.turn,attacker:army.id,playerArmies:[...forces,...allies].map(a=>a.id),attackTroops:total+alliedTroops,alliedTroops,defendingArmy:defenders[0]?.id||null,enemyArmy:defenders[0]?.id||null,enemyArmies:defenders.map(a=>a.id),defenseTroops,defenseGarrison:garrison,zocScreened:zoc.screened,from:fromId,to:toId,enemy:opponent};
+ return {ok:true,type:'battle',campaignTurn:g.turn,fieldRevision:g.fieldRevision??0,attacker:army.id,playerArmies:[...forces,...allies].map(a=>a.id),attackTroops:total+alliedTroops,alliedTroops,defendingArmy:defenders[0]?.id||null,enemyArmy:defenders[0]?.id||null,enemyArmies:defenders.map(a=>a.id),defenseTroops,defenseGarrison:garrison,zocScreened:zoc.screened,from:fromId,to:toId,enemy:opponent};
 }
 // A live field result is tied to the deployment that created it. Legacy
 // non-field callers retain their existing behavior for old campaign fixtures.
 export function validateFieldResult(g,battle,result,world=null){
  const no=msg=>({ok:false,msg});
- if(!battle||battle.resolved||battle.campaignTurn!==g.turn)return no('This battle report is expired or already applied.');
+ if(!battle||battle.resolved||battle.campaignTurn!==g.turn||(battle.fieldRevision??0)!==(g.fieldRevision??0))return no('This battle report is expired or already applied.');
  if(typeof result?.victory!=='boolean'||![result.attackerRemaining,result.enemyRemaining].every(n=>Number.isFinite(n)&&n>=0&&n<=1))return no('Invalid field battle result.');
  const army=g.armies[battle.attacker];
  if(!army||army.owner!==g.player||army.contingent||embarked(g,army.id)||armySize(army)<1||army.province!==battle.from)return no('The attacking army is no longer deployed.');
@@ -380,17 +380,30 @@ export function validateFieldResult(g,battle,result,world=null){
 export function concludeBattle(g,battle,result,world=null){
  if(battle?.resolved)return {ok:false,msg:'This battle result has already been applied.'};
  if(!result||typeof result.victory!=='boolean')return {ok:false,msg:'Invalid battle result.'};
+ if(battle?.fieldRevision!=null&&battle.fieldRevision!==(g.fieldRevision??0))return {ok:false,msg:'The deployment has already been settled.'};
  if(result?.fieldBattle&&battle?.type==='battle'){const valid=validateFieldResult(g,battle,result,world);if(!valid.ok)return valid;}
  const src=g.armies[battle?.attacker];if(!src||!g.provinces[battle?.to])return {ok:false,msg:'The battle no longer exists.'};
  battle.resolved=true;
+ if(battle.type==='battle')g.fieldRevision=(g.fieldRevision??0)+1;
  const dst=g.provinces[battle.to];const was=controller(g,battle.to),war=activeWar(g,g.player,was);
 
  const ratio=clamp(result.attackerRemaining??0,0,1),forces=result.fieldBattle?participatingArmies(g,battle.playerArmies||[src.id],g.player,battle.from||src.province,was):[src];
+ // Snapshot the participating lines before any loss, movement or capture.
+ const field=result.fieldBattle&&Array.isArray(battle.enemyArmies),defenders=field?participatingArmies(g,battle.enemyArmies,was,battle.to,g.player):[];
+ const provMeta=world?.provinces?.find(p=>p.id===battle.to);
+ const garrison=startingTroops(g.factions[was]||{id:was},battle.defenseGarrison??0);
+ const contract=createBattleContract(g,{
+  attackerRealm:g.player,defenderRealm:was,provinceId:battle.to,
+  attackerArmy:aggregateForce(forces),
+  defenderArmy:field?aggregateForce(defenders,garrison):g.armies[battle.defendingArmy]||garrison,
+  terrain:provMeta?.terrain||dst.terrain||'plains',weather:result.weather||'clear',
+  attackerFormation:result.attackerFormation||'balanced',
+  defenderFormation:result.defenderFormation||'balanced'
+ });
  const oldsize=forces.reduce((n,a)=>n+armySize(a),0);applyFortDamage(g,battle.to,result);
  if(result.siegeMode||result.fortDamage||result.siegeBreached)applyCapitalSiegeDamage(g,world,battle.to,result);
  applyFieldForceLosses(forces,result,'attacker',ratio);
  for(const a of forces){onArmyMarch(g,a);syncRegiments(g,a);}
- const field=result.fieldBattle&&Array.isArray(battle.enemyArmies),defenders=field?participatingArmies(g,battle.enemyArmies,was,battle.to,g.player):[];
  const enemyStartSize=defenders.reduce((n,a)=>n+armySize(a),0)||(battle.defenseTroops||0);
  applyFieldForceLosses(defenders,result,'defender',clamp(result.enemyRemaining??.5,0,1));
  for(const a of defenders)syncRegiments(g,a);
@@ -443,22 +456,12 @@ export function concludeBattle(g,battle,result,world=null){
   g.factions[g.player].prestige=Math.max(0,g.factions[g.player].prestige-5);
   makeLog(g,`Defeat at ${battle.to}. Your army fell back with ${forces.reduce((n,a)=>n+armySize(a),0)} survivors.`);
  }
- const provMeta=world?.provinces?.find(p=>p.id===battle.to);
  const attCasualties=Math.max(0,oldsize-forces.reduce((n,a)=>n+armySize(a),0));
- const defCasualties=Math.max(0,enemyStartSize-defenders.reduce((n,a)=>n+armySize(a),0));
+ const fieldLosses=Math.max(0,enemyStartSize-defenders.reduce((n,a)=>n+armySize(a),0));
+ const defCasualties=field&&Number.isFinite(result.roster?.defender?.losses)?
+  clamp(Math.round(result.roster.defender.losses),0,enemyStartSize+(battle.defenseGarrison||0)):fieldLosses;
  recordDeccanBattle(g,was,battle.to,result.victory,attCasualties);
  recordChapterBattle(g,was,battle.to,result.victory,attCasualties);
- const contract=createBattleContract(g,{
-  attackerRealm:g.player,
-  defenderRealm:was,
-  provinceId:battle.to,
-  attackerArmy:src,
-  defenderArmy:defenders[0]||{infantry:Math.round((battle.defenseGarrison||60)*0.7),archers:Math.round((battle.defenseGarrison||60)*0.2),cavalry:Math.round((battle.defenseGarrison||60)*0.1),morale:75},
-  terrain:provMeta?.terrain||dst.terrain||'plains',
-  weather:result.weather||'clear',
-  attackerFormation:result.attackerFormation||'balanced',
-  defenderFormation:result.defenderFormation||'balanced'
- });
  const simReport=resolveContractBattle(contract,(g.seed||1450)+(g.turn||0)*31);
  applyBattleContractConsequences(g,contract,{
   ...simReport,

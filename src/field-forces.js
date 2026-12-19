@@ -53,6 +53,13 @@ export function applyFieldLosses(army, result, side, fallback) {
 // change how many soldiers survive.
 export function applyFieldForceLosses(armies, result, side, fallback) {
   const byType = result.fieldBattle && result.roster?.[side]?.byType;
+  const morale=result.roster?.[side]?.morale;
+  if(result.fieldBattle&&Number.isFinite(morale)){
+    for(const army of armies){
+      const prior=Number.isFinite(army.morale)?army.morale:75;
+      army.morale=Math.min(100,Math.max(0,Math.round((prior+morale)/2)));
+    }
+  }
   for (const type of TROOP_TYPES) {
     const units = armies.map((army, index) => ({ army, index, count: Math.max(0, army[type] || 0) }));
     const total = units.reduce((sum, unit) => sum + unit.count, 0);
