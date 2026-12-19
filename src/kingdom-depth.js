@@ -69,8 +69,47 @@ const provinces=(g,id)=>Object.values(g.provinces).filter(p=>p.owner===id);
 const armies=(g,id)=>Object.values(g.armies).filter(a=>a.owner===id);
 const size=a=>a?Math.max(0,a.infantry+a.archers+a.cavalry):0;
 const getRelation=(g,a,b)=>g.factions[a]?.relations?.[b]||0;
+// Historical monarchs reigning in January 1450 (ages adjusted where engine requires adult >=18).
+export const HISTORICAL_RULERS_1450=Object.freeze({
+ vijayanagara:{dynasty:'Sangama Dynasty',ruler:{name:'Mallikarjuna Raya',age:30,stewardship:3,martial:3,diplomacy:4},heir:{name:'Virupaksha Raya II',age:12}},
+ ming:{dynasty:'House of Zhu',ruler:{name:'Zhu Qiyu (Jingtai)',age:22,stewardship:4,martial:3,diplomacy:4},heir:{name:'Zhu Jianji',age:2}},
+ ottomans:{dynasty:'House of Osman',ruler:{name:'Murad II',age:46,stewardship:4,martial:5,diplomacy:4},heir:{name:'Mehmed II',age:18}},
+ france:{dynasty:'House of Valois',ruler:{name:'Charles VII',age:47,stewardship:4,martial:4,diplomacy:4},heir:{name:'Louis the Dauphin',age:26}},
+ england:{dynasty:'House of Lancaster',ruler:{name:'Henry VI',age:28,stewardship:2,martial:1,diplomacy:3},heir:{name:'Edward of Lancaster',age:6}},
+ burgundy:{dynasty:'Valois-Burgundy',ruler:{name:'Philip the Good',age:53,stewardship:5,martial:3,diplomacy:5},heir:{name:'Charles the Bold',age:16}},
+ castile:{dynasty:'House of Trastámara',ruler:{name:'Juan II',age:44,stewardship:2,martial:2,diplomacy:3},heir:{name:'Enrique IV',age:25}},
+ aragon:{dynasty:'House of Trastámara',ruler:{name:'Alfonso V',age:54,stewardship:4,martial:4,diplomacy:5},heir:{name:'Juan of Navarre',age:35}},
+ portugal:{dynasty:'House of Aviz',ruler:{name:'Afonso V',age:18,stewardship:3,martial:4,diplomacy:3},heir:{name:'Fernando of Viseu',age:1}},
+ scotland:{dynasty:'House of Stewart',ruler:{name:'James II',age:19,stewardship:3,martial:4,diplomacy:3},heir:{name:'Alexander Stewart',age:1}},
+ bahmani:{dynasty:'Bahmani Dynasty',ruler:{name:'Ala-ud-din Ahmad II',age:36,stewardship:3,martial:4,diplomacy:3},heir:{name:'Humayun Zalim Shah',age:16}},
+ delhi:{dynasty:'Sayyid Dynasty',ruler:{name:'Alam Shah',age:35,stewardship:2,martial:2,diplomacy:2},heir:{name:'Hamid Khan',age:15}},
+ poland:{dynasty:'House of Jagiellon',ruler:{name:'Casimir IV',age:23,stewardship:4,martial:3,diplomacy:5},heir:{name:'Władysław',age:2}},
+ mamluks:{dynasty:'Burji Mamluks',ruler:{name:'Al-Zahir Jaqmaq',age:58,stewardship:4,martial:4,diplomacy:3},heir:{name:'Al-Mansur Uthman',age:26}},
+ timurids:{dynasty:'Timurid Dynasty',ruler:{name:'Abul-Qasim Babur',age:28,stewardship:3,martial:4,diplomacy:3},heir:{name:'Mahmud Mirza',age:8}},
+ ashikaga:{dynasty:'Ashikaga Shogunate',ruler:{name:'Ashikaga Yoshimasa',age:18,stewardship:3,martial:2,diplomacy:4},heir:{name:'Ashikaga Yoshimi',age:1}},
+ joseon:{dynasty:'House of Yi',ruler:{name:'Sejong the Great',age:52,stewardship:5,martial:3,diplomacy:5},heir:{name:'Yi Hyang (Munjong)',age:33}},
+ 'dai-viet':{dynasty:'Later Lê Dynasty',ruler:{name:'Lê Nhân Tông',age:18,stewardship:4,martial:3,diplomacy:4},heir:{name:'Lê Nghi Dân',age:1}},
+ ayutthaya:{dynasty:'Suphannaphum Dynasty',ruler:{name:'Borommatrailokkanat',age:20,stewardship:5,martial:3,diplomacy:4},heir:{name:'Borommaracha III',age:2}},
+ venice:{dynasty:'House of Foscari',ruler:{name:'Francesco Foscari',age:60,stewardship:5,martial:3,diplomacy:5},heir:{name:'Pasquale Malipiero',age:40}},
+ genoa:{dynasty:'House of Fregoso',ruler:{name:'Lodovico Fregoso',age:35,stewardship:4,martial:3,diplomacy:3},heir:{name:'Pietro Fregoso',age:16}},
+ qara:{dynasty:'Qara Qoyunlu',ruler:{name:'Jahan Shah',age:53,stewardship:3,martial:4,diplomacy:4},heir:{name:'Hasan Ali',age:22}},
+ 'aq-qoyunlu':{dynasty:'Bayandur Dynasty',ruler:{name:'Uzun Hasan',age:27,stewardship:4,martial:5,diplomacy:4},heir:{name:'Khalil Sultan',age:6}},
+ oirats:{dynasty:'Choros Clan',ruler:{name:'Esen Taishi',age:43,stewardship:3,martial:5,diplomacy:3},heir:{name:'Amasanj',age:18}},
+ gujarat:{dynasty:'Muzaffarid Dynasty',ruler:{name:'Muhammad Shah II',age:34,stewardship:4,martial:3,diplomacy:3},heir:{name:'Qutb-ud-din Ahmad II',age:15}},
+ bengal:{dynasty:'Ilyas Shahi Dynasty',ruler:{name:'Nasiruddin Mahmud',age:45,stewardship:4,martial:3,diplomacy:4},heir:{name:'Rukunuddin Barbak',age:24}}
+});
 function newCourt(f,g){
  const n=hash(f.id);
+ const hist=HISTORICAL_RULERS_1450[f.id];
+ if(hist){
+  return {
+   dynasty:hist.dynasty,
+   ruler:{...hist.ruler},
+   heir:{...hist.heir},
+   steward:1+(n>>>7)%3,marshal:1+(n>>>10)%3,
+   lastAudience:-12,lastChronicle:-12,lastSuccession:-12,successions:0
+  };
+ }
  const rulerName=allocateCharacterName(g,{realm:f.id,continent:f.continent,culture:f.culture,faith:f.religion,place:f.name,withSeat:true,sex:'male',seed:`ruler:${f.id}`});
  const heirName=allocateCharacterName(g,{realm:f.id,continent:f.continent,culture:f.culture,faith:f.religion,place:f.name,withSeat:true,sex:'male',seed:`heir:${f.id}`});
  return {

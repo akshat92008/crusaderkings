@@ -7,8 +7,8 @@ import {humanControlsRealm} from './player-career.js';
 
 const realm='vijayanagara';
 const routes={
- treaty:{role:'chancellor',kind:'relations',building:'market',label:'Send an envoy to the Bahmani court',cost:30},
- defence:{role:'marshal',kind:'train',building:'granary',label:'Train the home army',cost:40}
+ treaty:{role:'chancellor',kind:'relations',building:'market',label:'Dispatch an envoy across the Krishna to Bidar',cost:30},
+ defence:{role:'marshal',kind:'train',building:'granary',label:'Drill the Hampi garrison and border horse',cost:40}
 };
 const fail=msg=>({ok:false,msg});
 const ok=msg=>({ok:true,msg});
@@ -61,7 +61,7 @@ export function deccanOrder(g,world,action){
   }
   report.pending=false;
   report.decision=action;
-  const msg=action==='relief'?'The crown paid '+cost+' gold to bereaved families.':'The court left the families of the fallen without relief.';
+  const msg=action==='relief'?'The crown released '+cost+' gold to bereaved households across Hampi and the Raichur march.':'The royal treasury withheld stipends from the families of the fallen.';
   remember(g,chapter,msg);
   recordCapitalMilestone(g,realm,msg);
   return ok(msg);
@@ -76,7 +76,7 @@ export function deccanOrder(g,world,action){
   const result=queueHomeProject(g,world,realm,'building',route.building,id);
   if(!result.ok)return result;
   Object.assign(chapter,{stage:'building',id,level});
-  remember(g,chapter,'The court commissioned a '+route.building+' upgrade.');
+  remember(g,chapter,'The royal stewards commissioned a '+route.building+' expansion in the capital.');
   return result;
  }
  if(chapter.stage!=='petition'||!['honour','charter'].includes(action))return fail('Review the current petition.');
@@ -88,11 +88,11 @@ export function deccanOrder(g,world,action){
   changeOpinion(g,person.id,court.ruler,25);
   person.wealth=(person.wealth||0)+100;
   f.legitimacy=Math.min(100,f.legitimacy+5);
-  remember(g,chapter,chapter.name+' received 100 gold. The court endorsed the crown.');
+  remember(g,chapter,chapter.name+' received 100 gold from the Sangama treasury. The court endorsed the crown.');
  }else{
   f.stability=Math.min(100,f.stability+5);
   f.prestige=Math.max(0,f.prestige-3);
-  remember(g,chapter,'A public charter strengthened local order at the cost of court prestige.');
+  remember(g,chapter,'A royal shasana charter steadied the merchant guilds and temples at the cost of court ceremony.');
  }
  chapter.ruler=court.ruler;
  recordCapitalMilestone(g,realm,chapter.lines.at(-1).text);
@@ -166,13 +166,13 @@ export function deccanPanel(g,world,esc){
  const button=(action,label)=>'<button type="button" class="v2-button" data-action="deccan" data-type="'+action+'">'+esc(label)+'</button>';
  let body='';
  if(!c){
-  body='<p>The Bahmani court is watching. Invest in diplomatic ties or prepare your army. Both paths call for a capital project.</p>';
+  body='<p>Across the Krishna River, the Bahmani court at Bidar measures the strength of Mallikarjuna Raya’s young reign. Dispatch a royal envoy to quiet the Raichur frontier or drill the household forces along the Hampi ridges—either path demands a lasting capital work.</p>';
   for(const [key,r] of Object.entries(routes)){
    const advisor=g.politics.people[g.politics.realms[realm].council[r.role]];
    const task=COUNCIL_TASKS[r.role][r.kind];
    body+=button(key,(advisor?.name||'Vacant office')+' · '+r.label+' · '+task.cost+' gold → '+r.building);
   }
-  body+='<p>After assigning a minister, advance time. Return here to commission the building and decide who gets credit.</p>';
+  body+='<p>After issuing the commission, advance time until your minister returns. Then raise the civic work in your Living Capital and decree whether credit rests with the minister or the realm.</p>';
  }else{
   if(!Object.hasOwn(routes,c.route))return '';
   const route=routes[c.route];
@@ -191,8 +191,8 @@ export function deccanPanel(g,world,esc){
     '<p>'+esc(quote?.msg||'Open your Living Capital to review construction costs.')+'</p>';
   }
   if(c.stage==='building')body+='<p>Advance time while the capital project is built.</p>';
-  if(c.stage==='petition')body+=button('honour','Honour the minister · −100 gold, +5 legitimacy, +25 opinion. Retain them for succession support.')+button('charter','Grant a public charter · +5 stability, −3 prestige. The charter survives succession.');
+  if(c.stage==='petition')body+=button('honour','Honour the minister · −100 gold, +5 legitimacy, +25 opinion. Retain them to endorse your heir.')+button('charter','Issue a royal shasana charter · +5 stability, −3 prestige. Guild backing endures past succession.');
  }
- body+='<details><summary>How to fight a border battle</summary>Select a field army’s province and march to a connected hostile province. During deployment choose Begin Attack to command the battle or Auto-resolve to finish it automatically. Select a regiment and use Move to point to reposition it. Return here after casualties to review relief.</details>';
+ body+='<details><summary>How to fight a border battle</summary>Select a field army’s province and march into a connected hostile province across the Deccan frontier. During deployment choose Begin Attack to command the regiments live or Auto-resolve to finish immediately. Select a regiment and use Move to point to reposition it. Return here after casualties to rule on relief for the fallen.</details>';
  return '<section class="realm-overview deccan"><h3>The Deccan court</h3>'+body+'</section>';
 }

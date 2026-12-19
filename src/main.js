@@ -709,7 +709,15 @@ function onBattleFinished(result){
  const causalHtml=causalFactors.length?`<div class="rule"><b>CAUSAL BATTLE BREAKDOWN</b><p class="smallnote">${esc(causalFactors.join(' · '))}</p></div>`:'';
  const reasons=Array.isArray(result.summaryReasons)&&result.summaryReasons.length?'<div class="rule"><b>WHY THIS BATTLE ENDED THIS WAY</b>'+result.summaryReasons.map(r=>'<p class="smallnote">• '+esc(r)+'</p>').join('')+(statParts.length?'<p class="smallnote">'+esc(statParts.join(' · '))+'</p>':'')+'</div>':'';
  const roster=result.roster,report=roster?'<div class="battle-report"><div><b>YOUR FIELD FORCE</b><small>Deployed '+fmt(roster.attacker.initial)+' · Surviving '+fmt(roster.attacker.surviving)+' · Losses '+fmt(roster.attacker.losses)+' · Routed survivors '+fmt(roster.attacker.routed)+'</small></div><div><b>ENEMY FIELD FORCE</b><small>Deployed '+fmt(roster.defender.initial)+' · Surviving '+fmt(roster.defender.surviving)+' · Losses '+fmt(roster.defender.losses)+' · Routed survivors '+fmt(roster.defender.routed)+'</small></div><small>Battlefield estimates include participating garrisons; campaign outcomes may differ.</small></div>':'';
- el('battle-result').innerHTML='<div class="resultcard"><div class="small-ornament">THE CHRONICLERS REPORT</div><div class="hero-crest">'+(win?'♛':'⚔')+'</div><h2>'+title+'</h2><p>'+explanation+' Remaining strength: '+Math.round(result.attackerRemaining*100)+'%. Battle duration: '+result.seconds+' seconds.'+(result.reason?' · '+esc(result.reason):'')+'</p>'+report+((causalHtml||reasons)?'<details><summary>Decisive factors and tactical report</summary>'+causalHtml+reasons+'</details>':'')+'<button id="battle-return" class="goldbtn primary">RETURN TO CAMPAIGN ›</button></div>';
+ const cmdId=battleDescriptor?.attacker?game?.military?.armies?.[battleDescriptor.attacker]?.commander:null;
+ const cmdName=cmdId?game?.politics?.people?.[cmdId]?.name:null;
+ const foeCmdId=battleDescriptor?.enemyArmy?game?.military?.armies?.[battleDescriptor.enemyArmy]?.commander:null;
+ const foeCmdName=foeCmdId?game?.politics?.people?.[foeCmdId]?.name:null;
+ const provLabel=battleDescriptor?.to?(world?.provinces?.find(p=>p.id===battleDescriptor.to)?.name||battleDescriptor.to):'';
+ const cmdStatus=result.generalFallen?.attacker?' · '+esc(cmdName||'Your commander')+' wounded in the fray':cmdName?' · Commanded by '+esc(cmdName):'';
+ const foeStatus=foeCmdName?' · Facing '+esc(foeCmdName)+(result.generalFallen?.defender?' (wounded)':''):'';
+ const commanderLine=(cmdStatus||foeStatus)?'<p class="smallnote"><b>FIELD COMMAND'+(provLabel?' · '+esc(provLabel).toUpperCase():'')+'</b>'+cmdStatus+foeStatus+'</p>':'';
+ el('battle-result').innerHTML='<div class="resultcard"><div class="small-ornament">THE CHRONICLERS REPORT</div><div class="hero-crest">'+(win?'♛':'⚔')+'</div><h2>'+title+'</h2><p>'+explanation+' Remaining strength: '+Math.round(result.attackerRemaining*100)+'%. Battle duration: '+result.seconds+' seconds.'+(result.reason?' · '+esc(result.reason):'')+'</p>'+commanderLine+report+((causalHtml||reasons)?'<details open><summary>Decisive factors and tactical report</summary>'+causalHtml+reasons+'</details>':'')+'<button id="battle-return" class="goldbtn primary">RETURN TO CAMPAIGN ›</button></div>';
  el('battle-return').onclick=()=>{
   if(!battle)return;el('battle-return').disabled=true;
   if(!practice){

@@ -395,9 +395,13 @@ export function concludeBattle(g,battle,result,world=null){
  applyFieldForceLosses(defenders,result,'defender',clamp(result.enemyRemaining??.5,0,1));
  for(const a of defenders)syncRegiments(g,a);
  const totalEngaged=oldsize+enemyStartSize;
+ const provName=world?.provinces?.find(p=>p.id===battle.to)?.name||battle.to;
+ const leadCmdId=g.military?.armies?.[src.id]?.commander;
+ const leadCmdName=leadCmdId?(g.politics?.people?.[leadCmdId]?.name||null):null;
+ const oppCmdId=defenders[0]?g.military?.armies?.[defenders[0].id]?.commander:null;
+ const oppCmdName=oppCmdId?(g.politics?.people?.[oppCmdId]?.name||null):null;
  if(g.chronicles&&totalEngaged>=(g.chronicles.greatestBattle?.engaged||0)){
-  const provName=world?.provinces?.find(p=>p.id===battle.to)?.name||battle.to;
-  g.chronicles.greatestBattle={year:g.year,province:provName,provinceId:battle.to,enemy:ownerName(g,was),enemyId:was,siegeMode:Boolean(result.siegeMode||battle.siegeMode),fortLevel:battle.fortLevel??(g.provinces?.[battle.to]?.buildings?.fort||0),playerTroops:oldsize,enemyTroops:enemyStartSize,engaged:totalEngaged,victory:Boolean(result.victory),casualties:Math.max(0,oldsize-forces.reduce((n,a)=>n+armySize(a),0))};
+  g.chronicles.greatestBattle={year:g.year,province:provName,provinceId:battle.to,enemy:ownerName(g,was),enemyId:was,siegeMode:Boolean(result.siegeMode||battle.siegeMode),fortLevel:battle.fortLevel??(g.provinces?.[battle.to]?.buildings?.fort||0),playerTroops:oldsize,enemyTroops:enemyStartSize,engaged:totalEngaged,victory:Boolean(result.victory),casualties:Math.max(0,oldsize-forces.reduce((n,a)=>n+armySize(a),0)),commander:leadCmdName};
  }
  if(result.victory){captureProvince(g,war,g.player,battle.to,src.province);dst.unrest=clamp(dst.unrest+25,0,100);addAggressiveExpansion(g,g.player,9,battle.to);for(const a of forces){a.province=battle.to;a.experience=clamp(a.experience+.06,0,1);}
   const activeSiege=activeSiegeAt(g,battle.to);
@@ -422,7 +426,9 @@ export function concludeBattle(g,battle,result,world=null){
    for(const d of defenders){if(g.armies[d.id])captureCommander(g,g.player,d);}
   }
   recordCampaignBattle(g,g.player,was,battle.to,true);
-  makeLog(g,`Victory! ${dst.owner===g.player?'Your forces seized':'Your forces occupied'} ${battle.to} from ${ownerName(g,was)}. ${oldsize-forces.reduce((n,a)=>n+armySize(a),0)} casualties.`);
+  const cmdClause=leadCmdName?` under ${leadCmdName}`:'';
+  const foeClause=oppCmdName?` (${oppCmdName} defeated)`:'';
+  makeLog(g,`Victory at ${provName}! ${dst.owner===g.player?'Your forces seized':'Your forces occupied'} ${provName} from ${ownerName(g,was)}${cmdClause}${foeClause}. ${oldsize-forces.reduce((n,a)=>n+armySize(a),0)} casualties.`);
  } else {
   resolveBattleCommanders(g,was,forces,{loserRemaining:ratio,fieldBattle:!!result.fieldBattle});
   recordCampaignBattle(g,g.player,was,battle.to,false);
@@ -441,7 +447,8 @@ export function concludeBattle(g,battle,result,world=null){
    g.military.pendingBrokenRegiment={realm:g.player,armyId:src.id,commander:cmdName,province:battle.from||src.province,target:battle.to,turn:g.turn,losses:Math.max(0,oldsize-forces.reduce((n,a)=>n+armySize(a),0))};
   }
   g.factions[g.player].prestige=Math.max(0,g.factions[g.player].prestige-5);
-  makeLog(g,`Defeat at ${battle.to}. Your army fell back with ${forces.reduce((n,a)=>n+armySize(a),0)} survivors.`);
+  const cmdClause=leadCmdName?` led by ${leadCmdName}`:'';
+  makeLog(g,`Defeat at ${provName}${cmdClause}. Your army fell back with ${forces.reduce((n,a)=>n+armySize(a),0)} survivors.`);
  }
  const provMeta=world?.provinces?.find(p=>p.id===battle.to);
  const attCasualties=Math.max(0,oldsize-forces.reduce((n,a)=>n+armySize(a),0));

@@ -109,11 +109,18 @@ export function householdPlan(g,p,peers,rows,head,agenda,available=()=>true,prof
  // Strategic household marriage when pursuing a marriage stage or protecting family.
  if(!p.spouse&&p.age>=20&&p.age<=48&&wealth>=65&&p.id!==head?.id&&p.house!==head?.house&&
    (arc?.stage==='powerful_marriage'||primary==='protect_family'||primary==='dynastic_ambition'||myEstates.length>0)){
-  const bestMatch=peers.filter(q=>
-   !player(g,q)&&q.id!==head?.id&&q.house!==head?.house&&q.sex!==p.sex&&!q.spouse&&
-   free(g,q)&&q.age>=20&&q.age<=50&&Math.abs(q.age-p.age)<=20&&
-   directed(g,p,q)>=0&&directed(g,q,p)>=0&&!loyalKin(p,q)
-  ).sort((a,b)=>(rows.has(b.id)?20:0)-(rows.has(a.id)?20:0)+(directed(g,p,b)-directed(g,p,a))||a.id.localeCompare(b.id))[0];
+  let bestMatch=null,bestScore=-Infinity;
+  for(let i=0;i<peers.length;i++){
+   const q=peers[i];
+   if(player(g,q)||q.id===head?.id||q.house===head?.house||q.sex===p.sex||q.spouse||
+      !free(g,q)||q.age<20||q.age>50||Math.abs(q.age-p.age)>20||loyalKin(p,q))continue;
+   const dPQ=directed(g,p,q);
+   if(dPQ<0||directed(g,q,p)<0)continue;
+   const sc=(rows.has(q.id)?20:0)+dPQ;
+   if(!bestMatch||sc>bestScore||(sc===bestScore&&q.id.localeCompare(bestMatch.id)<0)){
+    bestMatch=q;bestScore=sc;
+   }
+  }
   if(bestMatch){
    const stageBoost=arc?.stage==='powerful_marriage'?22:0;
    const landedBoost=rows.has(bestMatch.id)?12:0;
