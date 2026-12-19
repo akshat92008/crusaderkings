@@ -38,3 +38,17 @@ test('valid defeat is applied only once; a fresh deployment remains possible',()
  assert.equal(next.type,'battle');
  assert.equal(validateFieldResult(g,next,result,world).ok,true);
 });
+
+import {restoreGame} from '../src/simulation.js';
+test('saving and restoring a settled campaign rejects a separate copy of its original order',()=>{
+ const {g,battle,result}=fixture();
+ const copy=structuredClone(battle);
+ assert.equal(concludeBattle(g,battle,result,world).ok,true);
+ const loaded=restoreGame(snapshot(g),world);
+ assert.equal(loaded.fieldRevision,1);
+ const before=snapshot(loaded);
+ assert.equal(concludeBattle(loaded,copy,result,world).ok,false);
+ assert.equal(snapshot(loaded),before);
+ const next=startMarch(loaded,world,battle.from,battle.to);
+ assert.equal(validateFieldResult(loaded,next,result,world).ok,true);
+});
