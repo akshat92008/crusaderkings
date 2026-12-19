@@ -159,7 +159,7 @@ function exportSave(){if(!game||battle)return;const blob=new Blob([snapshot(game
 function closePopover(){const pop=el('map-popover');if(pop){pop.hidden=true;pop.innerHTML='';}}
 let tooltipTimer;
 const tooltipState={target:null,locked:false,level:1,x:0,y:0};
-function hideTooltip(force=false){clearTimeout(tooltipTimer);if(tooltipState.locked&&!force)return;tooltipState.locked=false;tooltipState.target=null;const tip=el('ui-tooltip');if(tip){tip.hidden=true;tip.classList.remove('locked');}if(el('event-modal')?.hidden)map.setContextHighlight();}
+function hideTooltip(force=false){clearTimeout(tooltipTimer);if(tooltipState.locked&&!force)return;tooltipState.locked=false;tooltipState.target=null;tooltipState.path=[];const tip=el('ui-tooltip');if(tip){tip.hidden=true;tip.classList.remove('locked');}if(el('event-modal')?.hidden)map.setContextHighlight();}
 function updateMapLegend(){
  const legendEl=el('map-legend-overlay');if(!legendEl)return;
  const show=game&&(map.mode!=='political'||!el('map-modes')?.hidden);
@@ -649,6 +649,7 @@ function openBattle(desc){clearTimeout(toastTimer);el('toast').classList.remove(
  const siege=Boolean(desc.siegeMode);
  desc.graphicsQuality=desc.graphicsQuality||el('battle-quality')?.value||(()=>{try{return localStorage.getItem('crown-of-nations.gfx-quality')||'medium';}catch{return 'medium';}})();
  if(el('battle-quality'))el('battle-quality').value=desc.graphicsQuality;
+ desc.terrain??=staticById[desc.to]?.terrain||game.provinces[desc.to]?.terrain;
  desc.interactive=true;desc.fieldBattle=!siege;desc.simpleField=true;desc.bannerView=true;el('battle-screen').classList.toggle('field-command',!siege);el('battle-screen').dataset.v2Phase='prepare';el('battle-screen').dataset.battlePhase='deploy';el('battle-screen').hidden=false;el('battle-result').hidden=true;document.body.classList.add('in-battle');document.body.dataset.state='battle';
  el('battle-move-tap').setAttribute('aria-pressed','false');el('battle-camera').value='overview';el('battle-camera').hidden=desc.bannerView;el('battle-zoom-in').hidden=false;el('battle-zoom-out').hidden=false;if(el('battle-speed'))el('battle-speed').textContent='1×';if(el('battle-rally')){el('battle-rally').disabled=true;el('battle-rally').textContent='⚑ RALLY';}
  const eb=el('battle-event-banner');if(eb){eb.hidden=true;eb.textContent='';}
@@ -735,17 +736,15 @@ function onBattleFinished(result){
    defense?(win?'Your army held the field.':'Your defensive position has been overrun.'):
    win?(activeWar(game,game.player,battleDescriptor.enemy)?'The province will be occupied pending peace.':'The enemy province will be taken.'):'Your army has retreated.';
  const ts=result.tacticalStats||{},statParts=[ts.cavalryCharges&&'Cavalry charges '+ts.cavalryCharges,ts.bracedCounters&&'Braced counters '+ts.bracedCounters,ts.flankStrikes&&'Flank strikes '+ts.flankStrikes,ts.encirclements&&'Encirclements '+ts.encirclements,ts.volleyHits&&'Volley hits '+ts.volleyHits,ts.highGroundShots&&'High-ground shots '+ts.highGroundShots,ts.ralliesUsed&&'Rallies '+ts.ralliesUsed].filter(Boolean);
- const atkInit=result.roster?.attacker?.initial||battleDescriptor?.attackTroops||1,defInit=result.roster?.defender?.initial||((battleDescriptor?.defenseTroops||0)+(battleDescriptor?.defenseGarrison||0))||1;
- const numEdge=Math.round((Math.log(Math.max(1,atkInit)/Math.max(1,defInit)))*18);
- const causalFactors=[
-  numEdge!==0&&`${numEdge>0?'+':''}${numEdge}% numbers`,
-  (ts.highGroundShots||0)>0&&`+${Math.min(14,ts.highGroundShots*2)}% high ground`,
-  (ts.flankStrikes||0)>0&&`+${Math.min(16,ts.flankStrikes*2)}% flanking`,
-  (ts.bracedCounters||0)>0&&`${defense?'+':'−'}${Math.min(15,ts.bracedCounters*3)}% braced pikes`,
-  (ts.ralliesUsed||0)>0&&`+${Math.min(10,ts.ralliesUsed*5)}% rally command`
- ].filter(Boolean);
- const causalHtml=causalFactors.length?`<div class="rule"><b>CAUSAL BATTLE BREAKDOWN</b><p class="smallnote">${esc(causalFactors.join(' · '))}</p></div>`:'';
- const reasons=Array.isArray(result.summaryReasons)&&result.summaryReasons.length?'<div class="rule"><b>WHY THIS BATTLE ENDED THIS WAY</b>'+result.summaryReasons.map(r=>'<p class="smallnote">• '+esc(r)+'</p>').join('')+(statParts.length?'<p class="smallnote">'+esc(statParts.join(' · '))+'</p>':'')+'</div>':'';
+ const causalFactors=['attacker','defender'].map(side=>{
+  const counts=result.tacticalBySide?.[side];
+  if(!counts)return '';
+  const entries=[['cavalryCharges','charges'],['bracedCounters','braced counters'],['flankStrikes','flank or rear hits'],['volleyHits','volleys'],['highGroundShots','high-ground volleys'],['ralliesUsed','rallies']];
+  const parts=entries.filter(([key])=>counts[key]>0).map(([key,label])=>fmt(counts[key])+' '+label);
+  return parts.length?'<p class="smallnote">'+(side==='attacker'?'Your line':'Opposing line')+' · '+esc(parts.join(' · '))+'</p>':'';
+ }).join('');
+ const causalHtml=causalFactors?'<div class="rule"><b>FIELD RECORD</b>'+causalFactors+'</div>':'';
+ const reasons=Array.isArray(result.summaryReasons)&&result.summaryReasons.length?'<div class="rule"><b>WHY THIS BATTLE ENDED THIS WAY</b>'+result.summaryReasons.map(r=>'<p class="smallnote">• '+esc(r)+'</p>').join('')+(!causalFactors&&statParts.length?'<p class="smallnote">'+esc(statParts.join(' · '))+'</p>':'')+'</div>':'';
  const roster=result.roster,report=roster?'<div class="battle-report"><div><b>YOUR FIELD FORCE</b><small>Deployed '+fmt(roster.attacker.initial)+' · Surviving '+fmt(roster.attacker.surviving)+' · Losses '+fmt(roster.attacker.losses)+' · Routed survivors '+fmt(roster.attacker.routed)+'</small></div><div><b>ENEMY FIELD FORCE</b><small>Deployed '+fmt(roster.defender.initial)+' · Surviving '+fmt(roster.defender.surviving)+' · Losses '+fmt(roster.defender.losses)+' · Routed survivors '+fmt(roster.defender.routed)+'</small></div><small>Battlefield estimates include participating garrisons; campaign outcomes may differ.</small></div>':'';
  el('battle-result').innerHTML='<div class="resultcard"><div class="small-ornament">THE CHRONICLERS REPORT</div><div class="hero-crest">'+(win?'♛':'⚔')+'</div><h2>'+title+'</h2><p>'+explanation+' Remaining strength: '+Math.round(result.attackerRemaining*100)+'%. Battle duration: '+result.seconds+' seconds.'+(result.reason?' · '+esc(result.reason):'')+'</p>'+report+((causalHtml||reasons)?'<details><summary>Decisive factors and tactical report</summary>'+causalHtml+reasons+'</details>':'')+'<button id="battle-return" class="goldbtn primary">RETURN TO CAMPAIGN ›</button></div>';
  el('battle-return').onclick=()=>{
@@ -938,7 +937,19 @@ el('mapmode-toggle')?.addEventListener('click',toggleMapModeBar);
 document.addEventListener('click',e=>{
  const tipBtn=e.target.closest?.('[data-tip-action]');
  if(tipBtn&&tooltipState.target){
-  if(tipBtn.dataset.tipAction==='expand'){tooltipState.locked=true;tooltipState.level=tooltipState.level>=3?1:tooltipState.level+1;showTooltipFor(tooltipState.target,tooltipState.x,tooltipState.y,tooltipState.level,true);}
+  if(tipBtn.dataset.tipAction==='relative'){
+   const id=tipBtn.dataset.relative;
+   if(!game?.politics?.people?.[id])return;
+   tooltipState.path=[...(tooltipState.path||[]),id].slice(-8);
+   showTooltipFor(tooltipState.target,tooltipState.x,tooltipState.y,2,true);
+  }else if(tipBtn.dataset.tipAction==='back'){
+   tooltipState.path?.pop();
+   showTooltipFor(tooltipState.target,tooltipState.x,tooltipState.y,2,true);
+  }else if(tipBtn.dataset.tipAction==='profile'){
+   const id=tipBtn.dataset.relative;
+   hideTooltip(true);
+   if(game?.politics?.people?.[id]&&!battle)openCharacter(id);
+  }else if(tipBtn.dataset.tipAction==='expand'){tooltipState.locked=true;tooltipState.level=tooltipState.level>=3?1:tooltipState.level+1;showTooltipFor(tooltipState.target,tooltipState.x,tooltipState.y,tooltipState.level,true);}
   else if(tipBtn.dataset.tipAction==='close'){hideTooltip(true);}
   return;
  }
@@ -954,7 +965,11 @@ document.addEventListener('click',e=>{
 });
 const showTooltipFor=(target,x,y,level=tooltipState.locked?tooltipState.level:1,locked=tooltipState.locked)=>{
  const tip=el('ui-tooltip');if(!tip||!target)return;
- let text=target.dataset.tooltip||'';
+ if(!locked||tooltipState.target!==target)tooltipState.path=[];
+ const linkedId=tooltipState.path?.at(-1);
+ const profileId=linkedId||target.dataset.character;
+ const person=game?.politics?.people?.[profileId];
+ let text=linkedId?tooltipData(game,world,'character',linkedId):target.dataset.tooltip||'';
  if(!text&&target.dataset.character&&game)text=tooltipData(game,world,'character',target.dataset.character);
  if(!text&&target.dataset.provinceLink&&game)text=tooltipData(game,world,'province',target.dataset.provinceLink);
  if(!text){tip.hidden=true;return;}
@@ -965,9 +980,15 @@ const showTooltipFor=(target,x,y,level=tooltipState.locked?tooltipState.level:1,
   map.setContextHighlight(context);
  }
  tooltipState.target=target;tooltipState.x=x;tooltipState.y=y;tooltipState.level=level;tooltipState.locked=locked;
- const detail=target.dataset.tooltipDetail||'';
- const rule=target.dataset.tooltipRule||'';
- const html=formatTooltipHtml({level,locked,text,detail,rule,esc});
+ const detail=person?[person.house,person.alive?'Living':'Deceased',...(person.traits||[])].filter(Boolean).join(' · '):target.dataset.tooltipDetail||'';
+ const rule=person?'M · Martial, D · Diplomacy, S · Stewardship, I · Intrigue, L · Learning. Profile shows effective skills.':target.dataset.tooltipRule||'';
+ let html=formatTooltipHtml({level,locked,text,detail,rule,esc});
+ if(person&&locked&&!battle){
+  const relatives=[['Consort',person.spouse],...(Array.isArray(person.parents)?person.parents:[person.father,person.mother]).slice(0,2).map(id=>['Parent',id]),...(Array.isArray(person.children)?person.children:[]).slice(0,3).map(id=>['Child',id])];
+  html+='<div class="atlas-tip-links">'+(linkedId?'<button data-tip-action="back">‹ Back</button>':'')+
+   '<button data-tip-action="profile" data-relative="'+esc(profileId)+'">View profile</button>'+
+   relatives.filter(([,id])=>id&&game.politics.people[id]).map(([role,id])=>'<button data-tip-action="relative" data-relative="'+esc(id)+'">'+role+' · '+esc(game.politics.people[id].name)+'</button>').join('')+'</div>';
+ }
  tip.innerHTML=html;tip.classList.toggle('locked',!!locked);tip.hidden=false;
  const rect=tip.getBoundingClientRect();
  tip.style.left=Math.max(8,Math.min(window.innerWidth-rect.width-8,x+12))+'px';

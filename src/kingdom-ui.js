@@ -10,7 +10,7 @@ import {renderSubholdings} from './subholdings.js';
 import {renderPersonalUnions} from './personal-unions.js';
 import {ROLEPLAY_BRANCHES,COPING,roleplayView} from './roleplay-systems.js';
 import {ESTATE_LAWS,estateCharterTerms,estateLaw,estateSuccession} from './estate-succession.js';
-import {characterInfluence,characterAgenda,characterLifeView,personalDilemmas,PERSONAL_GOALS,traitDefinition,characterAgeStage,geneticAppearance} from './character-agency.js';
+import {effectiveCharacterSkill,traitModifiers,characterInfluence,characterAgenda,characterLifeView,personalDilemmas,PERSONAL_GOALS,traitDefinition,characterAgeStage,geneticAppearance} from './character-agency.js';
 import {explainCharacter} from './character-explain.js';
 import {narrativeDramaView,sovereignEpithet} from './narrative-drama.js';
 import {AI_DIFFICULTY_PROFILES,playerHegemonProfile} from './hegemon-rival-ai.js';
@@ -1190,7 +1190,7 @@ export function renderExpanded(g,world,esc){
 
 export function renderCharacter(g,world,id,esc){const x=characterContext(g,id);if(!x)return '<p>Character no longer available.</p>';const p=x.person,s=g.politics.realms[g.player],f=g.factions[g.player],btn=(action,type,id,label,extra='',input='')=>contextualButton(action,type,id,label,esc,extra,input),link=id=>characterLink(g.politics.people[id],esc),place=id=>provinceLink(id,world,esc);
  const cBls=characterBloodlines(g,p.id)||[],dna=p.dna||'',eduTrait=p.educationTrait?(EDUCATION_TRAITS[p.educationTrait]?.name||p.educationTrait):'',congen=(p.congenital||[]).map(t=>CONGENITAL_TRAITS[t]?.name||t);
- const stressVal=Math.round(p.stress??p.civic?.stress??0),stressPct=Math.min(100,Math.round(stressVal/300*100)),stressClass=stressVal>=200?'danger':stressVal>=100?'warn':'';
+ const stressVal=Math.round(p.civic?.stress??p.stress??0),stressPct=Math.min(100,Math.round(stressVal/300*100)),stressClass=stressVal>=200?'danger':stressVal>=100?'warn':'';
  const stressLabel=stressVal>=200?'Major Break Risk':stressVal>=100?'Minor Break Risk':'Composed';
  const traitChips=(p.traits||[]).map(t=>{const def=traitDefinition(t);return '<span class="trait-chip" data-tooltip="'+esc(def.name+' ('+def.category+'): '+(def.desc||'Character trait'))+'">'+traitIcon(t)+esc(def.name)+'<span class="trait-cat-badge">'+esc(def.category)+'</span></span>';}).join(' ');
  const ageInfo=characterAgeStage(p.age);
@@ -1206,9 +1206,17 @@ export function renderCharacter(g,world,id,esc){const x=characterContext(g,id);i
  ].filter(([,personId])=>personId&&g.politics.people[personId]);
  const family=x.family.filter(member=>!household.some(([,personId])=>personId===member.id));
  const skillLabels={diplomacy:'Diplomacy',martial:'Martial',stewardship:'Stewardship',intrigue:'Intrigue',learning:'Learning'};
- const skills=Object.entries(p.skills||{}).map(([skill,value])=>`<div data-skill="${esc(skill)}">
-  <dt>${artIcon('skills',skill)}${esc(skillLabels[skill]||skill)}</dt><dd>${value}/5</dd>
- </div>`).join('');
+ const mods=traitModifiers(p);
+ const skillHealth=Math.floor((g.living?.health?.[p.id]?.severity||0)/35);
+ const skillStress=(p.civic?.stress??0)>=85?1:0;
+ const skills=Object.entries(p.skills||{}).map(([skill,value])=>{
+  const effective=p.alive?effectiveCharacterSkill(g,p,skill):value;
+  const label=skillLabels[skill]||skill;
+  const base=Math.min(10,Math.max(1,Number(value)||1));
+  const detail=p.alive?'Base '+base+' · Traits '+(mods[skill]||0)+' · Health −'+skillHealth+' · Stress −'+skillStress:'Last recorded skill';
+  const summary=label+' · '+effective;
+  return '<div data-skill="'+esc(skill)+'" tabindex="0" data-tooltip="'+esc(summary)+'" data-tooltip-detail="'+esc(detail)+'" data-tooltip-rule="'+(p.alive?'One point lost per 35 illness severity and one at stress 85. Effective skill cannot fall below one.':'No active modifiers.')+'"><dt>'+artIcon('skills',skill)+esc(label)+'</dt><dd>'+esc(effective)+'</dd></div>';
+ }).join('');
  let h=`<section class="character-hero character-folio ${esc(ageInfo.cssClass)}">
   <div class="folio-identity">
    <div class="folio-sitter">

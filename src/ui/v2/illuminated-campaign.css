@@ -1233,3 +1233,17 @@ body.ui-v2 #battle-screen[data-battle-phase="engage"] .battle-bottom .battle-gui
  body.ui-v2 #battle-screen #field-orders button{font-size:11px;padding:4px 6px}
  body.ui-v2 #battle-screen[data-battle-phase="engage"] .battle-bottom .battle-guide{display:none!important}
 }
+
+#ui-tooltip.locked{max-height:calc(100dvh - 24px);overflow:auto;pointer-events:auto}
+#ui-tooltip .atlas-tip-links{border-top:1px solid var(--atlas-rule);padding-top:6px;display:grid;gap:3px}
+#ui-tooltip .atlas-tip-links button{
+ background:#213034;border:1px solid #b6935766;border-radius:0;color:#f3dfb7;
+ font:13px Georgia,serif;padding:5px;text-align:left;cursor:pointer
+}
+#ui-tooltip .atlas-tip-links button:hover{background:#55313b}
+#management-panel .character-folio .folio-metrics [data-skill]:is(:hover,:focus-visible){
+ background:#79582f55;outline:1px solid #cca86c;cursor:help
+}
+#management-panel .character-folio .folio-name h2{font-family:var(--font-display,Georgia);text-wrap:balance}
+#management-panel .character-folio .folio-traits{display:flex;flex-wrap:wrap;gap:3px}
+#management-panel .character-folio .trait-chip{border-radius:1px;background:#291f1c;color:#ebd3ac;border:1px solid #a47c46}
