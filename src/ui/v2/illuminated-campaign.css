@@ -698,6 +698,11 @@ body.ui-v2.in-campaign .onboarding-head {flex-wrap:wrap;gap:6px}
 body.ui-v2.in-campaign .onboarding-head strong {font:small-caps bold 13px Georgia,serif}
 body.ui-v2.in-campaign .onboarding-head button {font-size:12px;min-height:27px}
 @media(min-width:821px) and (min-height:660px) {
+  /* The 68px command rail starts at 6px. Keep its entire hit area clear. */
+  body.ui-v2.in-campaign #app #management-panel.leftbar {
+    left: 82px;
+    max-width: calc(100vw - 94px);
+  }
   body.ui-v2.in-campaign #app #quick-nav.chronicle-nav {
     top:78px;left:6px;width:68px;max-height:calc(100dvh - 188px);
     flex-direction:column;flex-wrap:nowrap;overflow:auto;

@@ -25,6 +25,11 @@ jobs:
       - run: python -m playwright install --with-deps ${{ matrix.engine }}
       - run: python scripts/ui_v2_browser_smoke.py
         if: matrix.engine == 'chromium'
+      - run: python scripts/court_navigation.py
+        if: always() && !cancelled()
+        env:
+          CROWN_BROWSER: ${{ matrix.engine }}
+          QA_OUTPUT: qa-screenshots/navigation
       - run: python scripts/mobile_browser_smoke.py
         if: always() && !cancelled()
         env:

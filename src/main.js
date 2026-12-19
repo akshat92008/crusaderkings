@@ -186,7 +186,35 @@ function openQuickPopover(kind,id,x,y){
  pop.style.left=left+'px';pop.style.top=top+'px';
 }
 map.onContextMenu=(id,x,y)=>openQuickPopover('province',id,x,y);
-function setDrawer(next){closePopover();hideTooltip();const dd=el('dispatch-drawer');if(dd)dd.hidden=true;el('dispatch-toggle')?.setAttribute('aria-expanded','false');const open=next==='management'||next==='province';document.querySelector('.map-options').open=false;el('management-panel').hidden=next!=='management';el('province-drawer').hidden=next!=='province';el('panel-scrim').hidden=!open;el('open-management').setAttribute('aria-expanded',String(next==='management'));el('open-province').setAttribute('aria-expanded',String(next==='province'));if(next!=='management')for(const b of el('quick-nav').querySelectorAll('button'))b.removeAttribute('aria-expanded');}
+let drawerOpener = null;
+function setDrawer(next){
+ const management = el('management-panel'), province = el('province-drawer');
+ const active = document.activeElement;
+ const open = next==='management'||next==='province';
+ if(open && active?.matches('button') && !management.contains(active) && !province.contains(active)){
+  drawerOpener=active;
+ }
+ closePopover();
+ hideTooltip();
+ const dd=el('dispatch-drawer');
+ if(dd)dd.hidden=true;
+ el('dispatch-toggle')?.setAttribute('aria-expanded','false');
+ document.querySelector('.map-options').open=false;
+ management.hidden=next!=='management';
+ province.hidden=next!=='province';
+ el('panel-scrim').hidden=!open;
+ el('open-management').setAttribute('aria-expanded',String(!management.hidden));
+ el('open-province').setAttribute('aria-expanded',String(!province.hidden));
+ if(management.hidden)for(const button of el('quick-nav').querySelectorAll('[data-priority-tab]')){
+  button.setAttribute('aria-expanded','false');
+ }
+ if(!open){
+  if(drawerOpener?.isConnected && (management.contains(active)||province.contains(active)||active===el('panel-scrim'))){
+   drawerOpener.focus({preventScroll:true});
+  }
+  drawerOpener=null;
+ }
+}
 function cancelMarch(){marchFrom=null;map.setMarchOrigin(null);el('cancel-march').hidden=true;el('map-target-help').textContent='Tap a province to inspect';}
 function onProvince(id){if(!game)return;if(marchFrom){let r=startMarch(game,world,marchFrom,id);cancelMarch();if(r.ok&&r.type==='battle'){if(openBattle(r))return;message('Could not open battle. No campaign casualties were applied.');return;}clickResult(r);}
  selected=id;map.select(id);if(map.mode==='diplomacy'||map.mode==='opinion')updateMapLegend();renderInspector();setDrawer('province');}
@@ -954,6 +982,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-priority-t
  const destination=t.dataset.priorityTab;
  if(t.id==='open-chronicle')selectJournal('timeline');
  const primary=t.closest('.chronicle-nav');
+ if(primary||t.id==='open-search')drawerOpener=t;
  if(primary&&t.getAttribute('aria-expanded')==='true')setDrawer(null);
  else navigateTab(primary?workspaceTab(workspaceFor(destination).id,rememberedTabs)||destination:destination,t.dataset.sectionLink||'');
  }const c=e.target.closest('[data-character]');if(c){el('army-outliner').open=false;openCharacter(c.dataset.character);}if(e.target.closest('[data-character-back]')){if(characterBackProvince&&staticById[characterBackProvince]){selected=characterBackProvince;characterId=null;characterBackProvince=null;map.select(selected);renderInspector();setDrawer('province');}else navigateTab(characterBackTab);}const p=e.target.closest('[data-province-link]');if(p&&game&&staticById[p.dataset.provinceLink]){el('army-outliner').open=false;characterId=null;selected=p.dataset.provinceLink;map.select(selected);map.focus(...staticById[selected].centroid,3.2);renderInspector();setDrawer('province');}});
