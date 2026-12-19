@@ -1,4 +1,6 @@
 import {fiscalCrisisAction} from './causal-economy.js';
+import {feudalHierarchy} from './feudal-obligations.js';
+import {groupBy} from './group-by.js';
 import {reconcilePersonalUnions,tickPersonalUnions} from './personal-unions.js';
 import {allocateCharacterName} from './name-pools.js';
 import {invasionReserved} from './invasion-reservations.js';
@@ -341,10 +343,11 @@ export function investmentSlots(surplus,income,landCount){
 
 function investInProvince(g,world,realm,plan,holdings,reserve,forecast,provMap){
  const f=g.factions[realm],goal=plan?.goal;
- const upkeep=f.treasury-reserve;
+ let upkeep=f.treasury-reserve;
  if(upkeep<180)return;
  const home=homeRealm(g,realm);
  const buildFactor=civicModifiers(g,realm).build*economyModifiers(g,realm).cost;
+ const wealthThreshold=Math.max(1600,(forecast.income||0)*10);
  const investments=[];
  for(const p of holdings){
   const neighbors=provMap.get(p.id)?.neighbors||[];
@@ -353,8 +356,8 @@ function investInProvince(g,world,realm,plan,holdings,reserve,forecast,provMap){
   const candidates=[
    ['farm',28+(f.food<160||forecast.foodDelta<0?65:0)+(p.unrest||0)*.3],
    ['market',30+economy*.55+(forecast.balance<0?24:0)],
-   ['fort',threatened&&goal==='defend'?165:upkeep>5000?35:0],
-   ['barracks',threatened&&goal==='conquer'?95:upkeep>5000?25:0]
+   ['fort',threatened&&goal==='defend'?165:upkeep>wealthThreshold?38:0],
+   ['barracks',threatened&&goal==='conquer'?95:upkeep>wealthThreshold?28:0]
   ];
   for(const [kind,value] of candidates){
    const level=p.buildings[kind]||0;
@@ -364,15 +367,24 @@ function investInProvince(g,world,realm,plan,holdings,reserve,forecast,provMap){
   }
  }
  investments.sort((a,b)=>b.score-a.score||a.p.id.localeCompare(b.p.id));
- for(const option of investments.slice(0,10)){
+ const maxBuilds=upkeep>wealthThreshold?Math.min(2,investmentSlots(upkeep,forecast.income,holdings.length)):1;
+ let built=0;
+ const touched=new Set();
+ for(const option of investments.slice(0,12)){
+  if(built>=maxBuilds||touched.has(option.p.id+':'+option.kind))continue;
   const quote=home?homeProjectQuote(g,world,realm,'building',option.kind,option.p.id):null;
-  if((quote&&!quote.ok)||(quote?.price.gold??option.cost)>upkeep)continue;
-  if(developProvince(g,realm,option.p.id,option.kind,world).ok)break;
+  const price=quote?.price?.gold??option.cost;
+  if((quote&&!quote.ok)||price>upkeep)continue;
+  if(developProvince(g,realm,option.p.id,option.kind,world).ok){
+   built++;
+   upkeep-=price;
+   touched.add(option.p.id+':'+option.kind);
+  }
  }
 
 }
 
-function recruitForCampaign(g,realm,holdings,armies,plan,reserve,forecast,urgent){
+function recruitForCampaign(g,realm,holdings,armies,plan,reserve,forecast,urgent,preHierarchy=null){
  const f=g.factions[realm],native=armies.filter(a=>!a.contingent),armySize=native.reduce((n,a)=>n+size(a),0);
  // A landed ruler without a field army can spend the peacetime reserve
  // on one legal levy. All ordinary food, gold and manpower checks still apply.
@@ -399,8 +411,9 @@ function recruitForCampaign(g,realm,holdings,armies,plan,reserve,forecast,urgent
   (b.buildings.barracks||0)-(a.buildings.barracks||0)||a.unrest-b.unrest||b.population-a.population||a.id.localeCompare(b.id)).slice(0,6);
  const orders=armySize===0?1:Math.min(4,1+Math.floor(Math.max(0,f.treasury-reserve)/(urgent?370:750)));
  let filled=armySize;
+ const cachedRates=orders>0&&filled<base.target?levyRates(g,realm,preHierarchy):null;
  for(let n=0;n<orders&&filled<base.target;n++){
-  const rates=levyRates(g,realm);
+  const rates=n===0?cachedRates:levyRates(g,realm,preHierarchy);
   let best=null;
   for(const p of candidates){
    const unit=stationed.find(a=>a.province===p.id);
@@ -418,7 +431,7 @@ function recruitForCampaign(g,realm,holdings,armies,plan,reserve,forecast,urgent
    }
   }
   if(!best)break;
-  const order=raiseRealmLevy(g,realm,best.p.id,best.type,best.unit?.id??null);
+  const order=raiseRealmLevy(g,realm,best.p.id,best.type,best.unit?.id??null,Infinity,rates);
   if(!order.ok)break;
   totalByType[best.i]+=order.count;
   filled+=order.count;
@@ -429,7 +442,7 @@ function recruitForCampaign(g,realm,holdings,armies,plan,reserve,forecast,urgent
 
 // Rank shared player orders against the same treasury. Hard mode purchases an
 // order only after checking the economic alternatives and the next mobilization.
-function fundCompetitivePlan(g,world,realm,land,all,plan,forecast,atWar,provMap,provsByOwner){
+function fundCompetitivePlan(g,world,realm,land,all,plan,forecast,atWar,provMap,provsByOwner,preHierarchy=null){
  const f=g.factions[realm],goal=plan?.goal;
  const target=g.provinces[plan?.objective?.province];
  const staged=plan?.opening?.staging;
@@ -453,7 +466,7 @@ function fundCompetitivePlan(g,world,realm,land,all,plan,forecast,atWar,provMap,
  };
  const orders=[];
  const home=homeRealm(g,realm);
- const buildFactor=civicModifiers(g,realm).build*economyModifiers(g,realm).cost;
+ const buildFactor=civicModifiers(g,realm,land).build*economyModifiers(g,realm).cost;
  const tax=forecast.taxRate??1;
  const holdings=land.slice().sort((a,b)=>Number(b.id===staged)-Number(a.id===staged)||
   b.population-a.population||a.id.localeCompare(b.id)).slice(0,10);
@@ -483,7 +496,7 @@ function fundCompetitivePlan(g,world,realm,land,all,plan,forecast,atWar,provMap,
  const reserved=new Set(native.filter(a=>invasionReserved(g,a.id)).map(a=>a.province));
  const enlist=holdings.filter(p=>!reserved.has(p.id)&&p.unrest<78&&(stationed.has(p.id)||native.length<maxArmies)).slice(0,5);
  if(state.capability>0&&enlist.length){
-  const rates=levyRates(g,realm),terrain=provMap.get(target?.id)?.terrain;
+  const rates=levyRates(g,realm,preHierarchy,land),terrain=provMap.get(target?.id)?.terrain;
   for(const p of enlist){
    const army=stationed.get(p.id);
    for(const type of ['infantry','archers','cavalry']){
@@ -495,7 +508,7 @@ function fundCompetitivePlan(g,world,realm,land,all,plan,forecast,atWar,provMap,
      id:'levy:'+p.id+':'+type,label:type+' levies',gold:q.cost,goldFlow:-q.count*.08,foodFlow:-q.count*.025,
      capability:q.count*factor*roleWeight,
      strategicValue:(p.id===staged?24:0)-p.unrest*.4,
-     perform:()=>raiseRealmLevy(g,realm,p.id,type,army?.id??null)
+     perform:()=>raiseRealmLevy(g,realm,p.id,type,army?.id??null,Infinity,rates)
     });
    }
   }
@@ -580,7 +593,7 @@ function recoverTaxBase(g,world,realm,land,flow,plan){
   if(p.buildings.market||p.unrest>=65)continue;
   const quote=home?homeProjectQuote(g,world,realm,'building','market',p.id):null;
   if(quote&&!quote.ok)continue;
-  const cost=quote?.price.gold??Math.round(BUILDINGS.market.cost*civicModifiers(g,realm).build*economyModifiers(g,realm).cost);
+  const cost=quote?.price.gold??Math.round(BUILDINGS.market.cost*civicModifiers(g,realm,land).build*economyModifiers(g,realm).cost);
   if(f.treasury-cost<floor)continue;
   const improved={...p,development:Math.min(20,p.development+1),buildings:{...p.buildings,market:1}};
   const gain=(provinceTaxBase(g,improved)-provinceTaxBase(g,p))*flow.taxRate*.84;
@@ -594,6 +607,10 @@ function recoverTaxBase(g,world,realm,land,flow,plan){
 
 function aiMonthly(g,world,fiscal){
  const provsByOwner=new Map(),armiesByOwner=new Map(),provMap=new Map(world.provinces.map(p=>[p.id,p]));
+ const holdingsByRealm=groupBy(Object.entries(g.politics?.holdings||{}),pair=>pair[1]?.realm);
+ const baroniesByRealm=groupBy(Object.values(g.feudal?.baronies||{}),b=>b.realm);
+ const hierCache=new Map();
+ const getHier=r=>{let h=hierCache.get(r);if(!h){h=feudalHierarchy(g,r,holdingsByRealm.get(r)||[],baroniesByRealm.get(r)||[]);hierCache.set(r,h);}return h;};
  for(const p of Object.values(g.provinces)){
   if(controller(g,p.id)!==p.owner)continue;
   if(!provsByOwner.has(p.owner))provsByOwner.set(p.owner,[]);
@@ -629,7 +646,7 @@ function aiMonthly(g,world,fiscal){
   else{
    nation.disarmedSince??=g.turn;
    const prolonged=g.turn-nation.disarmedSince>=3;
-   const rates=levyRates(g,realm);
+   const rates=levyRates(g,realm,getHier(realm),land);
    const recruitmentLand=land.filter(p=>!native.some(a=>a.province===p.id&&invasionReserved(g,a.id)));
    const viableMusters=rankLimit=>recruitmentLand
     .flatMap(p=>['infantry','archers','cavalry'].map(type=>{
@@ -672,7 +689,7 @@ function aiMonthly(g,world,fiscal){
     }
    }
    if(offer&&nation.treasury>=offer.q.cost){
-    const raised=raiseRealmLevy(g,realm,offer.p.id,offer.type,null,offer.limit);
+    const raised=raiseRealmLevy(g,realm,offer.p.id,offer.type,null,offer.limit,rates);
     if(raised.ok){
      delete nation.disarmedSince;
      nation.lastMuster={turn:g.turn,type:offer.type,province:offer.p.id,count:raised.count,cost:raised.cost};
@@ -718,15 +735,15 @@ function aiMonthly(g,world,fiscal){
    openNeighborMarket(g,realm,land,provsByOwner,provMap,reserve);
   const competitive=['hard','ruthless'].includes(g.kingdom?.difficulty);
   if(competitive){
-   const first=fundCompetitivePlan(g,world,realm,land,all,plan,forecast,atWar,provMap,provsByOwner);
+   const first=fundCompetitivePlan(g,world,realm,land,all,plan,forecast,atWar,provMap,provsByOwner,getHier(realm));
    if(first&&(urgent||forecast.balance>=25)&&nation.treasury>=(g.kingdom?.difficulty==='ruthless'?340:460)){
     const revised={...forecast,
      balance:forecast.balance+(first.delay?0:first.goldFlow),
      foodDelta:forecast.foodDelta+(first.delay?0:first.foodFlow)};
-    fundCompetitivePlan(g,world,realm,land,all,plan,revised,atWar,provMap,provsByOwner);
+    fundCompetitivePlan(g,world,realm,land,all,plan,revised,atWar,provMap,provsByOwner,getHier(realm));
    }
   }else{
-   recruitForCampaign(g,realm,land,all,plan,reserve,forecast,urgent);
+   recruitForCampaign(g,realm,land,all,plan,reserve,forecast,urgent,getHier(realm));
    const projects=investmentSlots(nation.treasury-reserve,forecast.balance,land.length);
    for(let i=0;i<projects;i++){
     const before=nation.treasury;

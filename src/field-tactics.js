@@ -265,14 +265,22 @@ export function issueFieldOrder(g, order, point) {
     g.focusTargetId = null;
     g.focusTarget = null;
   }
+  g.waypoints = [];
   return true;
 }
 
-/** Issue a direct battlefield coordinate march order to a regiment. */
+/** Issue a direct battlefield coordinate march order (or queue a waypoint) to a regiment. */
 export function issueGroupMoveOrder(group, x, z, opts = {}) {
   if (!group || group.routed || group.life <= 0 || !Number.isFinite(x) || !Number.isFinite(z)) return false;
   const mx = cap(x, -64, 64);
   const mz = cap(z, -46, 46);
+  if (opts.queue && group.fieldOrder === 'move' && Math.hypot((group.anchorX ?? group.x) - group.x, (group.anchorZ ?? group.z) - group.z) > 0.6) {
+    if (!Array.isArray(group.waypoints)) group.waypoints = [];
+    if (group.waypoints.length < 8) group.waypoints.push([mx, mz]);
+    group.manualOrder = true;
+    return true;
+  }
+  group.waypoints = [];
   syncOrderAliases(group, 'move', mx, mz);
   group.targetX = mx;
   group.targetZ = mz;
@@ -290,6 +298,7 @@ export function issueGroupTargetOrder(group, targetGroup) {
   if (!group || group.routed || group.life <= 0 || !targetGroup || targetGroup.routed || targetGroup.life <= 0 || targetGroup.side === group.side) {
     return false;
   }
+  group.waypoints = [];
   group.focusTargetId = targetGroup.id;
   group.focusTarget = targetGroup.id;
   const nextOrder = group.fieldOrder === 'charge' || group.type === 'cavalry' ? 'charge' : 'advance';
@@ -783,8 +792,16 @@ export function stepField(state, dt) {
       g.vx = 0;
       g.vz = 0;
       if (order === 'move' || order === 'fallback') {
-        syncOrderAliases(g, 'hold', g.x, g.z);
-        g.manualOrder = false;
+        if (order === 'move' && Array.isArray(g.waypoints) && g.waypoints.length) {
+          const [wx, wz] = g.waypoints.shift();
+          syncOrderAliases(g, 'move', wx, wz);
+          g.targetX = wx;
+          g.targetZ = wz;
+          g.status = 'moving';
+        } else {
+          syncOrderAliases(g, 'hold', g.x, g.z);
+          g.manualOrder = false;
+        }
       }
       if (order === 'advance') {
         const distance = dist(g, e) || 1;

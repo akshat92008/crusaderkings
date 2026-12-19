@@ -14,10 +14,14 @@ function ledger(g,h,amount,reason){
 function root(g){
  return g.housePolitics??={houses:{},bonds:{},reviewed:-1};
 }
-const pair=(a,b)=>JSON.stringify([a,b].sort());
+const pair=(a,b)=>a<b?'["'+a+'","'+b+'"]':'["'+b+'","'+a+'"]';
+const hasAnyKey=o=>{for(const _ in o)return true;return false;};
 export function houseAlliance(g,a,b){
- if(!a?.house||!b?.house||a.house===b.house)return false;
- const pact=g.housePolitics?.bonds[pair(a.house,b.house)];
+ const bonds=g.housePolitics?.bonds;
+ if(!bonds||!hasAnyKey(bonds)||!a?.house||!b?.house||a.house===b.house)return false;
+ const ah=a.house,bh=b.house;
+ const k=(ah.includes('"')||ah.includes('\\')||bh.includes('"')||bh.includes('\\'))?JSON.stringify(ah<bh?[ah,bh]:[bh,ah]):pair(ah,bh);
+ const pact=bonds[k];
  return !!pact&&pact.until>g.turn&&!feudStrength(g,a,b)&&!feudStrength(g,b,a);
 }
 

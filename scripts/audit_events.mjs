@@ -19,7 +19,7 @@ import {
 } from '../src/emergent-content.js';
 import { REGIONAL_DECISIONS } from '../src/chronicle-systems.js';
 import { createGame, advanceMonth } from '../src/simulation.js';
-import { buildHistoricalWorld, expandHistoricalWorld } from '../src/historical-world.js';
+import { loadProductionWorld } from './production-world-loader.mjs';
 
 function normText(s) {
  return String(s || '')
@@ -157,9 +157,7 @@ export function runEventAudit({ simulateHorizons = true, writeReport = simulateH
 
  let simulatedEncounters = null;
  if (simulateHorizons) {
-  const base = JSON.parse(readFileSync('data/world.json', 'utf8'));
-  const hist = JSON.parse(readFileSync('data/historical-polities-1450.json', 'utf8'));
-  const world = expandHistoricalWorld(buildHistoricalWorld(base, hist));
+  const world = loadProductionWorld();
   const seen10y = new Set();
   const seen25y = new Set();
   const observedDecisions = new Set();

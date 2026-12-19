@@ -172,6 +172,27 @@ export function tickCausalEconomy(g, world = null, settled = null) {
     if (!arr) { arr = []; armiesByOwner.set(a.owner, arr); }
     arr.push(a);
   }
+  const peopleByRealm = new Map();
+  for (const person of Object.values(g.politics?.people || {})) {
+    if (!person || !person.alive || !person.realm) continue;
+    let arr = peopleByRealm.get(person.realm);
+    if (!arr) { arr = []; peopleByRealm.set(person.realm, arr); }
+    arr.push(person);
+  }
+  const atWarRealms = new Set();
+  for (const w of Object.values(g.conflict?.wars || {})) {
+    if (w && w.status === 'active') {
+      if (w.attacker) atWarRealms.add(w.attacker);
+      if (w.defender) atWarRealms.add(w.defender);
+    }
+  }
+  const factionsByRealm = new Map();
+  for (const fc of Object.values(g.conflict?.factions || {})) {
+    if (!fc || !fc.realm || fc.active === false) continue;
+    let arr = factionsByRealm.get(fc.realm);
+    if (!arr) { arr = []; factionsByRealm.set(fc.realm, arr); }
+    arr.push(fc);
+  }
 
   const globalSupply = Object.fromEntries(STRATEGIC_GOOD_KEYS.map(k => [k, 0]));
   const globalDemand = Object.fromEntries(STRATEGIC_GOOD_KEYS.map(k => [k, 0]));
@@ -183,7 +204,7 @@ export function tickCausalEconomy(g, world = null, settled = null) {
     if (!owned.length) continue;
 
     // Workforce slowly recovers toward 1.0 during peace
-    const atWar = Object.values(g.conflict?.wars || {}).some(w => w.status === 'active' && [w.attacker, w.defender].includes(rid));
+    const atWar = atWarRealms.has(rid);
     r.workforceRatio = clamp(r.workforceRatio + (atWar ? -0.004 : 0.012), 0.55, 1.0);
 
     const taxPenalty = f.policies?.tax === 2 ? 0.92 : f.policies?.tax === 0 ? 1.06 : 1.0;
@@ -339,9 +360,9 @@ export function tickCausalEconomy(g, world = null, settled = null) {
     }
 
     // P2.2 EU5 Personal Creditors: hostile wealthy financiers bankroll active claimant factions
-    const cred = personalCreditorView(g, rid);
+    const cred = personalCreditorView(g, rid, peopleByRealm.get(rid) || []);
     if (cred && cred.claimantFundingRisk && (g.turn || 0) - (r.lastCreditorFundingTurn ?? -99) >= 6) {
-      const factions = Object.values(g.conflict?.factions || {}).filter(fc => fc && fc.realm === rid && fc.active !== false);
+      const factions = factionsByRealm.get(rid) || [];
       const claimantFac = factions.find(fc => fc.kind === 'claimant' || fc.type === 'claimant') || factions[0];
       const person = cred.creditorId ? g.politics?.people?.[cred.creditorId] : null;
       if (claimantFac && person) {
@@ -429,17 +450,25 @@ export function applyCasualtiesToPopulation(g, realmId, provinceId, casualties) 
   }
 }
 
-function resolveRealmCreditor(g, realmId) {
+function resolveRealmCreditor(g, realmId, realmPeople = null) {
   const people = g?.politics?.people || {};
   const rulerId = g?.politics?.realms?.[realmId]?.ruler || null;
   const marketPatronId = g?.hometown?.realms?.[realmId]?.patrons?.market;
   const marketPatron = marketPatronId ? people[marketPatronId] : null;
   let creditor = (marketPatron && marketPatron.alive && marketPatron.realm === realmId && marketPatron.id !== rulerId) ? marketPatron : null;
   if (!creditor) {
-    const candidates = Object.values(people)
-      .filter(p => p && p.alive && p.realm === realmId && p.id !== rulerId)
-      .sort((a, b) => (num(b.wealth) - num(a.wealth)) || ((b.skills?.stewardship || 0) - (a.skills?.stewardship || 0)) || a.id.localeCompare(b.id));
-    creditor = candidates[0] || (rulerId ? people[rulerId] : null) || null;
+    const source = realmPeople || Object.values(people);
+    let best = null;
+    for (const p of source) {
+      if (!p || !p.alive || p.realm !== realmId || p.id === rulerId) continue;
+      if (!best) { best = p; continue; }
+      const dw = num(p.wealth) - num(best.wealth);
+      if (dw > 0) { best = p; continue; }
+      if (dw < 0) continue;
+      const ds = (p.skills?.stewardship || 0) - (best.skills?.stewardship || 0);
+      if (ds > 0 || (ds === 0 && p.id.localeCompare(best.id) < 0)) best = p;
+    }
+    creditor = best || (rulerId ? people[rulerId] : null) || null;
   }
   const opinion = creditor
     ? (rulerId && g?.politics?.opinions?.[creditor.id] && Number.isFinite(g.politics.opinions[creditor.id][rulerId])
@@ -449,10 +478,10 @@ function resolveRealmCreditor(g, realmId) {
   return { creditor, rulerId, opinion };
 }
 
-export function personalCreditorView(g, realmId = g?.player) {
+export function personalCreditorView(g, realmId = g?.player, realmPeople = null) {
   const ce = g?.causalEconomy;
   const r = ce?.realms?.[realmId] || null;
-  const { creditor, opinion } = resolveRealmCreditor(g, realmId);
+  const { creditor, opinion } = resolveRealmCreditor(g, realmId, realmPeople);
   const turn = g?.turn || 0;
   const owedDebt = Math.round(num(r?.debt));
   const inRegency = Boolean(g?.succession?.regency?.[realmId]?.active || g?.politics?.realms?.[realmId]?.regent);

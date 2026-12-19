@@ -11,7 +11,7 @@ import {
  hasHostageBar,coalitionAgainst,joinCoalition,diplomaticThreat,demandTribute,callToArmsOptions,callToArms,willAnswerCall
 } from './diplomacy-systems.js';
 import {
- controller,availableCasusBelli,declareCasusBelliWar,validateCasusBelli,realmFaith
+ controller,availableCasusBelli,buildCasusBelliContext,declareCasusBelliWar,validateCasusBelli,realmFaith
 } from './campaign-war.js';
 import {councilPermission,hasTruce} from './political-conflict.js';
 import {embarked} from './naval-systems.js';
@@ -367,11 +367,12 @@ function inheritDynasticAim(g,realm,opening,goal,target){
  return aim;
 }
 
-export function warOpportunities(g,world,realm,onlyTarget=null,index=null){
+export function warOpportunities(g,world,realm,onlyTarget=null,index=null,preCbCtx=null){
  const f=g.factions[realm],profile=personalityProfile(g,realm),wars=activeWars(g);
  if(!f||openingBar(g,realm,profile,wars))return [];
  const byId=index||new Map(world.provinces.map(p=>[p.id,p]));
  const borders=onlyTarget?[onlyTarget]:borderRealms(g,world,realm);
+ const cbCtx=preCbCtx||(borders.length?buildCasusBelliContext(g):null);
  const opportunities=[];
  const diff=g.kingdom?.difficulty||'normal';
  const hard=diff==='hard'||diff==='ruthless';
@@ -387,7 +388,7 @@ export function warOpportunities(g,world,realm,onlyTarget=null,index=null){
   if(!fronts.length)continue;
   const {weakness}=military;
   const isJust=profile.id==='just';
-  const options=availableCasusBelli(g,world,realm,defender).filter(c=>
+  const options=availableCasusBelli(g,world,realm,defender,cbCtx).filter(c=>
    (f.prestige||0)>=c.prestigeCost&&(!isJust||territorialClaims.has(c.cb))&&validateCasusBelli(g,world,c).valid);
   const playerBias=defender===g.player?(ruthless?-0.10:hard?0:.10):0;
   const minLocal=Math.max(0.88,minimumAssaultRatio(g,realm,defender)+playerBias);
@@ -533,7 +534,7 @@ function shouldAbandonObjective(g,world,realm,old,fronts){
  return null;
 }
 
-export function choosePlan(g,world,realm,old=null,byId=null,forecast=null){
+export function choosePlan(g,world,realm,old=null,byId=null,forecast=null,cbCtx=null){
  initStrategy(g,world);
  const f=g.factions[realm],t=forecast?.rulers.get(realm)??temperament(g,realm),prof=PERSONALITY_PROFILES[t.profile];
  const borders=borderRealms(g,world,realm);
@@ -568,7 +569,7 @@ export function choosePlan(g,world,realm,old=null,byId=null,forecast=null){
   objKind=goal==='defend'?'defend_core':'prosecute_war';
  }else if(f.food<0||f.treasury<150||f.stability<35||unrest>65){
   goal='recover';objKind='stabilize_realm';
- }else if(!humanControlsRealm(g,realm)&&(opening=warOpportunities(g,world,realm,null,byId)[0])){
+ }else if(!humanControlsRealm(g,realm)&&(opening=warOpportunities(g,world,realm,null,byId,cbCtx)[0])){
   goal='conquer';target=opening.defender;
   objKind=opening.cb==='religious_war'?'religious_campaign':opening.cb?'conquer_target':'prepare_claim';
  }else if(top?.threat>=(t.profile==='cautious'?60:72)||coalTarget){
@@ -828,6 +829,7 @@ export function tickStrategy(g,world,fiscal=null){
   if(!a.contingent&&!embarked(g,a.id))forecast.strength.set(a.owner,(forecast.strength.get(a.owner)||0)+armyPower(g,a));
  }
  for(const realm of ownedRealms)if(g.factions[realm])forecast.rulers.set(realm,temperament(g,realm));
+ const cbCtx=buildCasusBelliContext(g);
  const declarations=[];
  for(const realm of Object.keys(g.politics?.realms||{})){
   if(!ownedRealms.has(realm))continue;
@@ -835,7 +837,7 @@ export function tickStrategy(g,world,fiscal=null){
   const signature=warSignature(g,realm);
   const needsAbandon=old&&shouldAbandonObjective(g,world,realm,old,old.fronts||[]);
   if(!old||old.review<=g.turn||old.ruler!==ruler(g,realm)?.id||(old.warSignature??'')!==signature||needsAbandon){
-   const plan=choosePlan(g,world,realm,old,byId,forecast);
+   const plan=choosePlan(g,world,realm,old,byId,forecast,cbCtx);
    if(old&&old.goal===plan.goal&&old.target===plan.target&&!needsAbandon)plan.since=old.since;
    s.plans[realm]=plan;
   }

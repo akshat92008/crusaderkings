@@ -85,7 +85,7 @@ function eligibleTarget(g,r,actor,p,kind){
  if(!p||!free(g,p.id))return false;
  if(kind==='protect_ruler'||kind==='counterespionage')return p.id===actor.id;
  if(p.id===actor.id)return false;
- const local=p.realm===r,opinion=personalOpinion(g,p.id,actor.id),landed=local&&localHoldings(g,r,p.id).length>0;
+ const local=p.realm===r,opinion=personalOpinion(g,p.id,actor.id);
  if(kind==='investigate')return !knownSecrets(g,r).some(s=>s.person===p.id&&s.kind!=='contested');
  if(kind==='abduct')return local;
  if(kind==='assassinate')return !local||!!g.feudal?.claimants?.[key(r,p.id)];
@@ -99,11 +99,11 @@ function eligibleTarget(g,r,actor,p,kind){
  if(kind==='courtship')return local&&!actor.spouse&&!p.spouse&&!closeKin(actor,p)&&opinion>=-10;
  if(kind==='seduce')return !actor.lovers?.includes(p.id)&&!closeKin(actor,p)&&opinion>=-15;
  if(kind==='influence')return local&&Object.values(g.politics.realms[r]?.council||{}).includes(p.id);
- if(kind==='undermine')return landed||!local;
+ if(kind==='undermine')return !local||(local&&localHoldings(g,r,p.id).length>0);
  if(kind==='claimant'||kind==='support_claimant')return local&&Object.values(g.feudal?.claimants||{}).some(x=>x.realm===r&&x.person===p.id);
  if(kind==='recruit_agent')return !network(g,r)[p.id]&&(local||(p.traits?.includes('greedy')||(p.personality?.greed||0)>=20||opinion>=10));
  if(kind==='gather_info')return !local;
- if(kind==='expose_corruption')return local||landed||Object.values(g.institutions?.realms?.[p.realm]?.offices||{}).some(o=>o.person===p.id);
+ if(kind==='expose_corruption')return local||Object.values(g.institutions?.realms?.[p.realm]?.offices||{}).some(o=>o.person===p.id);
  if(kind==='faction')return local&&activeFactions(g,r,p.id).length>0;
  if(kind==='sabotage')return !local;
  if(kind==='fabricate')return !knownSecrets(g,r).some(s=>s.person===p.id&&s.kind==='contested');

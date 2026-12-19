@@ -34,8 +34,8 @@ export function provinceTechView(g,provinceId){
  if(!t)return null;
  return TECH_KEYS.map(k=>({id:k,...REGIONAL_TECHS[k],level:t.levels?.[k]||1,progress:Math.round(t.progress?.[k]||0)}));
 }
-export function realmTechSummary(g,r){
- const land=own(g,r);
+export function realmTechSummary(g,r,preLand=null){
+ const land=preLand||own(g,r);
  if(!land.length)return Object.fromEntries(TECH_KEYS.map(k=>[k,1]));
  const out={};
  for(const k of TECH_KEYS){
@@ -74,9 +74,19 @@ export function initIdentity(g,world){if(g.identity?.version===1){g.identity.pro
  for(const [r,c] of Object.entries(g.civic.realms)){s.realms[r]={traditions:initialTraditions(g,r),innovations:[],research:null,lastTradition:-120,lastFaith:-120,faithAuthority:55};}
  for(const p of world.provinces)s.institutions[p.id]={level:0,faith:g.civic.provinces[p.id].faith,lastConsultation:-12};
  return s;}
-export function identityModifiers(g,r){const s=g.identity?.realms[r],out={tax:1,levy:1,trade:1,build:1,scheme:0,diplomacy:0,research:0,acceptance:0,unrest:0};if(!s)return out;for(const d of [...s.traditions.map(id=>TRADITIONS[id]),...s.innovations.map(id=>INNOVATIONS[id])])if(d)for(const k of Object.keys(out))if(typeof d[k]==='number')out[k]=['tax','levy','trade','build'].includes(k)?out[k]*d[k]:out[k]+d[k];const faith=faithCharterModifiers(g,r),culture=cultureModifiers(g,r);for(const k of Object.keys(faith))out[k]+=faith[k];for(const k of Object.keys(culture))out[k]+=culture[k];
+export function identityUnrestModifier(g,r){
+ const s=g.identity?.realms[r];if(!s)return 0;
+ let unrest=0;
+ for(const id of s.traditions){const d=TRADITIONS[id];if(d&&typeof d.unrest==='number')unrest+=d.unrest;}
+ for(const id of s.innovations){const d=INNOVATIONS[id];if(d&&typeof d.unrest==='number')unrest+=d.unrest;}
+ const faith=faithCharterModifiers(g,r),culture=cultureModifiers(g,r);
+ if(typeof faith.unrest==='number')unrest+=faith.unrest;
+ if(typeof culture.unrest==='number')unrest+=culture.unrest;
+ return unrest;
+}
+export function identityModifiers(g,r,preLand=null){const s=g.identity?.realms[r],out={tax:1,levy:1,trade:1,build:1,scheme:0,diplomacy:0,research:0,acceptance:0,unrest:0};if(!s)return out;for(const d of [...s.traditions.map(id=>TRADITIONS[id]),...s.innovations.map(id=>INNOVATIONS[id])])if(d)for(const k of Object.keys(out))if(typeof d[k]==='number')out[k]=['tax','levy','trade','build'].includes(k)?out[k]*d[k]:out[k]+d[k];const faith=faithCharterModifiers(g,r),culture=cultureModifiers(g,r);for(const k of Object.keys(faith))out[k]+=faith[k];for(const k of Object.keys(culture))out[k]+=culture[k];
  const fSys=faithSystemModifiers(g,r);if(fSys){out.tax*=fSys.tax??1;out.levy*=fSys.levy??1;}
- const tech=realmTechSummary(g,r);
+ const tech=realmTechSummary(g,r,preLand);
  if(tech){
   if(tech.military_org>1)out.levy*=1+((tech.military_org-1)*0.03);
   if(tech.construction>1)out.build*=Math.max(0.7,1-((tech.construction-1)*0.03));
@@ -133,7 +143,10 @@ export function identityAction(g,world,action,id,extra){const s=initIdentity(g,w
  if(action==='adopt-faith'){if(!localIdentities(g,r).faith.includes(id)||id===c.faith||g.turn-state.lastFaith<120||f.treasury<250)return no('Select a faith present in controlled land; requires 250 gold and ten years between changes.');f.treasury-=250;c.faith=id;ruler(g,r).civic.faith=id;state.lastFaith=g.turn;state.faithAuthority=40;f.legitimacy=cap(f.legitimacy-8,0,100);note(g,r,'The ruler adopted a different local faith. Provincial identities remain unchanged.');return ok('Ruler faith changed.');}
  return no('Unknown identity action.');}
 export function tickIdentity(g,world){const s=initIdentity(g,world);if(s.lastTick===g.turn)return;s.lastTick=g.turn;if(g.turn%3!==0)return;
- for(const [r,state] of Object.entries(s.realms)){const f=g.factions[r],c=g.civic.realms[r],land=own(g,r);if(!land.length){if(state.faithCharter?.council||state.faithExchange)tickFaithCharter(g,r,land);if(state.culturalCourt?.study)tickCulture(g,r,land);continue;}const mod=identityModifiers(g,r);
+ const worldById=new Map((world?.provinces||[]).map(wp=>[wp.id,wp]));
+ const landByRealm=new Map();
+ for(const p of Object.values(g.provinces)){if(p.owner&&controller(g,p.id)===p.owner){let arr=landByRealm.get(p.owner);if(!arr){arr=[];landByRealm.set(p.owner,arr);}arr.push(p);}}
+ for(const [r,state] of Object.entries(s.realms)){const f=g.factions[r],c=g.civic.realms[r],land=landByRealm.get(r)||[];if(!land.length){if(state.faithCharter?.council||state.faithExchange)tickFaithCharter(g,r,land);if(state.culturalCourt?.study)tickCulture(g,r,land);continue;}const mod=identityModifiers(g,r,land);
  let backing=0;for(const p of land){const i=s.institutions[p.id],l=g.civic.provinces[p.id];if(i.level&&i.faith===l.faith){l.localTrust=cap(l.localTrust+i.level,0,100);l.devotion=cap(l.devotion+1,0,100);if(i.faith===c.faith)backing+=i.level;}const temple=subholdingProfile(g,p.id).temple;if(temple){l.localTrust=cap(l.localTrust+temple,0,100);if(l.faith===c.faith)backing+=temple;}l.acceptance=cap(l.acceptance+mod.acceptance,0,100);}
  state.faithAuthority=cap(state.faithAuthority+cap((45+Math.min(40,backing*5)-state.faithAuthority)*.15,-3,3),0,100);if(state.faithAuthority>=70&&g.turn%12===0)f.legitimacy=cap(f.legitimacy+1,0,100);
  tickFaithCharter(g,r,land);tickCulture(g,r,land);
@@ -141,11 +154,11 @@ export function tickIdentity(g,world){const s=initIdentity(g,world);if(s.lastTic
    const t=ensureProvinceTech(g,p.id,p);
    const learn=(ruler(g,r)?.skills?.learning||1);
    const instLvl=s.institutions[p.id]?.level||0;
+   const neighbors=worldById.get(p.id)?.neighbors||[];
    for(const k of TECH_KEYS){
     const lvl=t.levels[k]||1;
     if(lvl>=5)continue;
     let gain=1+Math.floor(learn/3)+(instLvl>0?1:0);
-    const neighbors=world?.provinces?.find(wp=>wp.id===p.id)?.neighbors||[];
     for(const nid of neighbors){
      const nt=g.identity?.provinceTech?.[nid];
      if(nt&&(nt.levels?.[k]||1)>lvl){gain+=1;break;}

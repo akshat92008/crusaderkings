@@ -41,9 +41,11 @@ function ensureFactionFields(g,x){
  return x;
 }
 
+const ensuredFactions=new WeakSet();
 export function initConflict(g){
  const c=g.conflict??={next:1,seed:987123,lastTick:-1,factions:{},schemes:{},claims:{},wars:{},truces:{},favors:{},council:{},history:[]};
- for(const x of Object.values(c.factions||{}))ensureFactionFields(g,x);
+ const factions=c.factions;
+ if(factions)for(const k in factions){const x=factions[k];if(x&&!ensuredFactions.has(x)){ensureFactionFields(g,x);if(x.leader||!x.memberLords.length)ensuredFactions.add(x);}}
  return c;
 }
 function rng(c){c.seed=(Math.imul(c.seed,1664525)+1013904223)>>>0;return c.seed/4294967296;}
@@ -349,7 +351,7 @@ function beginCivilWar(g,x,world=null){
   g.factions[rebelId]={
    id:rebelId,name:f.name+' Rebels',color:'#9b2c2c',government:f.government||'feudal',
    rebel:true,origin:x.realm,civilWar:x.id,
-   treasury:warChest,food:250,stability:55,legitimacy:40,
+   treasury:warChest,food:250,stability:55,legitimacy:40,prestige:0,
    policies:{tax:1,levy:1,tolerance:1},relations:{[x.realm]:-100},treaties:{},tech:f.tech||1
   };
   const goalProv=x.members[0];
@@ -577,7 +579,7 @@ function candidateFactionTypes(g,world,realm,s,f,local,disloyalIds){
  if(relMembers.length&&!activeKinds.has('religious')){
   out.push({kind:'religious',members:relMembers});
  }
- const est=politicalEstates(g,realm);
+ const est=politicalEstates(g,realm,local);
  const nobleMembers=local.filter(([,v])=>v.loyalty<52&&v.lord!==s.ruler&&!isImprisoned(g,v.lord)&&(est.byLord[v.lord]?.grievance>0||(g.feudal?.tyranny?.[realm]||0)>=15)).map(([id])=>id);
  if(nobleMembers.length&&!activeKinds.has('noble')){
   out.push({kind:'noble',members:nobleMembers});
@@ -638,8 +640,14 @@ export function tickConflict(g,world){
  }
 
  if(g.turn%3!==0)return;
+ const holdingsByRealm=new Map();
+ for(const pair of Object.entries(g.politics.holdings||{})){
+  const rm=pair[1]?.realm;
+  if(!rm||g.provinces[pair[0]]?.owner!==rm)continue;
+  let arr=holdingsByRealm.get(rm);if(!arr){arr=[];holdingsByRealm.set(rm,arr);}arr.push(pair);
+ }
  for(const [realm,s] of Object.entries(g.politics.realms)){
-  const f=g.factions[realm],local=holdings(g,realm);
+  const f=g.factions[realm],local=holdingsByRealm.get(realm)||[];
   if(!f||!local.length)continue;
   const disloyalIds=local.filter(([,v])=>v.loyalty<42&&v.lord!==s.ruler&&!isImprisoned(g,v.lord)&&!((g.politics?.people?.[v.lord]?.noRebelUntil||0)>g.turn)).map(([id])=>id);
 
@@ -678,7 +686,7 @@ export function tickConflict(g,world){
     const realmFaith=g.civic?.realms?.[realm]?.faith;
     x.members=local.filter(([id,v])=>v.loyalty<45&&v.lord!==s.ruler&&!isImprisoned(g,v.lord)&&((realmFaith&&g.civic?.provinces?.[id]?.faith!==realmFaith)||(realmFaith&&g.politics.people[v.lord]?.civic?.faith!==realmFaith))).map(([id])=>id);
    }else if(x.kind==='noble'){
-    const est=politicalEstates(g,realm);
+    const est=politicalEstates(g,realm,local);
     x.members=local.filter(([,v])=>v.loyalty<52&&v.lord!==s.ruler&&!isImprisoned(g,v.lord)&&(est.byLord[v.lord]?.grievance>0||(g.feudal?.tyranny?.[realm]||0)>=15)).map(([id])=>id);
    }else{
     x.members=[...disloyalIds];

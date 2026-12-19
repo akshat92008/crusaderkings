@@ -314,13 +314,15 @@ export function drawCurvedRealmLabel(c,text,points,toScreen,w,h,zoom,used=null){
  c.textAlign='center';c.textBaseline='middle';
  const width=c.measureText(spaced).width;
 
- // Check collision against existing markers/labels before drawing; nudge down once if hitting a unit/capital.
+ // Check collision against existing markers/labels before drawing; nudge down/up once if hitting a unit/capital/label.
  let cx=baseX,cy=baseY;
- const hits=(tx,ty)=>used&&used.some(([px,py,pw,ph=22])=>Math.abs(tx-px)<(width+pw)*0.48&&Math.abs(ty-py)<(fontSize+ph)*0.55);
- if(hits(cx,cy))cy+=26;
+ const arcLift=Math.min(width*0.09,11+realmPxSpan*0.04)*(rot>=0?1:-1);
+ const boxH=fontSize+Math.abs(arcLift)*0.85+12;
+ const hits=(tx,ty)=>used&&used.some(([px,py,pw,ph=22])=>Math.abs(tx-px)<(width+pw)*0.56&&Math.abs(ty-py)<(boxH+ph)*0.56);
+ if(hits(cx,cy))cy=baseY+26;
+ if(hits(cx,cy))cy=baseY-24;
  if(hits(cx,cy)){c.restore();return null;}
 
- const arcLift=Math.min(width*0.09,11+realmPxSpan*0.04)*(rot>=0?1:-1);
  const chars=[...spaced];
  const adv=[];let totalW=0;
  for(const ch of chars){const cw=c.measureText(ch).width;adv.push(cw);totalW+=cw;}
@@ -339,7 +341,7 @@ export function drawCurvedRealmLabel(c,text,points,toScreen,w,h,zoom,used=null){
   cur+=adv[i];
  }
  c.restore();
- return [cx,cy,width,fontSize+6];
+ return [cx,cy,width,boxH];
 }
 
 export function drawMarchArc(c,fromPx,toPx,friendly=true){

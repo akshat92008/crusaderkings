@@ -70,9 +70,9 @@ export function provinceHoldingModifiers(g,id){
  for(const [bk,def] of Object.entries(HOLDING_BUILDINGS)){const lvl=l.holdings[def.holding]?.buildings?.[bk]||0;if(!lvl)continue;for(const k of Object.keys(out))if(def[k])out[k]+=def[k]*lvl;}
  return out;
 }
-export function economyModifiers(g,realm){
+export function economyModifiers(g,realm,preLand=null){
  const s=g.economy?.realms[realm];if(!s)return {cost:1,tax:1,levy:1,trade:1};
- const land=own(g,realm);
+ const land=preLand||own(g,realm);
  let hTax=0,hLevy=0,hTrade=0,devPenalty=0;
  if(land.length){
   for(const p of land){

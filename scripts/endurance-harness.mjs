@@ -23,8 +23,10 @@ import { Worker, isMainThread, parentPort, workerData } from 'node:worker_thread
 import { fileURLToPath } from 'node:url';
 import { createGame, advanceMonth, snapshot, restoreGame, empireStats, armySize } from '../src/simulation.js';
 import { createBattleContract, resolveContractBattle } from '../src/battle-contract.js';
+import { loadProductionWorld } from './production-world-loader.mjs';
 
-const fullWorld = JSON.parse(fs.readFileSync(new URL('../data/world.json', import.meta.url), 'utf8'));
+const fullWorld = loadProductionWorld();
+const USE_SLICE = process.argv.includes('--slice') || process.env.ENDURANCE_SLICE === '1';
 
 function buildRegionalSlice(baseWorld, maxRealms = 8) {
   const preferred = [
@@ -58,11 +60,10 @@ function median(arr) {
   return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
 }
 
-function runSeed(sliceWorld, seed, years = 100) {
-  const player = sliceWorld.factions[seed % sliceWorld.factions.length].id;
-  const g = createGame(sliceWorld, player);
-  g.seed = 1450 + seed * 97;
-  if (g.politics) g.politics.seed = (1450 + seed * 131) >>> 0;
+function runSeed(targetWorld, seed, years = 100) {
+  const player = targetWorld.factions[seed % targetWorld.factions.length].id;
+  const campaignSeed = 1450 + seed * 97;
+  const g = createGame(targetWorld, player, { seed: campaignSeed });
 
   for (const [idx, f] of Object.values(g.factions).entries()) {
     if (f.id === 'independent') continue;
@@ -71,7 +72,7 @@ function runSeed(sliceWorld, seed, years = 100) {
   }
 
   const initialPop = Object.values(g.provinces).reduce((s, p) => s + p.population, 0);
-  const initialRealms = sliceWorld.factions.length;
+  const initialRealms = targetWorld.factions.length;
   const checkpoints = {};
   let nanCount = 0;
   let landlessSovereigns = 0;
@@ -83,7 +84,7 @@ function runSeed(sliceWorld, seed, years = 100) {
   const totalMonths = years * 12;
 
   for (let m = 1; m <= totalMonths; m++) {
-    advanceMonth(g, sliceWorld);
+    advanceMonth(g, targetWorld);
 
     for (const f of Object.values(g.factions)) {
       if (f.id === 'independent') continue;
@@ -115,7 +116,7 @@ function runSeed(sliceWorld, seed, years = 100) {
         const rebellionRisks = [];
         const inflations = [];
 
-        for (const f of sliceWorld.factions) {
+        for (const f of targetWorld.factions) {
           const owned = landedCounts.get(f.id) || 0;
           if (owned > 0) {
             aliveRealms++;
@@ -158,7 +159,7 @@ function runSeed(sliceWorld, seed, years = 100) {
 
   const elapsedMs = performance.now() - t0;
   const saved = snapshot(g);
-  const restored = restoreGame(saved, sliceWorld);
+  const restored = restoreGame(saved, targetWorld);
   const roundtripOk =
     restored.year === g.year &&
     restored.turn === g.turn &&
@@ -180,9 +181,9 @@ function runSeed(sliceWorld, seed, years = 100) {
 }
 
 if (!isMainThread) {
-  const { seeds, years, maxRealms } = workerData;
-  const sliceWorld = buildRegionalSlice(fullWorld, maxRealms);
-  const out = seeds.map(s => runSeed(sliceWorld, s, years));
+  const { seeds, years, maxRealms, useSlice } = workerData;
+  const targetWorld = useSlice ? buildRegionalSlice(fullWorld, maxRealms) : fullWorld;
+  const out = seeds.map(s => runSeed(targetWorld, s, years));
   parentPort.postMessage(out);
   process.exit(0);
 }
@@ -239,9 +240,9 @@ const SEEDS = Number(process.env.ENDURANCE_SEEDS || 20);
 const YEARS = Number(process.env.ENDURANCE_YEARS || 100);
 const MAX_REALMS = Number(process.env.ENDURANCE_REALMS || 8);
 const WORKERS = Math.max(1, Math.min(os.cpus().length, SEEDS));
-const sliceWorld = buildRegionalSlice(fullWorld, MAX_REALMS);
+const sliceWorld = USE_SLICE ? buildRegionalSlice(fullWorld, MAX_REALMS) : fullWorld;
 
-console.log(`=== Reign 1450 Parallel Endurance Harness (${SEEDS} seeds x ${YEARS} years · ${sliceWorld.factions.length} realms / ${sliceWorld.provinces.length} provinces · ${WORKERS} workers) ===`);
+console.log(`=== Reign 1450 Parallel Endurance Harness (${SEEDS} seeds x ${YEARS} years · ${sliceWorld.meta?.mapVersion || 'legacy'} · ${sliceWorld.factions.length} realms / ${sliceWorld.provinces.length} provinces · ${WORKERS} workers) ===`);
 const wallStart = performance.now();
 
 const buckets = Array.from({ length: WORKERS }, () => []);
@@ -249,7 +250,7 @@ for (let s = 1; s <= SEEDS; s++) buckets[(s - 1) % WORKERS].push(s);
 
 const workerPromises = buckets.map(seeds => new Promise((resolve, reject) => {
   const w = new Worker(fileURLToPath(import.meta.url), {
-    workerData: { seeds, years: YEARS, maxRealms: MAX_REALMS }
+    workerData: { seeds, years: YEARS, maxRealms: MAX_REALMS, useSlice: USE_SLICE }
   });
   w.on('message', resolve);
   w.on('error', reject);
@@ -287,6 +288,13 @@ const allRoundtripsOk = results.every(r => r.roundtripOk);
 const avgMsPerYear = Number((results.reduce((s, r) => s + r.msPerYear, 0) / results.length).toFixed(2));
 
 const report = {
+  world: {
+    mapVersion: sliceWorld.meta?.mapVersion || 'unknown',
+    districts: sliceWorld.provinces.length,
+    realms: sliceWorld.factions.length,
+    sliced: USE_SLICE
+  },
+  environment: { node: process.version, platform: process.platform, arch: process.arch },
   seeds: SEEDS,
   years: YEARS,
   wallSeconds: wallSec,

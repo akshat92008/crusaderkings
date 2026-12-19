@@ -3,6 +3,7 @@ import {campaignStream,validCampaignSeed} from './campaign-seed.js';
 import {advanceReign,highGroundObjection} from './living-reign.js';
 import {diplomaticGift} from './dynastic-ties.js';
 import {advanceDeccan,recordDeccanBattle} from './deccan.js';
+import {advanceCourtChapters,recordChapterBattle} from './great-power-chapters.js';
 import {groupBy} from './group-by.js';
 import {homeRealm,queueHomeProject,tickHometown,hometownModifiers,homeFoodOutput,homeRecruitmentRequirement,applyCapitalSiegeDamage} from './hometown.js';
 import {invasionReserved} from './invasion-reservations.js';
@@ -127,7 +128,8 @@ export function empireStats(g,owner,cache=null){
  const gw=greatWorkModifiers(g,owner),bl=bloodlineModifiers(g,owner),dlcMod=dlcModifiers(g,owner);
  const stewardship=g.kingdom?.courts?.[owner]?.steward||0;
  const homeMod=hometownModifiers(g,owner);
- const rawTaxStack=xr.tax*homeMod.tax*dlcMod.tax*economyModifiers(g,owner).tax*heritageModifiers(g,owner).tax*civicModifiers(g,owner).tax*politicalRevenue(g,owner,cache?.hierarchy)*gw.tax*bl.taxMod*ceMod.taxMultiplier*cpMod.taxMod*gpMod.taxMod;
+ const ownedCtrl=cache?.provs?p.filter(pr=>controller(g,pr.id)===owner):p;
+ const rawTaxStack=xr.tax*homeMod.tax*dlcMod.tax*economyModifiers(g,owner,p).tax*heritageModifiers(g,owner).tax*civicModifiers(g,owner,ownedCtrl).tax*politicalRevenue(g,owner,cache?.hierarchy)*gw.tax*bl.taxMod*ceMod.taxMultiplier*cpMod.taxMod*gpMod.taxMod;
  const effectiveTaxMult=softCapTaxMultiplier(rawTaxStack);
  const taxRate=effectiveTaxMult*tax*(1+stewardship*.025+(Math.max(1,f?.tech||1)-1)*.018);
  const taxIncome=landed?Math.round(taxRate*p.reduce((sum,pr)=>sum+provinceTaxBase(g,pr),0)):0;
@@ -246,7 +248,7 @@ export function developProvince(g,realm,provinceId,kind,world=null){
  if(realm===g.player)makeLog(g,`${b.name} level ${p.buildings[kind]} completed in province ${provinceId}.`);
  return {ok:true,msg:`Built ${b.name}`};
 }
-export function levyRates(g,realm){
+export function levyRates(g,realm,hierarchy=null,preLand=null){
  const f=g.factions[realm];
  if(!f)return null;
  const doctrine=militaryDoctrine(f);
@@ -254,7 +256,7 @@ export function levyRates(g,realm){
  const home=hometownModifiers(g,realm),prosMod=prosperityModifiers(g,realm).levy*greatWorkModifiers(g,realm).levy;
  return {
   doctrine,primary,cost:home.cost*economyModifiers(g,realm).cost,
-  manpower:politicalLevy(g,realm)*civicModifiers(g,realm).levy*heritageModifiers(g,realm).levy*prosMod*home.recruit
+  manpower:politicalLevy(g,realm,hierarchy)*civicModifiers(g,realm,preLand).levy*heritageModifiers(g,realm).levy*prosMod*home.recruit
  };
 }
 // Conscription pressure belongs to the district, including after a transfer.
@@ -291,10 +293,10 @@ export function recruit(g,provinceId,type='infantry',expected=null){
  }
  return raiseRealmLevy(g,g.player,provinceId,type);
 }
-export function raiseRealmLevy(g,realm,provinceId,type,armyId=undefined,rankLimit=Infinity){
+export function raiseRealmLevy(g,realm,provinceId,type,armyId=undefined,rankLimit=Infinity,rates=null){
  const p=g.provinces[provinceId],f=g.factions[realm];
  if(!p||p.owner!==realm||controller(g,p.id)!==realm)return {ok:false,msg:'Select your own province'};
- const quote=recruitmentQuote(g,provinceId,type,realm,null,rankLimit);
+ const quote=recruitmentQuote(g,provinceId,type,realm,rates,rankLimit);
  if(!quote)return {ok:false,msg:'Unknown troop type'};
  const {cost,doctrine,count:recruited}=quote;
  if(!quote.available)return {ok:false,msg:quote.reason};
@@ -445,6 +447,7 @@ export function concludeBattle(g,battle,result,world=null){
  const attCasualties=Math.max(0,oldsize-forces.reduce((n,a)=>n+armySize(a),0));
  const defCasualties=Math.max(0,enemyStartSize-defenders.reduce((n,a)=>n+armySize(a),0));
  recordDeccanBattle(g,was,battle.to,result.victory,attCasualties);
+ recordChapterBattle(g,was,battle.to,result.victory,attCasualties);
  const contract=createBattleContract(g,{
   attackerRealm:g.player,
   defenderRealm:was,
@@ -699,6 +702,7 @@ export function advanceMonth(g,world){
  advanceReign(g);
  recordChange('Inner court');
  advanceDeccan(g);
+ advanceCourtChapters(g);
  // Reconcile the forecast with all later council, construction and war transactions.
  if(start&&openingRealm===g.player){
   const flow=fiscal.get(openingRealm);

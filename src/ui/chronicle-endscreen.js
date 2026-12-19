@@ -1,8 +1,10 @@
 /* Greatest Story Illustrated Dynasty Chronicle End Screen, PNG Share Card Exporter, & First-Hour Guided Sovereign Onboarding */
 import {dynastyChronicleSummary, playerAchievements} from '../chronicle-systems.js';
+import {FLAGSHIP_OPENERS} from '../interface-experience.js';
 import {getRealmCoA, drawCoAOnCanvas, renderCoASvg} from './coat-of-arms.js';
 
 const ONBOARDING_STORE = 'sovereign1450.onboarding.v1';
+const escAttr = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const ONBOARDING_STEPS = [
  {id:'crown', label:'Inspect Crown', hint:'Review your realm, laws & succession', action:'tab:realm'},
  {id:'capital', label:'Visit Living Capital', hint:'Build structures & manage citizens', action:'open-capital'},
@@ -24,14 +26,19 @@ function saveOnboardingState(st){
 
 export function createOnboardingController(stripEl, callbacks={}){
  let state=loadOnboardingState();
+ let activeRealm=null;
  const render=()=>{
   if(!stripEl)return;
   const completedCount=ONBOARDING_STEPS.filter(s=>state.done[s.id]).length;
   if(state.dismissed||completedCount>=ONBOARDING_STEPS.length){stripEl.hidden=true;return;}
   stripEl.hidden=false;
   const step=ONBOARDING_STEPS.find(s=>!state.done[s.id]);
-  stripEl.innerHTML='<div class="onboarding-head"><strong>Royal duties · '+(completedCount+1)+' of '+ONBOARDING_STEPS.length+'</strong>'+
-   '<button type="button" class="onboarding-step" data-onboard-action="'+step.action+'" data-onboard-id="'+step.id+'" title="'+step.hint+'">'+step.label+' ›</button>'+
+  const opener=activeRealm?FLAGSHIP_OPENERS[activeRealm]:null;
+  const badge=opener?.badge||'Royal duties';
+  const label=(step.id==='crown'&&opener?.crownLabel)?opener.crownLabel:step.label;
+  const hint=(step.id==='crown'&&opener?.crownHint)?opener.crownHint:(step.id==='battle'&&opener?.battleHint)?opener.battleHint:step.hint;
+  stripEl.innerHTML='<div class="onboarding-head"><strong>'+escAttr(badge)+' · '+(completedCount+1)+' of '+ONBOARDING_STEPS.length+'</strong>'+
+   '<button type="button" class="onboarding-step" data-onboard-action="'+step.action+'" data-onboard-id="'+step.id+'" title="'+escAttr(hint)+'">'+escAttr(label)+' ›</button>'+
    '<button type="button" class="smallbtn" data-onboard-dismiss aria-label="Skip guided onboarding" title="Dismiss guide">×</button></div>';
  };
  stripEl?.addEventListener('click',e=>{
@@ -47,6 +54,10 @@ export function createOnboardingController(stripEl, callbacks={}){
  });
  return {
   render,
+  setRealm(realm){
+   activeRealm=realm||null;
+   render();
+  },
   mark(id){
    if(!id||state.done[id])return;
    state.done[id]=true;

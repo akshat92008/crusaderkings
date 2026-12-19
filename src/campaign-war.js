@@ -116,17 +116,31 @@ function retreat(g,realm,id,preferred){
  }
 }
 
-function districtForProvince(g,id){
+function districtForProvince(g,id,byProv=null){
+ if(byProv)return byProv.get(id)||null;
  return Object.values(g.feudal?.districts||{}).find(d=>d.members?.includes(id))||null;
 }
 
+const worldProvIndexCache=new WeakMap();
+function worldProvIndex(world){
+ const arr=world?.provinces;
+ if(!Array.isArray(arr))return null;
+ let map=worldProvIndexCache.get(arr);
+ if(!map||map.size!==arr.length){
+  map=new Map();
+  for(const wp of arr)map.set(wp.id,wp);
+  worldProvIndexCache.set(arr,map);
+ }
+ return map;
+}
 function borderNeighbors(g,world,a,b){
  if(!world?.provinces?.length)return [];
- const out=[];
- for(const wp of world.provinces){
-  if(g.provinces[wp.id]?.owner!==a)continue;
-  for(const nid of wp.neighbors||[]){
-   if(g.provinces[nid]?.owner===b&&!out.includes(nid))out.push(nid);
+ const byId=worldProvIndex(world),out=[],seen=new Set();
+ for(const p of Object.values(g.provinces||{})){
+  if(p.owner!==a)continue;
+  const wp=byId?.get(p.id);
+  for(const nid of wp?.neighbors||[]){
+   if(g.provinces[nid]?.owner===b&&!seen.has(nid)){seen.add(nid);out.push(nid);}
   }
  }
  return out;
@@ -182,35 +196,85 @@ export function findDepositionSuccessor(g,realm){
  return null;
 }
 
-export function availableCasusBelli(g,world,attacker,defender){
+export function buildCasusBelliContext(g){
+ const armyStr=new Map();
+ for(const a of Object.values(g.armies||{})){
+  if(a.contingent)continue;
+  armyStr.set(a.owner,(armyStr.get(a.owner)||0)+(a.infantry||0)+(a.archers||0)+(a.cavalry||0));
+ }
+ const districtByProv=new Map();
+ for(const d of Object.values(g.feudal?.districts||{})){
+  for(const mid of d.members||[])if(!districtByProv.has(mid))districtByProv.set(mid,d);
+ }
+ const claimsByRealm=new Map();
+ for(const cl of Object.values(g.conflict?.claims||{})){
+  let arr=claimsByRealm.get(cl.realm);if(!arr){arr=[];claimsByRealm.set(cl.realm,arr);}arr.push(cl);
+ }
+ const provsByOwner=new Map();
+ for(const p of Object.values(g.provinces||{})){
+  if(!p?.owner)continue;
+  let arr=provsByOwner.get(p.owner);if(!arr){arr=[];provsByOwner.set(p.owner,arr);}arr.push(p);
+ }
+ const courtClaimantsByRealm=new Map();
+ for(const p of Object.values(g.politics?.people||{})){
+  if(!p?.alive||p.age<18||!p.claims?.length||isImprisoned(g,p.id))continue;
+  let arr=courtClaimantsByRealm.get(p.realm);if(!arr){arr=[];courtClaimantsByRealm.set(p.realm,arr);}arr.push(p);
+ }
+ const feudalClaimantsByTarget=new Map();
+ for(const c of Object.values(g.feudal?.claimants||{})){
+  const per=alive(g,c.person);
+  if(!per||isImprisoned(g,c.person))continue;
+  let arr=feudalClaimantsByTarget.get(c.realm);if(!arr){arr=[];feudalClaimantsByTarget.set(c.realm,arr);}arr.push({person:c.person,realm:per.realm});
+ }
+ return {armyStr,districtByProv,claimsByRealm,provsByOwner,courtClaimantsByRealm,feudalClaimantsByTarget};
+}
+
+export function availableCasusBelli(g,world,attacker,defender,cbCtx=null){
  if(!g?.factions?.[attacker]||!g?.factions?.[defender]||attacker===defender)return [];
- const defProvs=own(g,defender);
+ const defProvs=cbCtx?(cbCtx.provsByOwner.get(defender)||[]):own(g,defender);
  if(!defProvs.length)return [];
- const attProvs=own(g,attacker);
+ const attProvs=cbCtx?(cbCtx.provsByOwner.get(attacker)||[]):own(g,attacker);
  if(!attProvs.length)return [];
  const out=[];
  const borders=borderNeighbors(g,world,attacker,defender);
  const defSeat=defProvs[0].id;
- const attStr=Object.values(g.armies||{}).filter(a=>a.owner===attacker&&!a.contingent).reduce((n,a)=>n+(a.infantry||0)+(a.archers||0)+(a.cavalry||0),0);
- const defStr=Object.values(g.armies||{}).filter(a=>a.owner===defender&&!a.contingent).reduce((n,a)=>n+(a.infantry||0)+(a.archers||0)+(a.cavalry||0),0);
-
- // 1. county_claim
- for(const cl of Object.values(g.conflict?.claims||{})){
-  if(cl.realm===attacker&&g.provinces[cl.province]?.owner===defender&&validClaimRecord(g,cl)){
-   out.push({cb:'county_claim',attacker,defender,target:cl.province,goal:cl.province,titleId:'c:'+cl.province,claimant:cl.claimant||null,prestigeCost:CASUS_BELLI.county_claim.prestigeCost});
+ let attStr=0,defStr=0;
+ if(cbCtx){
+  attStr=cbCtx.armyStr.get(attacker)||0;
+  defStr=cbCtx.armyStr.get(defender)||0;
+ }else{
+  for(const a of Object.values(g.armies||{})){
+   if(a.contingent)continue;
+   const sz=(a.infantry||0)+(a.archers||0)+(a.cavalry||0);
+   if(a.owner===attacker)attStr+=sz;
+   else if(a.owner===defender)defStr+=sz;
+  }
+ }
+ const claims=cbCtx?(cbCtx.claimsByRealm.get(attacker)||[]):Object.values(g.conflict?.claims||{});
+ const districtByProv=cbCtx?cbCtx.districtByProv:new Map();
+ if(!cbCtx){
+  for(const d of Object.values(g.feudal?.districts||{})){
+   for(const mid of d.members||[])if(!districtByProv.has(mid))districtByProv.set(mid,d);
   }
  }
 
- // 2. duchy_claim
+ // Single pass over attacker claims for county, duchy, and kingdom claims.
  const districtCounts=new Map();
- for(const cl of Object.values(g.conflict?.claims||{})){
+ let hasKingdomClaim=false;
+ for(let i=0;i<claims.length;i++){
+  const cl=claims[i];
   if(cl.realm!==attacker||!validClaimRecord(g,cl))continue;
+  const provOwner=g.provinces[cl.province]?.owner;
+  if(provOwner===defender){
+   out.push({cb:'county_claim',attacker,defender,target:cl.province,goal:cl.province,titleId:'c:'+cl.province,claimant:cl.claimant||null,prestigeCost:CASUS_BELLI.county_claim.prestigeCost});
+   const d=districtForProvince(g,cl.province,districtByProv);
+   if(d)districtCounts.set(d.id,(districtCounts.get(d.id)||0)+1);
+  }
   if(cl.tier==='duchy'&&g.feudal?.districts?.[cl.titleId]){
    const mem=g.feudal.districts[cl.titleId].members.filter(id=>g.provinces[id]?.owner===defender);
    if(mem.length)out.push({cb:'duchy_claim',attacker,defender,target:cl.titleId,goal:mem[0],titleId:cl.titleId,claimant:cl.claimant||null,prestigeCost:CASUS_BELLI.duchy_claim.prestigeCost});
   }
-  const d=districtForProvince(g,cl.province);
-  if(d&&g.provinces[cl.province]?.owner===defender)districtCounts.set(d.id,(districtCounts.get(d.id)||0)+1);
+  if(cl.tier==='kingdom'&&cl.foreign===defender)hasKingdomClaim=true;
  }
  for(const [dId,cnt] of districtCounts){
   if(cnt>=2){
@@ -222,16 +286,20 @@ export function availableCasusBelli(g,world,attacker,defender){
  }
 
  // 3. kingdom_claim
- const courtClaimants=Object.values(g.politics?.people||{}).filter(p=>p.alive&&p.realm===attacker&&p.age>=18&&!isImprisoned(g,p.id)&&(p.claims||[]).includes(defender));
- const feudalClaimants=Object.values(g.feudal?.claimants||{}).filter(c=>c.realm===defender&&alive(g,c.person)?.realm===attacker&&!isImprisoned(g,c.person));
- const kClaimant=courtClaimants[0]?.id||feudalClaimants[0]?.person||null;
- if(kClaimant||Object.values(g.conflict?.claims||{}).some(cl=>cl.realm===attacker&&cl.tier==='kingdom'&&cl.foreign===defender&&validClaimRecord(g,cl))){
+ const courtClaimant=cbCtx
+  ?(cbCtx.courtClaimantsByRealm.get(attacker)||[]).find(p=>p.claims.includes(defender))?.id
+  :Object.values(g.politics?.people||{}).find(p=>p.alive&&p.realm===attacker&&p.age>=18&&!isImprisoned(g,p.id)&&(p.claims||[]).includes(defender))?.id;
+ const feudalClaimant=cbCtx
+  ?(cbCtx.feudalClaimantsByTarget.get(defender)||[]).find(c=>c.realm===attacker)?.person
+  :Object.values(g.feudal?.claimants||{}).find(c=>c.realm===defender&&alive(g,c.person)?.realm===attacker&&!isImprisoned(g,c.person))?.person;
+ const kClaimant=courtClaimant||feudalClaimant||null;
+ if(kClaimant||hasKingdomClaim){
   out.push({cb:'kingdom_claim',attacker,defender,target:'k:'+defender,goal:borders[0]||defSeat,titleId:'k:'+defender,claimant:kClaimant,prestigeCost:CASUS_BELLI.kingdom_claim.prestigeCost});
  }
 
  // 4. dejure_claim
  for(const p of defProvs){
-  const ct=g.feudal?.titles?.['c:'+p.id],d=districtForProvince(g,p.id);
+  const ct=g.feudal?.titles?.['c:'+p.id],d=districtForProvince(g,p.id,districtByProv);
   const dj=ct?.deJureRealm||d?.deJureRealm;
   if(dj===attacker){
    out.push({cb:'dejure_claim',attacker,defender,target:p.id,goal:p.id,titleId:'c:'+p.id,prestigeCost:CASUS_BELLI.dejure_claim.prestigeCost});
@@ -253,7 +321,7 @@ export function availableCasusBelli(g,world,attacker,defender){
  // 7. religious_war
  const attFaith=realmFaith(g,attacker),defFaith=realmFaith(g,defender);
  if(borders.length&&attFaith&&defFaith&&attFaith!==defFaith){
-  const targetProv=borders[0],d=districtForProvince(g,targetProv);
+  const targetProv=borders[0],d=districtForProvince(g,targetProv,districtByProv);
   out.push({cb:'religious_war',attacker,defender,target:targetProv,goal:targetProv,titleId:d?.id||targetProv,prestigeCost:CASUS_BELLI.religious_war.prestigeCost});
  }
 
@@ -283,7 +351,7 @@ export function availableCasusBelli(g,world,attacker,defender){
 
  // 11. liberation
  for(const p of defProvs){
-  const ct=g.feudal?.titles?.['c:'+p.id],d=districtForProvince(g,p.id);
+  const ct=g.feudal?.titles?.['c:'+p.id],d=districtForProvince(g,p.id,districtByProv);
   const dj=ct?.deJureRealm||d?.deJureRealm;
   if(dj&&dj!==defender&&(borders.includes(p.id)||dj===attacker||g.factions[attacker]?.treaties?.[dj]==='alliance')){
    out.push({cb:'liberation',attacker,defender,target:p.id,goal:p.id,titleId:d?.id||p.id,liberateTo:dj,prestigeCost:CASUS_BELLI.liberation.prestigeCost});

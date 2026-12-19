@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-29T05:33:05.513Z",
+  "generatedAt": "2026-12-15T12:12:23.231Z",
   "canonicalStats": {
     "expandedEvents": 2891,
     "baselineEvents": 512,
@@ -12,16 +12,16 @@
   },
   "events": {
     "definitions": 3051,
-    "supplementalReactiveAndDlc": 18,
-    "totalWithSupplemental": 3069,
+    "supplementalReactiveAndDlc": 22,
+    "totalWithSupplemental": 3073,
     "unique": 3051,
-    "uniqueWithSupplemental": 3069,
+    "uniqueWithSupplemental": 3073,
     "duplicateIds": [],
     "reachable": 3051,
-    "reachableWithSupplemental": 3069,
+    "reachableWithSupplemental": 3073,
     "unreachableFollowUps": [],
-    "observed10y": 1013,
-    "observed25y": 1287
+    "observed10y": 951,
+    "observed25y": 1239
   },
   "decisions": {
     "definitions": 437,
@@ -29,39 +29,39 @@
     "unique": 437,
     "duplicateIds": [],
     "reachable": 437,
-    "observed": 127
+    "observed": 114
   },
   "totalIds": 3051,
   "uniqueIds": 3051,
   "duplicateIds": [],
-  "reachableTriggerCount": 999,
-  "followUpOnlyCount": 2070,
-  "referencedFollowUpCount": 2070,
+  "reachableTriggerCount": 1000,
+  "followUpOnlyCount": 2073,
+  "referencedFollowUpCount": 2073,
   "orphanFollowUps": [],
   "duplicateTitleCount": 3,
   "nearDuplicateDescriptionStemCount": 2,
   "choiceCountDistribution": {
-    "2": 1136,
+    "2": 1140,
     "3": 1871,
     "4": 62
   },
   "effectsDistribution": {
-    "stability": 1858,
+    "stability": 1861,
     "trust": 1753,
-    "legitimacy": 1601,
+    "legitimacy": 1604,
     "credit": 1553,
-    "prestige": 1512,
+    "prestige": 1516,
     "securityMonths": 880,
     "research": 818,
     "piety": 741,
     "food": 619,
-    "stress": 601,
+    "stress": 603,
     "unrest": 529,
-    "loyalty": 510,
+    "loyalty": 515,
     "opinion": 508,
     "development": 504,
-    "gold": 482,
-    "morale": 473,
+    "gold": 483,
+    "morale": 474,
     "relation": 422,
     "acceptance": 304,
     "tools": 227,
@@ -76,7 +76,7 @@
     "religions": 267,
     "governments": 118,
     "cultures": 105,
-    "global": 2472
+    "global": 2476
   },
   "categoryCounts": {
     "Religion": 199,
@@ -137,13 +137,13 @@
     "Trade": 5,
     "Learning": 3,
     "Personal": 1,
-    "Vendetta": 1,
+    "Vendetta": 5,
     "Pestilence": 1,
     "Scholarship": 2
   },
   "qualityTiers": {
-    "tierA": 1863,
-    "tierB": 986,
+    "tierA": 1866,
+    "tierB": 987,
     "tierC": 3,
     "utility": 217
   },
@@ -153,9 +153,9 @@
       "england",
       "ottomans"
     ],
-    "unique10y": 1013,
-    "unique25y": 1287,
-    "observedDecisions": 127,
+    "unique10y": 951,
+    "unique25y": 1239,
+    "observedDecisions": 114,
     "repeatCount25y": 0,
     "minRepeatMonths": null
   }

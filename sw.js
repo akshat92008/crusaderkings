@@ -1,4 +1,4 @@
-const CACHE_NAME = 'reign-1450-v16-replay-repair';
+const CACHE_NAME = 'reign-1450-v15-hegemon';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -38,10 +38,6 @@ const CORE_ASSETS = [
   './data/world.json',
   './data/historical-polities-1450.json',
   './src/main.js',
-  './src/campaign-story-engine.js',
-  './src/replay-tables.js',
-  './src/character-decisions.js',
-  './src/character-explain.js',
   './src/ui/chronicle-shell.css',
   './src/ui/minimap.js',
   './src/ui/chronicle.css',

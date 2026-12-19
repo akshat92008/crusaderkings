@@ -198,9 +198,24 @@ export class BannerRenderer{
  get spritesReady(){return SPRITE_STATE.total>0&&SPRITE_STATE.loaded>=SPRITE_STATE.total;}
  get loadedSpriteCount(){return SPRITE_STATE.loaded;}
 
- setZoom(z){this.zoom=clamp(Number(z)||1,.65,1.9);return this.zoom;}
- panBy(dx,dy){this.panX=clamp(this.panX+dx,-280,280);this.panY=clamp(this.panY+dy,-190,190);}
- resetView(){this.zoom=1;this.panX=0;this.panY=0;}
+  setZoom(z){this.zoom=clamp(Number(z)||1,.65,1.9);return this.zoom;}
+  panBy(dx,dy){this.panX=clamp(this.panX+dx,-280,280);this.panY=clamp(this.panY+dy,-190,190);}
+  hitMinimap(px,py){
+   const r=this.minimapRect;if(!r)return false;
+   return px>=r.mx&&px<=r.mx+r.mw&&py>=r.my&&py<=r.my+r.mh;
+  }
+  panToMinimapPoint(b,px,py){
+   const r=this.minimapRect;if(!r)return false;
+   const nx=clamp((px-r.mx-8)/Math.max(1,r.mw-16),0,1);
+   const ny=clamp((py-r.my-8)/Math.max(1,r.mh-16),0,1);
+   const wx=nx*128-64;
+   const wz=(ny*84-42)*r.home;
+   const v=this.viewport(b);
+   this.panX=clamp(-wx*v.s,-280,280);
+   this.panY=clamp(-wz*r.home*v.sy,-190,190);
+   return true;
+  }
+  resetView(){this.zoom=1;this.panX=0;this.panY=0;}
 
  viewport(b){
   const w=this.canvas.clientWidth||this.canvas.width||960,h=this.canvas.clientHeight||this.canvas.height||620;
@@ -282,17 +297,29 @@ export class BannerRenderer{
   ridge.addColorStop(0,'rgba(250,235,180,.08)');ridge.addColorStop(1,'rgba(0,0,0,0)');
   c.fillStyle=ridge;c.fillRect(0,0,w,h);
 
-  // Battlefield diamond perimeter
+  // Battlefield perimeter (subtle brass cartographic frame)
   const corners=[P(-64,-42),P(64,-42),P(64,42),P(-64,42)];
   c.save();
   c.beginPath();c.moveTo(...corners[0]);for(let i=1;i<4;i++)c.lineTo(...corners[i]);c.closePath();
-  c.strokeStyle='rgba(235,214,154,.24)';c.lineWidth=1.5;c.stroke();
+  c.strokeStyle='rgba(218,186,120,.26)';c.lineWidth=1.4;c.setLineDash([8,6]);c.stroke();
+  c.setLineDash([]);
   c.restore();
 
-  // Isometric grid
-  c.strokeStyle=theme.grid;c.lineWidth=1;
-  if(b.deployment)for(let x=-54;x<=54;x+=18){c.beginPath();c.moveTo(...P(x,-42));c.lineTo(...P(x,42));c.stroke();}
-  if(b.deployment)for(let z=-36;z<=36;z+=12){c.beginPath();c.moveTo(...P(-62,z));c.lineTo(...P(62,z));c.stroke();}
+  // Deployment zone with crisp brass dashed boundary & subtle label
+  if(b.deployment){
+   const allyA=P(-60,12*home),allyB=P(60,40*home);
+   const zx=Math.min(allyA[0],allyB[0]),zy=Math.min(allyA[1],allyB[1]),zw=Math.abs(allyB[0]-allyA[0]),zh=Math.abs(allyB[1]-allyA[1]);
+   c.save();
+   c.fillStyle='rgba(185,154,94,.08)';
+   c.fillRect(zx,zy,zw,zh);
+   c.strokeStyle='rgba(232,202,130,.48)';c.lineWidth=1.5;c.setLineDash([6,5]);
+   c.strokeRect(zx,zy,zw,zh);
+   c.setLineDash([]);
+   c.font='700 9.5px "Reign Source Sans",system-ui,sans-serif';
+   c.textAlign='left';c.fillStyle='rgba(244,220,164,.72)';
+   c.fillText('DEPLOYMENT ZONE',zx+8,zy+13);
+   c.restore();
+  }
 
   // Biome-specific crags, dunes, marsh pools & woodland canopy pockets
   c.save();
@@ -349,15 +376,7 @@ export class BannerRenderer{
   }
   c.restore();
 
-  // Deployment zones & drop points
-  if(b.deployment){
-   const allyA=P(-60,12*home),allyB=P(60,40*home);
-   c.fillStyle='rgba(214,179,101,.09)';
-   c.fillRect(Math.min(allyA[0],allyB[0]),Math.min(allyA[1],allyB[1]),Math.abs(allyB[0]-allyA[0]),Math.abs(allyB[1]-allyA[1]));
-   // Continuous deployment zone.
-  }
-
-  // Ground shadow pass for every regiment (guaranteed ellipse call even in headless mock!)
+  // Remove harsh rectangular deployment grid; use refined ground contact & selection rings
   const live=(b.groups||[]).filter(g=>g.life>0||g.routed);
   const drawList=live.map(g=>{
    const [sx,sy]=P(g.x,g.z);
@@ -365,24 +384,63 @@ export class BannerRenderer{
   }).sort((a,z)=>a.sy-z.sy);
 
   for(const {g,sx,sy} of drawList){
-   const isSel=selected&&selected.id===g.id;
-   const rx=clamp(v.s*4.8,14,34),ry=clamp(v.sy*3.2,7,18);
+   const isSel=b.isSelected?b.isSelected(g):Boolean(selected&&selected.id===g.id);
+   const isAlly=g.side==='attacker';
+   const rx=clamp(v.s*4.9,15,36),ry=clamp(v.sy*3.25,7.5,19);
+   c.save();
    c.beginPath();c.ellipse(sx,sy+2,rx,ry,0,0,Math.PI*2);
-   c.fillStyle=isSel?'rgba(244,210,125,.18)':'rgba(10,16,12,.07)';c.fill();
-   if(!g.routed&&isSel){
-    c.strokeStyle=isSel?'#ffe28d':g.side==='attacker'?'#99d8ff':'#972b28';
-    c.lineWidth=isSel?2.5:1.6;c.stroke();
+   c.fillStyle=isSel?'rgba(244,210,125,.24)':isAlly?'rgba(96,178,224,.10)':'rgba(198,74,64,.10)';
+   c.fill();
+   // Colorblind-safe: friendly uses solid ring, enemy uses dashed ring, selected uses bright gold halo
+   if(!g.routed){
+    if(!isAlly&&!isSel)c.setLineDash([4,3]);
+    c.strokeStyle=isSel?'#ffe28d':isAlly?'rgba(128,202,244,.56)':'rgba(226,96,84,.58)';
+    c.lineWidth=isSel?2.8:1.4;
+    c.stroke();
+    c.setLineDash([]);
    }
+   c.restore();
   }
 
-  // Movement order indicators
+  // Movement & attack order vectors
   for(const {g,sx,sy} of drawList){
-   if(g!==selected||g.routed||g.targetX===undefined||g.targetZ===undefined)continue;
-   if(Math.hypot((g.targetX-g.x),(g.targetZ-g.z))<2)continue;
-   const [tx,ty]=P(g.targetX,g.targetZ);
-   c.save();c.setLineDash([4,4]);c.strokeStyle=g.side==='attacker'?'rgba(245,214,128,.75)':'rgba(218,104,88,.6)';c.lineWidth=1.8;
+   const isSel=b.isSelected?b.isSelected(g):(g===selected);
+   if(!isSel||g.routed)continue;
+   const targetUnit=g.targetId?live.find(u=>u.id===g.targetId&&u.life>0):null;
+   const destX=targetUnit?targetUnit.x:g.targetX;
+   const destZ=targetUnit?targetUnit.z:g.targetZ;
+   if(destX===undefined||destZ===undefined)continue;
+   if(Math.hypot((destX-g.x),(destZ-g.z))<2)continue;
+   const [tx,ty]=P(destX,destZ);
+   const attacking=Boolean(targetUnit&&targetUnit.side!==g.side);
+   c.save();
+   c.setLineDash(attacking?[5,3]:[4,4]);
+   c.strokeStyle=attacking?'rgba(232,96,80,.88)':'rgba(245,214,128,.82)';
+   c.lineWidth=attacking?2.2:1.9;
    c.beginPath();c.moveTo(sx,sy);c.lineTo(tx,ty);c.stroke();
-   c.beginPath();c.arc(tx,ty,3.5,0,Math.PI*2);c.fillStyle=c.strokeStyle;c.fill();c.restore();
+   c.setLineDash([]);
+   c.beginPath();c.arc(tx,ty,attacking?5.5:4,0,Math.PI*2);
+   c.strokeStyle=attacking?'rgba(244,116,96,.95)':'rgba(245,214,128,.95)';c.lineWidth=1.8;c.stroke();
+   c.beginPath();c.arc(tx,ty,2.2,0,Math.PI*2);
+   c.fillStyle=attacking?'#f06856':'#ffe28d';c.fill();
+   // Draw queued movement waypoints if present
+   if(Array.isArray(g.waypoints)&&g.waypoints.length){
+    let px=tx,py=ty;
+    c.setLineDash([3,3]);
+    c.strokeStyle='rgba(245,214,128,.62)';
+    c.lineWidth=1.4;
+    for(const [wx,wz] of g.waypoints){
+     const [wpx,wpy]=P(wx,wz);
+     c.beginPath();c.moveTo(px,py);c.lineTo(wpx,wpy);c.stroke();
+     c.setLineDash([]);
+     c.beginPath();c.moveTo(wpx,wpy-4);c.lineTo(wpx+4,wpy);c.lineTo(wpx,wpy+4);c.lineTo(wpx-4,wpy);c.closePath();
+     c.fillStyle='#ffe28d';c.fill();
+     c.setLineDash([3,3]);
+     px=wpx;py=wpy;
+    }
+    c.setLineDash([]);
+   }
+   c.restore();
   }
 
   // Soldier-level Y-sorted 2D isometric sprite rendering
@@ -560,26 +618,44 @@ export class BannerRenderer{
    }
   }
 
-  // Regiment banners, HP/Morale pips & labels
+  // Regiment banners, persistent HP/Morale pips, tactical state badges & labels
   c.font='600 '+clamp(Math.round(9.5*spriteScale),9,13)+'px system-ui,sans-serif';
   c.textAlign='center';
   const labels=[];
   for(const {g,sx,sy} of [...drawList].sort((a,b)=>Number(b.g===selected)-Number(a.g===selected))){
-   const barW=clamp(v.s*5,27,46),by=sy-60*spriteScale;
-   if(g!==selected&&!b.deployment&&!g.routed&&g.life>=99&&g.morale>50)continue;
+   const isSel=b.isSelected?b.isSelected(g):(g===selected);
+   const barW=clamp(v.s*5.2,30,50),by=sy-60*spriteScale;
    const life=clamp((g.life||0)/100,0,1),morale=clamp((g.morale||0)/100,0,1);
-   c.fillStyle='rgba(14,20,18,.82)';c.fillRect(sx-barW/2-1,by-1,barW+2,8);
-   c.fillStyle=g.routed?'#6f685a':g.side==='attacker'?'#7ab874':'#d46958';c.fillRect(sx-barW/2,by,barW*life,4);
-   c.fillStyle='#e5c15d';c.fillRect(sx-barW/2,by+4.5,barW*morale,2.5);
-   if(g!==selected&&!b.deployment&&!g.routed)continue;
+   const isAlly=g.side==='attacker';
+   // Persistent HP + Morale bars on ALL live regiments for instant tactical readability
+   c.fillStyle='rgba(14,18,19,.86)';c.fillRect(sx-barW/2-1,by-1,barW+2,9);
+   c.fillStyle=g.routed?'#6f685a':isAlly?'#6eb4df':'#d86352';c.fillRect(sx-barW/2,by,barW*life,4.5);
+   c.fillStyle=morale<0.3?'#e26b4a':morale>0.75?'#edd07a':'#c9a954';c.fillRect(sx-barW/2,by+5,barW*morale,2.5);
+   // Subtle troop count tag above bar for quick glance without clutter
+   if(!b.deployment){
+    const tag=Math.max(0,Math.round(g.troops||0));
+    const state=g.routed?'ROUT':(g.rallyBuffTimer||0)>0?'RALLY':morale<0.32?'SHAKEN':g.fieldOrder==='brace'?'BRACED':g.fieldOrder==='charge'?'CHARGE':'';
+    const badge=state?state+' · '+tag:String(tag);
+    c.save();
+    c.font='700 '+clamp(Math.round(8.2*spriteScale),8,10.5)+'px system-ui,sans-serif';
+    const bw=clamp((c.measureText?.(badge)?.width||badge.length*5)+8,24,78);
+    c.fillStyle=g.routed?'rgba(84,32,28,.88)':state==='SHAKEN'?'rgba(112,62,24,.88)':'rgba(16,22,23,.78)';
+    c.fillRect(sx-bw/2,by-12,bw,11);
+    c.fillStyle=g.routed?'#ffbbb0':state==='RALLY'?'#ffe898':'#efe2c6';
+    c.fillText(badge,sx,by-3.5,bw-4);
+    c.restore();
+   }
+   if(!isSel&&!b.deployment&&!g.routed)continue;
    const label=(g.profile?.name||g.type)+' · '+Math.max(0,Math.round(g.troops||0));
-   c.fillStyle='rgba(16,22,19,.75)';
-   const tw=clamp((c.measureText?.(label)?.width||label.length*5.4)+8,34,135);
+   c.fillStyle='rgba(16,22,19,.82)';
+   const tw=clamp((c.measureText?.(label)?.width||label.length*5.4)+10,36,142);
    if(labels.some(l=>Math.abs(l.y-sy)<15&&Math.abs(l.x-sx)<(l.w+tw)/2+3))continue;
    labels.push({x:sx,y:sy,w:tw});
-   c.fillRect(sx-tw/2,sy+5,tw,14);
+   c.fillRect(sx-tw/2,sy+5,tw,15);
+   c.strokeStyle=isSel?'rgba(234,208,140,.7)':'rgba(185,154,94,.28)';c.lineWidth=1;
+   c.strokeRect(sx-tw/2,sy+5,tw,15);
    c.fillStyle=g.routed?'#b3ab96':'#f6ead0';
-   c.fillText(label,sx,sy+15,tw-6);
+   c.fillText(label,sx,sy+15.5,tw-6);
   }
 
   // Projectiles & Battle FX sprites
@@ -615,6 +691,47 @@ export class BannerRenderer{
      c.strokeStyle=ef.kind==='rout'?'rgba(210,196,158,.7)':'rgba(255,208,108,.85)';c.lineWidth=2;c.stroke();
     }
    }
+   c.restore();
+  }
+
+  // Integrated Tactical Battle Minimap (desktop >= 760px)
+  if(w>=760&&h>=460){
+   const mw=158,mh=104,mx=w-mw-16,my=h-mh-16;
+   this.minimapRect={mx,my,mw,mh,home};
+   c.save();
+   c.fillStyle='rgba(18,22,24,.88)';
+   c.fillRect(mx,my,mw,mh);
+   c.fillStyle=theme.top||'rgba(58,68,46,.6)';
+   c.fillRect(mx+3,my+3,mw-6,mh-6);
+   c.strokeStyle='#B99A5E';c.lineWidth=1.5;
+   c.strokeRect(mx,my,mw,mh);
+   // Subtle deployment line inside minimap
+   const midY=my+mh/2;
+   c.strokeStyle='rgba(232,202,130,.28)';c.lineWidth=1;c.setLineDash([3,3]);
+   c.beginPath();c.moveTo(mx+6,midY);c.lineTo(mx+mw-6,midY);c.stroke();
+   c.setLineDash([]);
+   for(const {g} of drawList){
+    const ux=mx+8+clamp((g.x+64)/128,0,1)*(mw-16);
+    const uy=my+8+clamp((g.z*home+42)/84,0,1)*(mh-16);
+    c.beginPath();
+    const isSel=b.isSelected?b.isSelected(g):Boolean(selected&&selected.id===g.id);
+    c.arc(ux,uy,isSel?4.2:2.8,0,Math.PI*2);
+    c.fillStyle=g.routed?'#8c8070':g.side==='attacker'?'#7ec8f4':'#e26352';
+    c.fill();
+    if(isSel){c.strokeStyle='#ffe28d';c.lineWidth=1.4;c.stroke();}
+   }
+   c.font='700 8px system-ui,sans-serif';c.textAlign='left';c.fillStyle='rgba(234,208,140,.85)';
+   c.fillText('TACTICAL FIELD',mx+6,my+12);
+   c.restore();
+  }else{
+   this.minimapRect=null;
+  }
+  if(b.selectionBox){
+   const sb=b.selectionBox,x=Math.min(sb.x0,sb.x1),y=Math.min(sb.y0,sb.y1),sw=Math.abs(sb.x1-sb.x0),sh=Math.abs(sb.y1-sb.y0);
+   c.save();
+   c.fillStyle='rgba(234,202,126,.16)';c.fillRect(x,y,sw,sh);
+   c.strokeStyle='rgba(244,214,136,.92)';c.lineWidth=1.5;c.setLineDash([5,3]);c.strokeRect(x,y,sw,sh);
+   c.setLineDash([]);
    c.restore();
   }
  }

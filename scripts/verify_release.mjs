@@ -3,7 +3,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { performance } from 'node:perf_hooks';
 import { createGame, advanceMonth, empireStats } from '../src/simulation.js';
-import { buildHistoricalWorld, expandHistoricalWorld } from '../src/historical-world.js';
+import { loadProductionWorld } from './production-world-loader.mjs';
+import { PLAYTEST_ARCHIVE_PATH, COMMERCIAL_ARCHIVE_PATH } from './release-config.mjs';
 import { hashCanonicalGameState } from '../src/contracts/simulation-contract.js';
 import { runEventAudit } from './audit_events.mjs';
 import { runAudioRightsAudit } from './audit_audio_rights.mjs';
@@ -93,20 +94,27 @@ report.steps.push({
  durationMs: Math.round(performance.now() - tEv)
 });
 
-// 3. Deterministic Dual-Run Year-10 Canonical Snapshot Check (120 months)
-const baseWorld = JSON.parse(readFileSync('data/world.json', 'utf8'));
-const hist = JSON.parse(readFileSync('data/historical-polities-1450.json', 'utf8'));
-const world = expandHistoricalWorld(buildHistoricalWorld(baseWorld, hist));
+// 3. Deterministic Dual-Run Year-10 Canonical Snapshot Check (120 months) on authoritative V5 world
+const world = loadProductionWorld();
+report.world = {
+ mapVersion: world.meta?.mapVersion || 'unknown',
+ districts: world.provinces.length,
+ realms: world.factions.length
+};
+report.environment = {
+ node: process.version,
+ platform: process.platform,
+ arch: process.arch
+};
 
 const tDet = performance.now();
-const runYears = (realm, months) => {
- const g = createGame(world, realm);
- g.kingdom.difficulty = 'peaceful';
+const runYears = (realm, months, seed = 1450) => {
+ const g = createGame(world, realm, { seed, difficulty: 'peaceful' });
  for (let m = 0; m < months; m++) advanceMonth(g, world);
  return g;
 };
-const runA = runYears('vijayanagara', 120);
-const runB = runYears('vijayanagara', 120);
+const runA = runYears('vijayanagara', 120, 1450);
+const runB = runYears('vijayanagara', 120, 1450);
 const hashA = hashCanonicalGameState(runA);
 const hashB = hashCanonicalGameState(runB);
 const emptyLandStats = empireStats(runA, '__landless_probe__');
@@ -128,9 +136,8 @@ report.steps.push({
 // 4. Multi-Seed 10/25/50/100-Year Economic & Military Health Observer Gate
 const tEco = performance.now();
 for (const seedOffset of [0, 101, 202]) {
- const g = createGame(world, 'england');
- g.seed += seedOffset;
- g.kingdom.difficulty = 'peaceful';
+ const campaignSeed = 1450 + seedOffset;
+ const g = createGame(world, 'england', { seed: campaignSeed, difficulty: 'peaceful' });
  let negFoodStreak = 0, worstFoodStreak = 0, foodStreakMonths = 0;
  const checkpoints = {};
  for (let m = 1; m <= 1200; m++) {
@@ -169,7 +176,9 @@ for (const seedOffset of [0, 101, 202]) {
   if ((armyTroops.get(fId) || 0) <= 0) aiZeroTroopCount++;
  }
  report.economyObserver.push({
-  seed: g.seed,
+  seed: g.campaignSeed ?? g.seed,
+  worldSeed: g.seed,
+  difficulty: g.kingdom?.difficulty || 'peaceful',
   realm: 'england',
   months: 1200,
   endProvinces: st.provinces,
@@ -198,8 +207,12 @@ report.steps.push({
 if (!skipTests) {
  report.steps.push(runCmd(process.execPath, ['--test', 'tests/*.test.mjs'], 'npm:test'));
 }
-if (existsSync('dist/Crown-of-Nations-1450-Cultural-Warfare-Playtest.zip')) {
- report.steps.push(runCmd('python3', ['scripts/check_release_package.py'], 'package:check'));
+// Required playtest archive must exist and pass structural validation.
+if (existsSync(PLAYTEST_ARCHIVE_PATH)) {
+ report.steps.push(runCmd('python3', ['scripts/check_release_package.py', PLAYTEST_ARCHIVE_PATH], 'package:check'));
+} else {
+ console.error(`Missing required release archive: ${PLAYTEST_ARCHIVE_PATH}`);
+ report.steps.push({ step: 'package:check', ok: false, status: 1, durationMs: 0, error: `Missing ${PLAYTEST_ARCHIVE_PATH}` });
 }
 
 report.buildMetadata = JSON.parse(readFileSync('data/build-metadata.json', 'utf8'));
@@ -223,8 +236,8 @@ const checksumTargets = [
  'verification/0ad-obligations-audit.json',
  'verification/battle-asset-audit.json',
  'verification/hardware-benchmark.json',
- 'dist/Crown-of-Nations-1450-Cultural-Warfare-Playtest.zip',
- 'dist/Reign-1450-Commercial-Clean.zip'
+ PLAYTEST_ARCHIVE_PATH,
+ COMMERCIAL_ARCHIVE_PATH
 ].filter(p => existsSync(p));
 
 const checksumLines = checksumTargets.map(p => `${sha256File(p)}  ${p}`);

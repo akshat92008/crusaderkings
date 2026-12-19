@@ -70,13 +70,21 @@ function person(g,realm,age,opts={}){
 }
 
 function link(a,b){a.spouse=b.id;b.spouse=a.id;delete a.marriageLineage;delete b.marriageLineage;}
-function ancestors(p,c,depth=3){if(!c||depth<=0)return [];return (c.parents||[]).flatMap(id=>[id,...ancestors(p,p.people[id],depth-1)]);}
-function eligible(p,a,b){
+function ancestors(p,c,depth=3,cache=null){
+ if(!c||depth<=0)return [];
+ if(cache){const ck=c.id+':'+depth;const hit=cache.get(ck);if(hit)return hit;const res=(c.parents||[]).flatMap(id=>[id,...ancestors(p,p.people[id],depth-1,cache)]);cache.set(ck,res);return res;}
+ return (c.parents||[]).flatMap(id=>[id,...ancestors(p,p.people[id],depth-1)]);
+}
+function eligible(p,a,b,ancCache=null){
  if(!a||!b||!a.alive||!b.alive||a.id===b.id||a.sex===b.sex)return false;
  if(a.spouse===b.id||(a.spouses||[]).includes(b.id))return false;
  if((a.parents||[]).includes(b.id)||(b.parents||[]).includes(a.id))return false;
- if(ancestors(p,a).includes(b.id)||ancestors(p,b).includes(a.id))return false;
- if(ancestors(p,a).some(x=>ancestors(p,b).includes(x)))return false;
+ const aa=ancestors(p,a,3,ancCache),ab=ancestors(p,b,3,ancCache);
+ if(aa.includes(b.id)||ab.includes(a.id))return false;
+ if(aa.length&&ab.length){
+  const abSet=new Set(ab);
+  if(aa.some(x=>abSet.has(x)))return false;
+ }
  return !a.spouse&&!b.spouse;
 }
 function secondaryEligible(p,a,b){
@@ -137,12 +145,17 @@ export function reconcilePoliticalHoldings(g){
  syncTitles(g);
 }
 
+const ensuredPoliticsPeople=new WeakSet();
+const ensuredPoliticsTurn=new WeakMap();
 function ensurePoliticsFields(p,g){
  p.dynasties??={};
  p.betrothals??={};
  p.marriages??=[];
  p.situations??={};
- for(const c of Object.values(p.people||{})){
+ const people=p.people||{};
+ for(const k in people){
+  const c=people[k];
+  if(!c||ensuredPoliticsPeople.has(c))continue;
   c.spouses??=[];
   c.concubines??=[];
   c.prestige??=10;
@@ -150,8 +163,13 @@ function ensurePoliticsFields(p,g){
   if(c.house&&!p.dynasties[c.house]){
    p.dynasties[c.house]={house:c.house,realm:c.realm,founded:0,extinct:false,parentHouse:null,cadetBranches:[],prestige:0};
   }
+  ensuredPoliticsPeople.add(c);
  }
- if(g){const pm=allDynasticPrestige(g);for(const h of Object.keys(p.dynasties))p.dynasties[h].prestige=pm[h]??0;}
+ if(g&&ensuredPoliticsTurn.get(p)!==g.turn){
+  ensuredPoliticsTurn.set(p,g.turn);
+  const pm=allDynasticPrestige(g);
+  for(const h of Object.keys(p.dynasties))p.dynasties[h].prestige=pm[h]??0;
+ }
  return p;
 }
 
@@ -199,10 +217,10 @@ export function initPolitics(g,world){
 }
 
 export function politicalRevenue(g,realm,hierarchy){return obligationProfile(g,realm,hierarchy).tax*obligationLawModifiers(g,realm).tax;}
-export function politicalLevy(g,realm){return obligationProfile(g,realm).levy*obligationLawModifiers(g,realm).levy*bloodlineModifiers(g,realm).levyMod;}
+export function politicalLevy(g,realm,hierarchy=null){return (hierarchy?obligationProfile(g,realm,hierarchy):obligationProfile(g,realm)).levy*obligationLawModifiers(g,realm).levy*bloodlineModifiers(g,realm).levyMod;}
 const adults=(a,b)=>a?.age>=18&&b?.age>=18;
-const royalFamily=(p,r)=>{if(!r)return [];const siblings=r.parents.flatMap(id=>p.people[id]?.children||[]).map(id=>live(p,id)).filter(Boolean);return [...new Set([r,...children(p,r),...siblings,...children(p,r).flatMap(c=>children(p,c)),...siblings.flatMap(c=>children(p,c))])].filter(c=>c.realm===r.realm);};
-function compatible(g,a,b){return eligible(g.politics,a,b)&&!isImprisoned(g,a.id)&&!isImprisoned(g,b.id);}
+const royalFamily=(p,r)=>{if(!r)return [];const kids=children(p,r);const siblings=(r.parents||[]).flatMap(id=>p.people[id]?.children||[]).map(id=>live(p,id)).filter(Boolean);const out=[],seen=new Set();const add=c=>{if(c&&c.realm===r.realm&&!seen.has(c.id)){seen.add(c.id);out.push(c);}};add(r);for(const c of kids)add(c);for(const s of siblings)add(s);for(const c of kids)for(const gc of children(p,c))add(gc);for(const s of siblings)for(const sc of children(p,s))add(sc);return out;};
+function compatible(g,a,b,ancCache=null){return eligible(g.politics,a,b,ancCache)&&!isImprisoned(g,a.id)&&!isImprisoned(g,b.id);}
 
 export function activeBetrothal(g,id){
  const promises=g.politics?.betrothals;
@@ -217,17 +235,47 @@ function reservedMatches(g){
  for(const promise of Object.values(g.politics.betrothals||{}))if(validBetrothal(g,promise)){ids.add(promise.a);ids.add(promise.b);}
  return ids;
 }
-export function marriageCandidates(g,realm){
+export function buildMarriageCache(g){
+ const p=g.politics;
+ if(!p)return null;
+ const reserved=reservedMatches(g),ancCache=new Map(),peopleByRealm=new Map(),royalByRealm=new Map();
+ for(const c of Object.values(p.people||{})){
+  if(!c?.realm)continue;
+  let arr=peopleByRealm.get(c.realm);if(!arr){arr=[];peopleByRealm.set(c.realm,arr);}arr.push(c);
+ }
+ for(const s of Object.values(p.realms||{})){
+  const ruler=p.people[s.ruler];
+  if(ruler)royalByRealm.set(ruler.realm,royalFamily(p,ruler));
+ }
+ return {reserved,ancCache,peopleByRealm,royalByRealm};
+}
+export function marriageCandidates(g,realm,cache=null){
  const p=g.politics,r=p?.people[p.realms[realm]?.ruler];if(!r)return [];
- const reserved=reservedMatches(g),own=royalFamily(p,r).filter(c=>c.age>=18&&!c.spouse&&!reserved.has(c.id));
- return Object.values(p.realms).flatMap(s=>{
+ const reserved=cache?.reserved??reservedMatches(g);
+ const ownAll=cache?(cache.royalByRealm.get(realm)||[]):royalFamily(p,r);
+ const own=ownAll.filter(c=>c.age>=18&&!c.spouse&&!reserved.has(c.id));
+ if(!own.length)return [];
+ const ancCache=cache?cache.ancCache:new Map();
+ const domesticSrc=cache?(cache.peopleByRealm.get(realm)||[]):Object.values(p.people);
+ const domesticPool=domesticSrc.filter(c=>c.realm===realm&&c.house!==r.house);
+ const out=[];
+ for(const s of Object.values(p.realms)){
   const other=p.people[s.ruler];
-  const pool=other.realm===realm?Object.values(p.people).filter(c=>c.realm===realm&&c.house!==r.house):royalFamily(p,other);
-  return own.flatMap(a=>{
-   const matches=pool.filter(b=>adults(a,b)&&!reserved.has(b.id)&&compatible(g,a,b));
-   return (other.realm===realm?matches.slice(0,12):matches).map(b=>({a:a.id,b:b.id,label:a.name+' × '+b.name+' ('+(realm===b.realm?'domestic':g.factions[b.realm].name)+')',realm:b.realm}));
-  });
- });
+  if(!other)continue;
+  const pool=other.realm===realm?domesticPool:(cache?(cache.royalByRealm.get(other.realm)||[]):royalFamily(p,other));
+  for(const a of own){
+   const matches=[];
+   for(const b of pool){
+    if(adults(a,b)&&!reserved.has(b.id)&&compatible(g,a,b,ancCache))matches.push(b);
+   }
+   const limit=other.realm===realm?Math.min(12,matches.length):matches.length;
+   for(let i=0;i<limit;i++){
+    const b=matches[i];
+    out.push({a:a.id,b:b.id,label:a.name+' × '+b.name+' ('+(realm===b.realm?'domestic':g.factions[b.realm].name)+')',realm:b.realm});
+   }
+  }
+ }
+ return out;
 }
 const betrothalAge=p=>p?.age>=12&&p.age<18;
 export function betrothalCandidates(g,realm,id,contract='paternal'){
@@ -946,16 +994,24 @@ const DISPATCHES=[
  {id:'heir_education',title:'The next generation',target:'child',test:(g,v,c)=>c.age>=6&&c.age<=17,desc:n=>n+' has reached an important stage of their education.',choices:[['Study statecraft',80,0,'diplomacy',1],['Study military command',80,0,'martial',1],['Study philosophy',80,0,'learning',1]]},
  {id:'heir_finances',title:'Lessons in responsibility',target:'child',test:(g,v,c)=>c.age>=8&&c.age<=17,desc:n=>n+' is old enough to learn how the royal household operates.',choices:[['Learn estate management',80,0,'stewardship',1],['Learn the court’s secrets',80,0,'intrigue',1],['Continue ordinary lessons',0,0]]}
 ];
-function dispatchTarget(g,realm,e){
+function dispatchTarget(g,realm,e,rHoldings=null){
  const p=g.politics,s=p.realms[realm],r=p.people[s.ruler];
- if(e.target==='vassal')return Object.entries(p.holdings).filter(([id,v])=>v.realm===realm&&g.provinces[id]?.owner===realm&&e.test(g,v,p.people[v.lord])).map(([id,v])=>({id:v.lord,province:id}));
+ if(e.target==='vassal'){
+  const src=rHoldings||Object.entries(p.holdings);
+  const out=[];
+  for(const [id,v] of src){
+   if(v.realm===realm&&g.provinces[id]?.owner===realm&&e.test(g,v,p.people[v.lord]))out.push({id:v.lord,province:id});
+  }
+  return out;
+ }
  const people=e.target==='child'?children(p,r):Object.values(s.council).map(id=>live(p,id)).filter(Boolean);
  return people.filter(c=>e.test(g,null,c)).map(c=>({id:c.id,province:null}));
 }
 function scheduleDispatch(g,realm){
  const p=g.politics;p.dispatches??={};p.dispatchHistory??={};
  if(p.dispatches[realm])return;
- const candidates=DISPATCHES.flatMap(e=>g.turn-(p.dispatchHistory[realm+':'+e.id]??-120)>=60?dispatchTarget(g,realm,e).map(target=>({event:e.id,...target,turn:g.turn})):[]);
+ const rHoldings=Object.entries(p.holdings).filter(([id,v])=>v.realm===realm&&g.provinces[id]?.owner===realm);
+ const candidates=DISPATCHES.flatMap(e=>g.turn-(p.dispatchHistory[realm+':'+e.id]??-120)>=60?dispatchTarget(g,realm,e,rHoldings).map(target=>({event:e.id,...target,turn:g.turn})):[]);
  if(candidates.length)p.dispatches[realm]=candidates[Math.floor(roll(p)*candidates.length)];
 }
 export function politicalDispatch(g,realm=g.player){
@@ -1018,11 +1074,14 @@ export function tickPolitics(g,world){
   }
   const heirs=new Map(realmIds.map(id=>[id,successionPreview(g,id)?.id]));
   arrangeAiBetrothals(g,heirs);
+  let marriageCache=buildMarriageCache(g);
+  marriageCache.reserved=null;
   for(const [realm,s] of Object.entries(p.realms)){
    const r=p.people[s.ruler];
    if(!r?.alive||r.realm!==realm||humanControlsRealm(g,realm)||humanControlsCharacter(g,r.id))continue;
    reviewFamilyCompact(g,realm);
-   const candsForRealm=rivalCanSpend(g,realm,180)?marriageCandidates(g,realm):[];
+   if(!marriageCache){marriageCache=buildMarriageCache(g);marriageCache.reserved=null;}
+   const candsForRealm=rivalCanSpend(g,realm,180)?marriageCandidates(g,realm,marriageCache):[];
    const successorId=heirs.get(realm);
    const f=g.factions[realm];
    const safeGift=!g.causalEconomy?.realms?.[realm]?.debt&&
@@ -1063,12 +1122,14 @@ export function tickPolitics(g,world){
     if(match?.gift&&diplomaticGift(g,realm,match.realm))s.lastWeddingGift=g.turn;
     if(match&&marry(g,a,p.people[match.b],match.contract).ok){
      if(match.gift)p.marriages.at(-1).diplomaticGift=250;
+     marriageCache=null;
      continue;
     }
     const b=person(g,realm,Math.max(18,Math.min(35,a.age)),{sex:a.sex==='male'?'female':'male',house:allocateHouseName(g,{realm,seed:'consort:'+a.id+':'+g.turn})});
     link(a,b);
     a.marriageLineage=b.marriageLineage=lineage;
     p.marriages.push({a:a.id,b:b.id,year:g.year,turn:g.turn,lineage,settlement:0,contract:lineage,domestic:true});
+    marriageCache=null;
    }
   }
  }

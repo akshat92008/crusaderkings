@@ -203,15 +203,19 @@ export function syncTitles(g){
  for(const t of Object.values(next))rankByPerson.set(t.holder,Math.max(rankByPerson.get(t.holder)||0,t.rank));
 
  for(const d of Object.values(f.districts||{})){
-  const activeRealms=new Set(d.members.map(id=>g.politics.holdings[id]?.realm).filter(r=>r&&realms[r]));
-  for(const realm of activeRealms){
-   const members=d.members.filter(id=>g.politics.holdings[id]?.realm===realm&&g.provinces[id]?.owner===realm);
-   if(!members.length)continue;
+  const membersByRealm=new Map();
+  for(let mi=0;mi<d.members.length;mi++){
+   const mid=d.members[mi],h=g.politics.holdings[mid],rm=h?.realm;
+   if(!rm||!realms[rm]||g.provinces[mid]?.owner!==rm)continue;
+   let arr=membersByRealm.get(rm);if(!arr){arr=[];membersByRealm.set(rm,arr);}arr.push(mid);
+  }
+  for(const [realm,members] of membersByRealm){
    const id=d.id+':'+realm;
    const destroyed=Boolean(f.destroyedTitles[id]||f.destroyedTitles[d.id]);
    const old=f.titles[id];
-   const lords=[...new Set(members.map(p=>g.politics.holdings[p].lord))].filter(c=>live(g,c));
-   const holder=lords.includes(old?.holder)?old.holder:(lords.sort((a,b)=>members.filter(p=>g.politics.holdings[p].lord===b).length-members.filter(p=>g.politics.holdings[p].lord===a).length||a.localeCompare(b))[0]||realms[realm].ruler);
+   const lordCounts=new Map();
+   for(const p of members){const ld=g.politics.holdings[p].lord;if(ld&&live(g,ld))lordCounts.set(ld,(lordCounts.get(ld)||0)+1);}
+   const holder=lordCounts.has(old?.holder)?old.holder:([...lordCounts.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))[0]?.[0]||realms[realm].ruler);
    const crownId='k:'+realm;
    if(!destroyed){
     const dLaws=f.titleLaws[id]||f.titleLaws[d.id]||{};
@@ -239,11 +243,11 @@ export function syncTitles(g){
      successionLaw:cLaws.successionLaw||null,genderLaw:cLaws.genderLaw||null,faithLaw:cLaws.faithLaw||null
     };
     rankByPerson.set(h.lord,Math.max(rankByPerson.get(h.lord)||0,2));
-    const seatsByKind=new Map(syncSubholdingSeats(g,p).map(s=>[s.kind,s]));
+    const seats=syncSubholdingSeats(g,p);
     // Subordinate barony holdings (b:<prov>:castle|city|temple)
     for(const kind of BARONY_TYPES){
      const bId='b:'+p+':'+kind;
-     const seat=seatsByKind.get(kind);
+     const seat=seats.find(s=>s.kind===kind);
      const bRec=f.baronies[bId]??={id:bId,province:p,kind,realm,holder:seat?.holder||h.lord,level:seat?.level??(kind==='castle'?1:0),wealth:0,tax:1,levy:1};
      bRec.realm=realm;
      bRec.level=seat?.level??(kind==='castle'?1:0);

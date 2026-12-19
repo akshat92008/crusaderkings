@@ -144,7 +144,7 @@ export function ensureCharacterSchema(g,p,landedSet=null,commanderSet=null){
  if(!Number.isFinite(p.prestige))p.prestige=(s?.ruler===p.id?60:landed?25:10)+(hash(p.id+'pr')%15);
  if(!Number.isFinite(p.piety))p.piety=(p.skills?.learning||1)*8+(p.traits?.includes('zealous')?25:10);
  if(!p.personality||typeof p.personality!=='object'){p.personality=defaultPersonality(p);}
- else{const def=defaultPersonality(p);for(const ax of PERSONALITY_AXES)if(!Number.isFinite(p.personality[ax]))p.personality[ax]=def[ax];}
+ else{let missing=false;for(let i=0;i<PERSONALITY_AXES.length;i++)if(!Number.isFinite(p.personality[PERSONALITY_AXES[i]])){missing=true;break;}if(missing){const def=defaultPersonality(p);for(const ax of PERSONALITY_AXES)if(!Number.isFinite(p.personality[ax]))p.personality[ax]=def[ax];}}
  p.friends??=[];p.rivals??=[];p.lovers??=[];p.mentors??=[];p.wards??=[];
  p.grievances??=[];p.memories??=[];
  const ax=game?.agency?.people?.[p.id];
@@ -193,12 +193,15 @@ export function syncCharacterRelationships(g){
   p.lovers=(p.lovers||[]).filter(id=>live(g,id)?.alive);
   p.grievances=(p.grievances||[]).filter(x=>live(g,x.against)?.alive&&(x.permanent||g.turn-x.turn<=120));
  }
- for(const rel of Object.values(g.chronicles?.relationships||{})){
-  const a=live(g,rel.a),b=live(g,rel.b);if(!a?.alive||!b?.alive)continue;
-  for(const [observer,other] of [[a,b],[b,a]]){
-   const value=opinionFrom(rel,observer.id);
-   if(value>=50)observer.friends.push(other.id);
-   if(value<=-50)observer.rivals.push(other.id);
+ const rels=g.chronicles?.relationships;
+ if(rels){
+  for(const rel of Object.values(rels)){
+   const a=people[rel.a],b=people[rel.b];if(!a?.alive||!b?.alive)continue;
+   const vAB=opinionFrom(rel,a.id),vBA=opinionFrom(rel,b.id);
+   if(vAB>=50)a.friends.push(b.id);
+   else if(vAB<=-50)a.rivals.push(b.id);
+   if(vBA>=50)b.friends.push(a.id);
+   else if(vBA<=-50)b.rivals.push(a.id);
   }
  }
  for(const p of Object.values(people)){
@@ -631,7 +634,7 @@ export function seekConspiracySponsor(g,p,plot){
  return id;
 }
 
-function advancePersonal(g,p,peers,rows,council,head){
+function advancePersonal(g,p,peers,rows,council,head,preCtx=null){
  const x=record(g,p.id),estate=localEstate(g,rows,p),age=p.age,st=num(p.civic?.stress),health=num(g.living?.health?.[p.id]?.severity);
  if(st>=60&&num(p.wealth)>=30){p.wealth-=30;stress(p,-22);note(g,p,p.name+' withdrew from court to recover from stress.','recovery');return true;}
  if(health>=65)return false;
@@ -767,9 +770,11 @@ function advancePersonal(g,p,peers,rows,council,head){
    return true;
   }
  }
- const profile=evaluateCharacterProfile(g,p,{holdings:estate});
+ const profile=evaluateCharacterProfile(g,p,preCtx?{holdings:estate,atWar:preCtx.atWar,councilSet:council,commanderSet:preCtx.armyCommanderSet,realmPeople:preCtx.realmPeople}:{holdings:estate});
  if(profile)x.profile={primary:profile.primary,primaryLabel:profile.primaryLabel,secondary:profile.secondary,archetype:profile.archetype,reasons:profile.reasons.slice(0,4)};
- advanceCareerArc(g,p,x,estate,peers,head);
+ if(preCtx){
+  advanceCareerArc(g,p,x,estate,peers,head,{profile,atWar:preCtx.atWar,councilSet:council,commanderSet:preCtx.armyCommanderSet,blocCounts:preCtx.blocCounts,guaranteeLords:preCtx.guaranteeLords,realmPeople:preCtx.realmPeople});
+ }else advanceCareerArc(g,p,x,estate,peers,head);
  const plan=householdPlan(g,p,peers,rows,head,x.agenda,q=>canInteract(g,p,q),profile);
  if(plan){
   const same=x.intention?.kind===plan.kind&&x.intention.target===plan.target;
@@ -916,12 +921,16 @@ export function tickAgency(g){const root=initAgency(g);if(root.lastTick===g.turn
  reviewHouses(g);
  reviewCompacts(g,root);
  if(g.turn%12===0)pruneFeuds(g);
- const groups=new Map(),rows=new Map(),land=new Set(Object.values(g.provinces||{}).map(p=>p.owner)),{landedSet,commanderSet}=roleSets(g);
- for(const p of Object.values(g.politics.people)){if(!p.alive)continue;ensureCharacterSchema(g,p,landedSet,commanderSet);const x=record(g,p.id);x.agenda=motive(p);if(!free(g,p)){reactToImprisonment(g,p);continue;}if(!groups.has(p.realm))groups.set(p.realm,[]);groups.get(p.realm).push(p);}
+ const groups=new Map(),allPeopleByRealm=new Map(),rows=new Map(),land=new Set(Object.values(g.provinces||{}).map(p=>p.owner)),{landedSet,commanderSet}=roleSets(g);
+ const atWarRealms=new Set();for(const w of Object.values(g.conflict?.wars||{}))if(w?.status==='active'){if(w.attacker)atWarRealms.add(w.attacker);if(w.defender)atWarRealms.add(w.defender);}
+ const blocCounts=new Map();for(const b of Object.values(g.vassalCourts?.blocs||{}))if(b?.leader&&b.until>g.turn)blocCounts.set(b.leader,(blocCounts.get(b.leader)||0)+b.members.length);
+ const guaranteeLords=new Set();for(const q of Object.values(g.vassalCourts?.guarantees||{}))if(q?.lord&&q.until>g.turn)guaranteeLords.add(q.lord);
+ const armyCommanderSet=new Set();for(const a of Object.values(g.military?.armies||{}))if(a?.commander)armyCommanderSet.add(a.commander);
+ for(const p of Object.values(g.politics.people)){if(!p.alive)continue;if(!allPeopleByRealm.has(p.realm))allPeopleByRealm.set(p.realm,[]);allPeopleByRealm.get(p.realm).push(p);ensureCharacterSchema(g,p,landedSet,commanderSet);const x=record(g,p.id);x.agenda=motive(p);if(!free(g,p)){reactToImprisonment(g,p);continue;}if(!groups.has(p.realm))groups.set(p.realm,[]);groups.get(p.realm).push(p);}
  for(const [id,h] of Object.entries(g.politics.holdings)){if(g.provinces[id]?.owner!==h.realm)continue;if(!rows.has(h.lord))rows.set(h.lord,[]);rows.get(h.lord).push([id,h]);}
- for(const [r,people] of groups){const s=g.politics.realms[r];if(!s||!land.has(r))continue;const head=live(g,s.ruler),council=new Set(Object.values(s.council||{}));people.sort((a,b)=>a.id.localeCompare(b.id));
+ for(const [r,people] of groups){const s=g.politics.realms[r];if(!s||!land.has(r))continue;const head=live(g,s.ruler),council=new Set(Object.values(s.council||{})),atWar=atWarRealms.has(r),allRPeople=allPeopleByRealm.get(r)||people;people.sort((a,b)=>a.id.localeCompare(b.id));
  for(const p of people){const x=record(g,p.id),estate=localEstate(g,rows,p);if(g.turn%12===0&&x.lastIncome!==g.turn){for(const [,h] of estate){const draw=Math.min(25,Math.floor(Math.max(0,num(h.wealth))*.12));h.wealth-=draw;p.wealth=num(p.wealth)+draw;}x.lastIncome=g.turn;const standing=(council.has(p.id)?3:0)+(estate.length?2:0)+(p.id===s.ruler?2:0);x.influence=cap(x.influence+standing-(standing?0:2),0,100);p.influence=x.influence;p.prestige=num(p.prestige)+(council.has(p.id)?2:0)+(estate.length?2:0)+(p.id===s.ruler?4:0);p.piety=num(p.piety)+(p.role==='clergy'?3:p.traits?.includes('zealous')?2:0);}
- if(g.turn%6===0){const prof=evaluateCharacterProfile(g,p,{holdings:estate});if(prof)x.profile={primary:prof.primary,primaryLabel:prof.primaryLabel,secondary:prof.secondary,archetype:prof.archetype,reasons:prof.reasons.slice(0,4)};advanceCareerArc(g,p,x,estate,people.filter(q=>q.id!==p.id),head);}
+ if(g.turn%6===0){const prof=evaluateCharacterProfile(g,p,{holdings:estate,atWar,councilSet:council,commanderSet,realmPeople:allRPeople});if(prof)x.profile={primary:prof.primary,primaryLabel:prof.primaryLabel,secondary:prof.secondary,archetype:prof.archetype,reasons:prof.reasons.slice(0,4)};const sameCmd=commanderSet.has(p.id)===armyCommanderSet.has(p.id);advanceCareerArc(g,p,x,estate,people,head,{profile:sameCmd?prof:null,atWar,councilSet:council,commanderSet:armyCommanderSet,blocCounts,guaranteeLords,realmPeople:allRPeople});}
  reviewChosenGoal(g,p);if(g.turn%12===0)evolveCharacterTraits(g,p);if(g.turn%3===0&&p.id!==head?.id){const pressure=(num(g.factions[r]?.stability)<40?3:0)+(estate.some(([,h])=>h.loyalty<35)?3:0)+(num(g.living?.health?.[p.id]?.severity)>=50?3:0);stress(p,pressure||-2);}
  }
  // Staggered monthly modulo cohorts without artificial 6-character realm bottleneck.
@@ -929,7 +938,7 @@ export function tickAgency(g){const root=initAgency(g);if(root.lastTick===g.turn
  for(const p of ready){const x=record(g,p.id);x.lastAction=g.turn;
   const result=reviewAmbition(g,p,x,x.agenda);
   if(result)note(g,p,result,'ambition');
-  advancePersonal(g,p,people.filter(q=>q.id!==p.id),rows,council,head);}
+  advancePersonal(g,p,people.filter(q=>q.id!==p.id),rows,council,head,{atWar,commanderSet,armyCommanderSet,blocCounts,guaranteeLords,realmPeople:allRPeople});}
  }
  syncCharacterRelationships(g);
  for(const [id,x] of Object.entries(root.dilemmas)){if(x.status==='pending'&&(x.deadline<g.turn||![x.actor,x.target,x.recipient].every(i=>live(g,i)?.alive))){x.status='lapsed';x.ended=g.turn;const p=live(g,x.actor),q=live(g,x.recipient);if(p?.alive&&q?.alive){relation(g,p,q,-8);stress(p,6);note(g,p,'An unanswered personal petition lapsed.','resolution',q.id);}}else if(x.ended!==undefined&&g.turn-x.ended>60)delete root.dilemmas[id];}

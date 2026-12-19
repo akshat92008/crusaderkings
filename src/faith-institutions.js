@@ -663,7 +663,7 @@ const FAITH_SYSTEM_LABELS = Object.freeze({
 });
 
 // P1.2: Pure deterministic read-model translating living faith mechanics into clergy bloc & legitimacy pressure.
-export function faithPoliticalImpact(g, r = g.player) {
+export function faithPoliticalImpact(g, r = g.player, preLand = null) {
  const c = court(g, r), i = g.identity?.realms?.[r];
  if (!c || !i) return null;
  const faith = c.faith;
@@ -672,7 +672,7 @@ export function faithPoliticalImpact(g, r = g.player) {
  const family = faithFamily(g, faith);
  const moralAuthority = getMoralAuthority(g, faith);
  const faithAuthority = Math.round(Number.isFinite(i.faithAuthority) ? i.faithAuthority : 50);
- const land = Object.values(g.provinces || {}).filter(p => own(g, r, p.id));
+ const land = preLand || Object.values(g.provinces || {}).filter(p => own(g, r, p.id));
  const heresyProvinces = land.filter(p => g.identity?.heresies?.[p.id]);
  const heresyCount = heresyProvinces.length;
  const heresySharePct = land.length ? Math.round((heresyCount / land.length) * 100) : 0;

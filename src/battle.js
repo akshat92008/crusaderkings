@@ -411,6 +411,8 @@ export class BattleGame {
     }
     this.selected = 0;
     this.selectedGroupId = this.groups[0]?.side === 'attacker' ? this.groups[0].id : null;
+    this.selectedIds = new Set(this.selectedGroupId ? [this.selectedGroupId] : []);
+    this.selectionBox = null;
 
     this.terrain = [];
     let randSeed = 1450;
@@ -424,12 +426,27 @@ export class BattleGame {
 
     if (!this.deployment) browserCampaignAudio.setMode('silent');
 
+    this.controlGroups = new Map();
     this._onKeyDown = e => {
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(doc?.activeElement?.tagName)) return;
       this.keys.add(e.key.toLowerCase());
       if (/^Digit[1-9]$/.test(e.code)) {
-        const idx = Number(e.code.slice(-1)) - 1;
-        if (this.groups[idx]?.side === 'attacker') {
+        const num = Number(e.code.slice(-1));
+        const idx = num - 1;
+        if (e.ctrlKey || e.metaKey) {
+          const ids = this.selectedGroups().map(g => g.id);
+          if (ids.length) {
+            this.controlGroups.set(num, ids);
+            e.preventDefault();
+          }
+          return;
+        }
+        const saved = this.controlGroups.get(num);
+        const savedIds = Array.isArray(saved) ? saved : (saved ? [saved] : []);
+        const liveSaved = savedIds.filter(id => this.groups.some(g => g.id === id && g.side === 'attacker' && !g.routed && g.life > 0));
+        if (liveSaved.length) {
+          this.selectGroups(liveSaved, liveSaved[0]);
+        } else if (this.groups[idx]?.side === 'attacker') {
           this.selectGroup(idx);
         }
       }
@@ -454,15 +471,25 @@ export class BattleGame {
       if (e.button === 2) {
         e.preventDefault();
         if(this.simpleField&&!this.deployment)return;
-        const target = this.rayGround(e.offsetX, e.offsetY);
-        const group = this.selectedGroup();
+        const rect = canvas.getBoundingClientRect?.() || { left: 0, top: 0 };
+        const rx = Number.isFinite(e.clientX) ? e.clientX - rect.left : e.offsetX;
+        const ry = Number.isFinite(e.clientY) ? e.clientY - rect.top : e.offsetY;
+        const target = this.rayGround(rx, ry);
+        const units = this.selectedGroups();
+        const group = units[0] || this.selectedGroup();
         if (target && group?.side === 'attacker' && !group.routed) {
           if (this.simpleField && this.deployment) {
             this.placeRegiment(group, target[0], target[2]);
             return;
           }
           if (this.descriptor.fieldBattle) {
-            if (issueGroupMoveOrder(group, target[0], target[2])) {
+            const n = units.length;
+            let ordered = false;
+            units.forEach((u, i) => {
+              const ox = n > 1 ? (i - (n - 1) / 2) * 8 : 0;
+              if (issueGroupMoveOrder(u, target[0] + ox, target[2], { queue: Boolean(e.shiftKey) })) ordered = true;
+            });
+            if (ordered) {
               this.audio?.play('order');
               this.report();
             }
@@ -475,7 +502,19 @@ export class BattleGame {
         return;
       }
       if (e.button === 0) {
-        this.drag = { x: e.clientX, y: e.clientY, moved: 0, pointer: e.pointerId };
+        if (this.ctx?.isBannerRenderer) {
+          const rect = canvas.getBoundingClientRect?.() || { left: 0, top: 0 };
+          const lx = Number.isFinite(e.clientX) ? e.clientX - rect.left : e.offsetX;
+          const ly = Number.isFinite(e.clientY) ? e.clientY - rect.top : e.offsetY;
+          if (this.ctx.hitMinimap?.(lx, ly)) {
+            this.ctx.panToMinimapPoint(this, lx, ly);
+            return;
+          }
+        }
+        const rect = canvas.getBoundingClientRect?.() || { left: 0, top: 0 };
+        const lx = Number.isFinite(e.clientX) ? e.clientX - rect.left : e.offsetX;
+        const ly = Number.isFinite(e.clientY) ? e.clientY - rect.top : e.offsetY;
+        this.drag = { x: e.clientX, y: e.clientY, startX: lx, startY: ly, curX: lx, curY: ly, box: Boolean(e.shiftKey), moved: 0, pointer: e.pointerId };
         canvas.setPointerCapture?.(e.pointerId);
       }
     };
@@ -486,6 +525,15 @@ export class BattleGame {
         this.drag.x = e.clientX;
         this.drag.y = e.clientY;
         this.drag.moved += Math.hypot(dx, dy);
+        if (this.drag.box) {
+          const r = canvas.getBoundingClientRect?.() || { left: 0, top: 0 };
+          this.drag.curX = e.clientX - r.left;
+          this.drag.curY = e.clientY - r.top;
+          if (this.drag.moved > 6) {
+            this.selectionBox = { x0: this.drag.startX, y0: this.drag.startY, x1: this.drag.curX, y1: this.drag.curY };
+          }
+          return;
+        }
         if (this.drag.moved > 3) {
           if (this.ctx?.isBannerRenderer) {
             this.ctx.panBy(dx, dy);
@@ -499,15 +547,25 @@ export class BattleGame {
     };
     this._onUp = e => {
       if (this.drag?.pointer !== e.pointerId) return;
-      if (this.drag.moved < 8) {
+      if (this.drag.box && this.drag.moved >= 10) {
+        const box = {
+          minX: Math.min(this.drag.startX, this.drag.curX),
+          maxX: Math.max(this.drag.startX, this.drag.curX),
+          minY: Math.min(this.drag.startY, this.drag.curY),
+          maxY: Math.max(this.drag.startY, this.drag.curY)
+        };
+        this.selectionBox = null;
+        this.selectBox(box);
+      } else if (this.drag.moved < 8) {
         const r = canvas.getBoundingClientRect?.() || { left: 0, top: 0 };
         const x = e.clientX - r.left;
         const y = e.clientY - r.top;
-        this.handleCanvasTap(x, y);
+        this.handleCanvasTap(x, y, { shiftKey: Boolean(e.shiftKey || this.drag.box) });
       }
+      this.selectionBox = null;
       this.drag = null;
     };
-    this._onCancel = () => { this.drag = null; };
+    this._onCancel = () => { this.selectionBox = null; this.drag = null; };
     this._onContextLost = e => {
       e.preventDefault();
       this.renderLost = true;
@@ -555,6 +613,26 @@ export class BattleGame {
     return null;
   }
 
+  selectedGroups() {
+    const out = [];
+    if (this.selectedIds?.size) {
+      for (const g of this.groups || []) {
+        if (g && g.side === 'attacker' && !g.routed && g.life > 0 && this.selectedIds.has(g.id)) out.push(g);
+      }
+    }
+    if (!out.length) {
+      const primary = this.selectedGroup();
+      if (primary && primary.side === 'attacker' && !primary.routed && primary.life > 0) out.push(primary);
+    }
+    return out;
+  }
+
+  isSelected(g) {
+    if (!g) return false;
+    if (this.selectedIds?.size) return this.selectedIds.has(g.id);
+    return this.selectedGroup()?.id === g.id;
+  }
+
   selectGroup(indexOrId) {
     const idx = typeof indexOrId === 'number'
       ? indexOrId
@@ -563,9 +641,78 @@ export class BattleGame {
     if (!g || g.side !== 'attacker' || g.routed || g.life <= 0) return null;
     this.selected = idx;
     this.selectedGroupId = g.id;
+    this.selectedIds = new Set([g.id]);
     this.onSelect?.(g);
     this.report();
     return g;
+  }
+
+  selectGroups(ids, primaryId = null) {
+    const valid = [];
+    for (const id of ids || []) {
+      const g = this.groups.find(u => u.id === id && u.side === 'attacker' && !u.routed && u.life > 0);
+      if (g && !valid.some(v => v.id === g.id)) valid.push(g);
+    }
+    if (!valid.length) return [];
+    const primary = (primaryId && valid.find(g => g.id === primaryId)) || valid[0];
+    this.selected = this.groups.indexOf(primary);
+    this.selectedGroupId = primary.id;
+    this.selectedIds = new Set(valid.map(g => g.id));
+    this.onSelect?.(primary);
+    this.report();
+    return valid;
+  }
+
+  toggleGroupSelection(indexOrId) {
+    const idx = typeof indexOrId === 'number'
+      ? indexOrId
+      : this.groups.findIndex(g => g.id === indexOrId);
+    const g = this.groups?.[idx];
+    if (!g || g.side !== 'attacker' || g.routed || g.life <= 0) return null;
+    if (!this.selectedIds) this.selectedIds = new Set(this.selectedGroupId ? [this.selectedGroupId] : []);
+    if (this.selectedIds.has(g.id)) {
+      if (this.selectedIds.size > 1) {
+        this.selectedIds.delete(g.id);
+        if (this.selectedGroupId === g.id) {
+          const next = this.selectedGroups()[0];
+          if (next) {
+            this.selected = this.groups.indexOf(next);
+            this.selectedGroupId = next.id;
+          }
+        }
+      }
+    } else {
+      this.selectedIds.add(g.id);
+      this.selected = idx;
+      this.selectedGroupId = g.id;
+    }
+    this.onSelect?.(this.selectedGroup());
+    this.report();
+    return g;
+  }
+
+  selectBox(box) {
+    if (!box) return [];
+    const hits = [];
+    for (const g of this.groups || []) {
+      if (!g || g.side !== 'attacker' || g.routed || g.life <= 0) continue;
+      const gy = terrainHeight(g.x, g.z, this.terrainType);
+      const p = this.project([g.x, gy + 1.4, g.z]);
+      if (!p) continue;
+      if (p[0] >= box.minX && p[0] <= box.maxX && p[1] >= box.minY && p[1] <= box.maxY) {
+        hits.push(g.id);
+      }
+    }
+    return hits.length ? this.selectGroups(hits, hits[0]) : [];
+  }
+
+  selectMatchingUnits(refGroup = this.selectedGroup()) {
+    if (!refGroup || refGroup.side !== 'attacker') return [];
+    const refRole = cardRole(refGroup);
+    const matching = (this.groups || [])
+      .filter(g => g && g.side === 'attacker' && !g.routed && g.life > 0 && (g.type === refGroup.type || cardRole(g) === refRole))
+      .map(g => g.id);
+    return matching.length ? this.selectGroups(matching, refGroup.id) : [];
   }
 
   setBattleSpeed(speed) {
@@ -617,7 +764,7 @@ export class BattleGame {
     this.report();
     return true;
   }
-  handleCanvasTap(x, y) {
+  handleCanvasTap(x, y, opts = {}) {
     if (this.done) return null;
     if(this.simpleField&&this.deployment){const p=this.rayGround(x,y),g=this.selectedGroup();if(p&&this.placeRegiment(g,p[0],p[2]))return {action:'move',group:g,point:[g.x,g.z]};return null;}
     if(this.simpleField&&!this.deployment){const g=this.selectedGroup(),p=this.rayGround(x,y);if(g?.reserve&&p&&this.placeRegiment(g,p[0],p[2]))return {action:'deploy',group:g,point:[g.x,g.z]};}
@@ -662,12 +809,22 @@ export class BattleGame {
       }
     }
     if (bestAllyIdx >= 0) {
-      const selected = this.selectGroup(bestAllyIdx);
-      return selected ? { action: 'select', group: selected } : null;
+      const clicked = this.groups[bestAllyIdx];
+      const nowTap = globalThis.performance?.now?.() ?? Date.now();
+      const isDoubleTap = !opts?.shiftKey && this._lastTapUnitId === clicked.id && (nowTap - (this._lastTapAt || 0)) <= 340;
+      this._lastTapUnitId = clicked.id;
+      this._lastTapAt = nowTap;
+      if (isDoubleTap) {
+        const matched = this.selectMatchingUnits(clicked);
+        return matched.length ? { action: 'select-type', group: clicked, selectedCount: matched.length } : null;
+      }
+      const selected = opts?.shiftKey ? this.toggleGroupSelection(bestAllyIdx) : this.selectGroup(bestAllyIdx);
+      return selected ? { action: 'select', group: selected, selectedCount: this.selectedGroups().length } : null;
     }
 
-    const sel = this.selectedGroup();
-    if (!sel || sel.side !== 'attacker' || sel.routed || sel.life <= 0) return null;
+    const units = this.selectedGroups();
+    const sel = units[0] || this.selectedGroup();
+    if (!units.length || !sel || sel.side !== 'attacker' || sel.routed || sel.life <= 0) return null;
 
     // 2. Check enemy active regiments to issue focus target order
     let bestEnemy = null;
@@ -685,37 +842,47 @@ export class BattleGame {
     }
     if (bestEnemy) {
       if (this.simpleField && this.deployment) return null;
-      if (this.descriptor?.fieldBattle) {
-        issueGroupTargetOrder(sel, bestEnemy);
-      } else {
-        sel.focusTargetId = bestEnemy.id;
-        sel.focusTarget = bestEnemy.id;
-        sel.targetX = bestEnemy.x;
-        sel.targetZ = bestEnemy.z;
-        sel.manual = true;
+      for (const u of units) {
+        if (this.descriptor?.fieldBattle) {
+          issueGroupTargetOrder(u, bestEnemy);
+        } else {
+          u.focusTargetId = bestEnemy.id;
+          u.focusTarget = bestEnemy.id;
+          u.targetX = bestEnemy.x;
+          u.targetZ = bestEnemy.z;
+          u.manual = true;
+        }
       }
       this.audio?.play('order');
       this.report();
-      return { action: 'target', group: sel, target: bestEnemy };
+      return { action: 'target', group: sel, groups: units, target: bestEnemy };
     }
 
-    // 3. Tap empty battlefield ground -> direct move order
+    // 3. Tap empty battlefield ground -> direct (or spaced line) move order
     const groundPt = this.rayGround(x, y);
     if (groundPt) {
       if (this.simpleField && this.deployment) {
         if (!this.placeRegiment(sel, groundPt[0], groundPt[2])) return null;
-      } else if (this.descriptor?.fieldBattle) {
-        issueGroupMoveOrder(sel, groundPt[0], groundPt[2]);
       } else {
-        sel.targetX = clamp(groundPt[0], -64, 64);
-        sel.targetZ = clamp(groundPt[2], -46, 46);
-        sel.moveX = sel.targetX;
-        sel.moveZ = sel.targetZ;
-        sel.manual = true;
+        const n = units.length;
+        units.forEach((u, i) => {
+          const ox = n > 1 ? (i - (n - 1) / 2) * 8 : 0;
+          const gx = clamp(groundPt[0] + ox, -64, 64);
+          const gz = clamp(groundPt[2], -46, 46);
+          if (this.descriptor?.fieldBattle) {
+            issueGroupMoveOrder(u, gx, gz, { queue: Boolean(opts?.shiftKey) });
+          } else {
+            u.targetX = gx;
+            u.targetZ = gz;
+            u.moveX = gx;
+            u.moveZ = gz;
+            u.manual = true;
+          }
+        });
       }
       this.audio?.play('order');
       this.report();
-      return { action: 'move', group: sel, point: [groundPt[0], groundPt[2]] };
+      return { action: 'move', group: sel, groups: units, point: [groundPt[0], groundPt[2]] };
     }
     return null;
   }

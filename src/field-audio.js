@@ -537,6 +537,17 @@ export class CampaignAudio {
     this.sfxGain = null;
     this.ambienceGain = null;
     this.bus = { master: 1.0, music: 0.65, sfx: 0.95, ambience: 0.55 };
+    this.battleVolume = 0.85;
+    try {
+      const saved = globalThis.localStorage?.getItem?.('reign1450.audioBus');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        for (const k of Object.keys(this.bus)) {
+          if (Number.isFinite(parsed?.[k])) this.bus[k] = Math.max(0, Math.min(1, parsed[k]));
+        }
+        if (Number.isFinite(parsed?.battle)) this.battleVolume = Math.max(0, Math.min(1, parsed.battle));
+      }
+    } catch {}
     this.noise = null;
     this.droneNodes = [];
     this.ambienceNodes = [];
@@ -611,23 +622,34 @@ export class CampaignAudio {
   getBusVolumes() {
     return { ...this.bus };
   }
+  getBattleVolume() {
+    return this.battleVolume;
+  }
   setBusVolume(name, val) {
-    if (!Object.hasOwn(this.bus, name)) return false;
+    if (name !== 'battle' && !Object.hasOwn(this.bus, name)) return false;
     const v = Math.max(0, Math.min(1, Number(val) || 0));
-    this.bus[name] = v;
+    if (name === 'battle') this.battleVolume = v;
+    else this.bus[name] = v;
     if (name === 'master' && this.master) this.master.gain.value = this.muted ? 0 : 0.24 * v;
-    if (name === 'music') {
-      if (this.bgmGain) this.bgmGain.gain.value = this.mode === 'silent' ? 0 : v;
-      if (this.score) this.score.volume = 0.75 * v * this.bus.master;
+    if (name === 'music' || name === 'master') {
+      if (this.bgmGain) this.bgmGain.gain.value = this.mode === 'silent' ? 0 : this.bus.music;
+      if (this.score) this.score.volume = 0.75 * this.bus.music * this.bus.master;
     }
     if (name === 'sfx' && this.sfxGain) this.sfxGain.gain.value = v;
     if (name === 'ambience' && this.ambienceGain) this.ambienceGain.gain.value = v;
+    if (name === 'battle' || name === 'master' || name === 'music') {
+      for (const t of this.linked) {
+        if (t instanceof FieldAudio && t.master) t.master.gain.value = t.enabled ? 0.18 * this.battleVolume * this.bus.master : 0;
+        if (t instanceof BattleMusic && t.score) t.score.volume = 0.8 * this.bus.music * this.battleVolume * this.bus.master;
+      }
+    }
+    try { globalThis.localStorage?.setItem?.('reign1450.audioBus', JSON.stringify({ ...this.bus, battle: this.battleVolume })); } catch {}
     return true;
   }
 
   setMuted(muted) {
     this.muted = !!muted;
-    if (this.master) this.master.gain.value = this.muted ? 0 : 0.24;
+    if (this.master) this.master.gain.value = this.muted ? 0 : 0.24 * this.bus.master;
     if (this.muted) {
       this._stopBgm();
     } else if (!this.closed) {
@@ -661,7 +683,7 @@ export class CampaignAudio {
       this._stopBgm();
       return true;
     }
-    if (this.bgmGain) this.bgmGain.gain.value = 0.65;
+    if (this.bgmGain) this.bgmGain.gain.value = this.bus.music;
     if(this.unlocked||this.ctx){this._stopBgm();this._startBgm();}
     return true;
   }
@@ -1004,14 +1026,17 @@ export const browserCampaignAudio = new CampaignAudio(defaultAudioCtxFactory,{me
 
 export function browserFieldAudio(enabled = true) {
   const effective = enabled && !browserCampaignAudio.isMuted();
+  const bus = browserCampaignAudio.getBusVolumes();
+  const battleVol = browserCampaignAudio.getBattleVolume();
   const audio = new FieldAudio(defaultAudioCtxFactory, effective,{sampleLoader:true});
+  if (audio.master) audio.master.gain.value = effective ? 0.18 * battleVol * bus.master : 0;
   browserCampaignAudio.link(audio);
   return audio;
 }
 
 let nextBattleTrack=0;
 class ScoreBattleMusic extends BattleMusic {
-  constructor(enabled){super(()=>null,enabled,defaultAudioCtxFactory);const tracks=soundtrackPaths('war');if(nextBattleTrack++%2)tracks.reverse();this.score=new SoundtrackPlayer(mediaFactory,{volume:.8,reuseMedia:true,onUnavailable:()=>this._startFallback(),onPlaying:()=>this._stopFallback()});this.score.select('battle',tracks);}
+  constructor(enabled){super(()=>null,enabled,defaultAudioCtxFactory);const bus=browserCampaignAudio.getBusVolumes();const battleVol=browserCampaignAudio.getBattleVolume();const tracks=soundtrackPaths('war');if(nextBattleTrack++%2)tracks.reverse();this.score=new SoundtrackPlayer(mediaFactory,{volume:.8*bus.music*battleVol*bus.master,reuseMedia:true,onUnavailable:()=>this._startFallback(),onPlaying:()=>this._stopFallback()});this.score.select('battle',tracks);}
   sync(active,enabled=this.enabled){this.active=!!active;this.enabled=!!enabled;if(this.closed)return false;if(!this.active||!this.enabled){this.score.pause();this._stopFallback();return false;}return this.score.resume()||this._startFallback();}
   close(){this.score.close();super.close();}
 }

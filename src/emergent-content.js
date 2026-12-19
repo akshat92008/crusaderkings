@@ -897,19 +897,19 @@ export function extendedEmergentDecisions(g,world,r=g.player){
  });
 }
 
-export function reactiveEmergentCandidates(g,r){
+export function reactiveEmergentCandidates(g,r,preCtx=null){
  const f=g.factions?.[r];
  if(!f)return [];
  const rs=g.emergent?.realms?.[r];
  const recent=rs?.recentReactive||{};
  const eligible=ev=>(g.turn-(recent[ev.id]??-120))>=24;
  const out=[];
- const people=Object.values(g.politics?.people||{});
- const hasVendetta=people.some(p=>p?.alive&&p.realm===r&&(p.grievances||[]).some(gr=>gr.severity>=45));
+ const people=preCtx?(preCtx.peopleByRealm.get(r)||[]):Object.values(g.politics?.people||{});
+ const hasVendetta=preCtx?preCtx.vendettaRealms.has(r):people.some(p=>p?.alive&&p.realm===r&&(p.grievances||[]).some(gr=>gr.severity>=45));
  if(hasVendetta)out.push(REACTIVE_EMERGENT_EVENTS[0]);
- const hasEpidemic=Object.values(g.economy?.crises||{}).some(c=>c?.kind==='epidemic'&&g.provinces?.[c.province]?.owner===r)||Object.keys(g.heritage?.epidemics||{}).some(pid=>g.provinces?.[pid]?.owner===r);
+ const hasEpidemic=preCtx?preCtx.epidemicRealms.has(r):(Object.values(g.economy?.crises||{}).some(c=>c?.kind==='epidemic'&&g.provinces?.[c.province]?.owner===r)||Object.keys(g.heritage?.epidemics||{}).some(pid=>g.provinces?.[pid]?.owner===r));
  if(hasEpidemic)out.push(REACTIVE_EMERGENT_EVENTS[1]);
- const longWar=Object.values(g.conflict?.wars||{}).some(w=>w.status==='active'&&[w.attacker,w.defender].includes(r)&&(g.turn-(w.started||0))>=18);
+ const longWar=preCtx?preCtx.longWarRealms.has(r):Object.values(g.conflict?.wars||{}).some(w=>w.status==='active'&&[w.attacker,w.defender].includes(r)&&(g.turn-(w.started||0))>=18);
  if(longWar)out.push(REACTIVE_EMERGENT_EVENTS[2]);
  const gov=g.civic?.realms?.[r]?.government;
  if(['republic','city'].includes(gov))out.push(REACTIVE_EMERGENT_EVENTS[3]);
@@ -920,17 +920,17 @@ export function reactiveEmergentCandidates(g,r){
  const rId=g.politics?.realms?.[r]?.ruler;
  const head=rId?g.politics?.people?.[rId]:null;
  if(rId&&g.deepSystems?.societies?.memberships?.[rId])out.push(EXTENDED_REACTIVE_EVENTS[0]);
- if(Object.values(g.deepSystems?.greatWorks||{}).some(w=>g.provinces?.[w.provinceId]?.owner===r))out.push(EXTENDED_REACTIVE_EVENTS[1]);
- if(Object.values(g.identity?.heresies||g.deepSystems?.heresies||{}).some(h=>g.provinces?.[h.province]?.owner===r))out.push(EXTENDED_REACTIVE_EVENTS[2]);
+ if(preCtx?preCtx.greatWorkRealms.has(r):Object.values(g.deepSystems?.greatWorks||{}).some(w=>g.provinces?.[w.provinceId]?.owner===r))out.push(EXTENDED_REACTIVE_EVENTS[1]);
+ if(preCtx?preCtx.heresyRealms.has(r):Object.values(g.identity?.heresies||g.deepSystems?.heresies||{}).some(h=>g.provinces?.[h.province]?.owner===r))out.push(EXTENDED_REACTIVE_EVENTS[2]);
  const faithLower=String(g.civic?.realms?.[r]?.faith||f.religion||'').toLowerCase();
- if((faithLower.includes('catholic')||faithLower.includes('latin'))&&Object.values(g.deepSystems?.antipopes||{}).some(a=>a?.active))out.push(EXTENDED_REACTIVE_EVENTS[3]);
+ if((faithLower.includes('catholic')||faithLower.includes('latin'))&&(preCtx?preCtx.anyActiveAntipope:Object.values(g.deepSystems?.antipopes||{}).some(a=>a?.active)))out.push(EXTENDED_REACTIVE_EVENTS[3]);
  if(g.deepSystems?.crusade?.status==='active')out.push(EXTENDED_REACTIVE_EVENTS[4]);
- if(Object.values(g.deepSystems?.tradePosts||{}).some(tp=>tp.owner===r)||['Asia','Africa'].includes(f.continent)&&((g.economy?.realms?.[r]?.tradeNet||0)+(g.economy?.realms?.[r]?.tradeInfluence||0))>=5)out.push(EXTENDED_REACTIVE_EVENTS[5]);
+ if((preCtx?preCtx.tradePostRealms.has(r):Object.values(g.deepSystems?.tradePosts||{}).some(tp=>tp.owner===r))||['Asia','Africa'].includes(f.continent)&&((g.economy?.realms?.[r]?.tradeNet||0)+(g.economy?.realms?.[r]?.tradeInfluence||0))>=5)out.push(EXTENDED_REACTIVE_EVENTS[5]);
  if((head?.civic?.stress||0)>=55)out.push(EXTENDED_REACTIVE_EVENTS[6]);
  const council=Object.values(g.politics?.realms?.[r]?.council||{});
- if(council.some(cid=>people.some(p=>p.id===cid&&(p.grievances?.length||0)>0)))out.push(EXTENDED_REACTIVE_EVENTS[7]);
+ if(council.some(cid=>{const p=g.politics?.people?.[cid];return p?.alive&&(p.grievances?.length||0)>0;}))out.push(EXTENDED_REACTIVE_EVENTS[7]);
  if(Object.keys(g.deepSystems?.minorTitles?.[r]||{}).length>0)out.push(EXTENDED_REACTIVE_EVENTS[8]);
- if(Object.keys(g.conflict?.truces||{}).some(k=>k.split('|').includes(r)&&g.conflict.truces[k]>g.turn))out.push(EXTENDED_REACTIVE_EVENTS[9]);
+ if(preCtx?preCtx.truceRealms.has(r):Object.keys(g.conflict?.truces||{}).some(k=>k.split('|').includes(r)&&g.conflict.truces[k]>g.turn))out.push(EXTENDED_REACTIVE_EVENTS[9]);
 
  return out.filter(eligible);
 }
@@ -947,14 +947,21 @@ export function initEmergent(g){
  return s;
 }
 
-export function bindEmergentCast(g,r,def){
+export function bindEmergentCast(g,r,def,preCtx=null){
  const rId=g.politics?.realms?.[r]?.ruler;
- const people=Object.values(g.politics?.people||{}).filter(p=>p?.alive&&p.realm===r&&p.age>=18&&p.id!==rId);
- const holdings=Object.entries(g.politics?.holdings||{}).filter(([pid,h])=>h.realm===r&&g.provinces?.[pid]?.owner===r);
- const lordIds=new Set(holdings.filter(([,h])=>h.lord&&h.lord!==rId).map(([,h])=>h.lord));
+ const people=(preCtx?(preCtx.peopleByRealm.get(r)||[]):Object.values(g.politics?.people||{})).filter(p=>p?.alive&&p.realm===r&&p.age>=18&&p.id!==rId);
+ const holdings=(preCtx?(preCtx.holdingsByRealm.get(r)||[]):Object.entries(g.politics?.holdings||{})).filter(([pid,h])=>h.realm===r&&g.provinces?.[pid]?.owner===r);
+ const loyaltyByLord=new Map();
+ const lordIds=new Set();
+ for(let i=0;i<holdings.length;i++){
+  const ld=holdings[i][1].lord;
+  if(!ld)continue;
+  if(!loyaltyByLord.has(ld))loyaltyByLord.set(ld,holdings[i][1].loyalty??50);
+  if(ld!==rId)lordIds.add(ld);
+ }
  const lords=people.filter(p=>lordIds.has(p.id)).sort((a,b)=>{
-  const al=holdings.find(([,h])=>h.lord===a.id)?.[1]?.loyalty??50;
-  const bl=holdings.find(([,h])=>h.lord===b.id)?.[1]?.loyalty??50;
+  const al=loyaltyByLord.get(a.id)??50;
+  const bl=loyaltyByLord.get(b.id)??50;
   return al-bl||a.id.localeCompare(b.id);
  });
  const others=people.filter(p=>!lordIds.has(p.id)).sort((a,b)=>a.id.localeCompare(b.id));
@@ -962,14 +969,14 @@ export function bindEmergentCast(g,r,def){
  const id=String(def?.id||'');
  let actor=null;
  if(id.includes('pretender')||id.includes('claimant')){
-  const cl=Object.values(g.feudal?.claimants||{}).find(c=>c.realm===r&&g.politics?.people?.[c.person]?.alive);
+  const cl=(preCtx?(preCtx.claimantsByRealm.get(r)||[]):Object.values(g.feudal?.claimants||{})).find(c=>c.realm===r&&g.politics?.people?.[c.person]?.alive);
   actor=cl?g.politics.people[cl.person]:null;
  }else if(id.includes('blackmail')||id.includes('conspiracy')){
   actor=lords.find(p=>(p.traits||[]).some(t=>['deceitful','ambitious','greedy'].includes(t)))||lords[0]||null;
  }
  actor=actor||pool[0]||null;
  const rival=pool.find(p=>p.id!==actor?.id&&(actor?.rivals?.includes(p.id)||lordIds.has(p.id)))||pool.find(p=>p.id!==actor?.id)||null;
- const ownedProvs=Object.values(g.provinces||{}).filter(p=>p.owner===r).sort((a,b)=>a.id.localeCompare(b.id));
+ const ownedProvs=(preCtx?(preCtx.provsByOwner.get(r)||[]):Object.values(g.provinces||{}).filter(p=>p.owner===r)).slice().sort((a,b)=>a.id.localeCompare(b.id));
  let prov=null;
  if(id.includes('heret')||id.includes('heresy')){
   prov=ownedProvs.find(p=>g.identity?.heresies?.[p.id])||ownedProvs[0]||null;
@@ -1283,6 +1290,34 @@ export function tickEmergent(g,world){
  s.lastTick=g.turn;
  if(g.turn%3!==0)return;
 
+ const peopleByRealm=new Map(),vendettaRealms=new Set(),holdingsByRealm=new Map(),provsByOwner=new Map();
+ const epidemicRealms=new Set(),longWarRealms=new Set(),greatWorkRealms=new Set(),heresyRealms=new Set();
+ const tradePostRealms=new Set(),truceRealms=new Set(),claimantsByRealm=new Map();
+ for(const p of Object.values(g.politics?.people||{})){
+  if(!p?.alive)continue;
+  let arr=peopleByRealm.get(p.realm);if(!arr){arr=[];peopleByRealm.set(p.realm,arr);}arr.push(p);
+  if((p.grievances||[]).some(gr=>gr.severity>=45))vendettaRealms.add(p.realm);
+ }
+ for(const pair of Object.entries(g.politics?.holdings||{})){
+  const rm=pair[1]?.realm;if(!rm||g.provinces?.[pair[0]]?.owner!==rm)continue;
+  let arr=holdingsByRealm.get(rm);if(!arr){arr=[];holdingsByRealm.set(rm,arr);}arr.push(pair);
+ }
+ for(const p of Object.values(g.provinces||{})){
+  if(!p?.owner)continue;
+  let arr=provsByOwner.get(p.owner);if(!arr){arr=[];provsByOwner.set(p.owner,arr);}arr.push(p);
+ }
+ for(const c of Object.values(g.economy?.crises||{}))if(c?.kind==='epidemic'){const ow=g.provinces?.[c.province]?.owner;if(ow)epidemicRealms.add(ow);}
+ for(const pid of Object.keys(g.heritage?.epidemics||{})){const ow=g.provinces?.[pid]?.owner;if(ow)epidemicRealms.add(ow);}
+ for(const w of Object.values(g.conflict?.wars||{}))if(w.status==='active'&&(g.turn-(w.started||0))>=18){if(w.attacker)longWarRealms.add(w.attacker);if(w.defender)longWarRealms.add(w.defender);}
+ for(const w of Object.values(g.deepSystems?.greatWorks||{})){const ow=g.provinces?.[w.provinceId]?.owner;if(ow)greatWorkRealms.add(ow);}
+ for(const h of Object.values(g.identity?.heresies||g.deepSystems?.heresies||{})){const ow=g.provinces?.[h.province]?.owner;if(ow)heresyRealms.add(ow);}
+ const anyActiveAntipope=Object.values(g.deepSystems?.antipopes||{}).some(a=>a?.active);
+ for(const tp of Object.values(g.deepSystems?.tradePosts||{}))if(tp.owner)tradePostRealms.add(tp.owner);
+ for(const [k,until] of Object.entries(g.conflict?.truces||{}))if(until>g.turn)for(const rm of k.split('|'))truceRealms.add(rm);
+ for(const cl of Object.values(g.feudal?.claimants||{})){if(cl.realm){let arr=claimantsByRealm.get(cl.realm);if(!arr){arr=[];claimantsByRealm.set(cl.realm,arr);}arr.push(cl);}}
+ const preCtx={peopleByRealm,vendettaRealms,holdingsByRealm,provsByOwner,epidemicRealms,longWarRealms,greatWorkRealms,heresyRealms,anyActiveAntipope,tradePostRealms,truceRealms,claimantsByRealm};
+ const roots=[...EMERGENT_EVENTS,...EXTENDED_EMERGENT_EVENTS,...DLC_EMERGENT_EVENTS].filter(e=>e.trigger!=='followup');
+
  for(const [r,rs] of Object.entries(s.realms)){
   const f=g.factions?.[r];
   if(!f)continue;
@@ -1304,7 +1339,7 @@ export function tickEmergent(g,world){
       const nextDef=findEmergentDef(pick.next);
       if(nextDef){
        const nextAct=(rs.active.act||1)+1;
-       follow={id:nextDef.id,started:g.turn,availableAt:g.turn+3,expires:g.turn+12,act:nextAct,totalActs:Math.max(nextAct,rs.active.totalActs||nextAct),priorTitle:ev.title,priorChoiceLabel:pick.label,cast:rs.active.cast||bindEmergentCast(g,r,nextDef)};
+       follow={id:nextDef.id,started:g.turn,availableAt:g.turn+3,expires:g.turn+12,act:nextAct,totalActs:Math.max(nextAct,rs.active.totalActs||nextAct),priorTitle:ev.title,priorChoiceLabel:pick.label,cast:rs.active.cast||bindEmergentCast(g,r,nextDef,preCtx)};
       }
      }
      rs.active=follow;
@@ -1312,18 +1347,17 @@ export function tickEmergent(g,world){
     }
    }
   }else if(g.turn-rs.lastEvent>=12){
-   const reactive=reactiveEmergentCandidates(g,r);
+   const reactive=reactiveEmergentCandidates(g,r,preCtx);
    let root=null;
    if(reactive.length){
     root=reactive[Math.floor(rand(s)*reactive.length)];
     rs.recentReactive??={};
     rs.recentReactive[root.id]=g.turn;
    }else{
-    const roots=[...EMERGENT_EVENTS,...EXTENDED_EMERGENT_EVENTS,...DLC_EMERGENT_EVENTS].filter(e=>e.trigger!=='followup');
     root=roots[Math.floor(rand(s)*roots.length)];
    }
    if(root){
-    const cast=bindEmergentCast(g,r,root);
+    const cast=bindEmergentCast(g,r,root,preCtx);
     rs.active={id:root.id,started:g.turn,availableAt:g.turn,expires:g.turn+9,act:1,totalActs:chainDepth(root),cast};
     rs.lastEvent=g.turn;
     if(r===g.player&&g.log){

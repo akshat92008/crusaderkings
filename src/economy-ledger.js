@@ -91,13 +91,25 @@ export function buildMonthlyLedger({
  const threshold = Math.max(400,20*provinces);
  const oversight = Math.max(0,income-threshold) * .4;
  const rawAdmin = Math.pow(Math.max(1, staffed), 1.24) * 2.35 + Math.max(0,population)*.044 + oversight;
- const administration = Math.max(2, Math.round(rawAdmin * (1 - bureauCapacity)));
+ // Very sparse wide polities (e.g. Arctic/steppe confederations with <18 pop/district across 16+ districts)
+ // govern through decentralized kin/clan networks rather than a full sedentary bureaucracy.
+ const sparseConfederation = provinces >= 16 && (population / Math.max(1, provinces)) < 18;
+ const insolventAusterity = treasury < -200;
+ const rawScaledAdmin = Math.max(2, Math.round(rawAdmin * (1 - bureauCapacity)));
+ const administration = (sparseConfederation || insolventAusterity)
+  ? Math.min(rawScaledAdmin, Math.max(insolventAusterity ? 4 : 12, Math.round(income * 0.45)))
+  : rawScaledAdmin;
 
  // Standing court patronage, palace administration & garrison overhead scales with realm prosperity and footprint.
- const court = Math.max(4, Math.round(income * 0.16 + staffed * 2.6));
+ const rawCourt = Math.max(4, Math.round(income * 0.16 + staffed * 2.6));
+ const court = (sparseConfederation || insolventAusterity)
+  ? Math.min(rawCourt, Math.max(insolventAusterity ? 3 : 8, Math.round(income * 0.30)))
+  : rawCourt;
 
  const annualIncome = Math.max(240, income * 12);
- const baseReserve = Math.max(7500, Math.round(annualIncome * 1.3));
+ // Scale protected reserve proportionally with realm income so small or defeated
+ // kingdoms do not hoard 10x–60x annual revenue before court patronage & relief engage.
+ const baseReserve = Math.max(2500, Math.round(annualIncome * 1.3));
  // Taper giant-empire safe reserves so mega-states cannot accumulate multi-million idle hoards.
  const safeReserve = baseReserve > 25000 ? Math.round(25000 + Math.sqrt(baseReserve - 25000) * 80) : baseReserve;
  const curTreasury = Number.isFinite(treasury) ? treasury : 0;

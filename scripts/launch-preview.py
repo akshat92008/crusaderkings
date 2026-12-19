@@ -11,7 +11,7 @@ demo='--demo' in sys.argv
 port=8451 if demo else 8450
 handler=functools.partial(Handler,directory=str(root))
 try:
-    http.server.ThreadingHTTPServer.request_queue_size=128; server=http.server.ThreadingHTTPServer(('127.0.0.1',port),handler)
+    server=http.server.ThreadingHTTPServer(('127.0.0.1',port),handler)
 except OSError as error:
     sys.exit('Unable to start the local game server. Close any previous session and retry. '+str(error))
 with server:

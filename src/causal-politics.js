@@ -180,11 +180,27 @@ export function tickCausalPolitics(g, world = null) {
   // Expire old typed grievances
   cp.grievances = cp.grievances.filter(x => x.expiresTurn > g.turn);
 
+  const landByRealm = new Map();
+  for (const p of Object.values(g.provinces || {})) {
+    if (!p?.owner || p.owner === 'independent') continue;
+    const ctrl = g.campaignWar?.occupations?.[p.id]?.by || p.owner;
+    if (ctrl !== p.owner) continue;
+    let arr = landByRealm.get(p.owner);
+    if (!arr) { arr = []; landByRealm.set(p.owner, arr); }
+    arr.push(p);
+  }
+  const activeWarRealms = new Set();
+  for (const w of Object.values(g.conflict?.wars || {})) {
+    if (w?.status === 'active') {
+      if (w.attacker) activeWarRealms.add(w.attacker);
+      if (w.defender) activeWarRealms.add(w.defender);
+    }
+  }
   for (const [rid, f] of Object.entries(g.factions || {})) {
     if (!f || rid === 'independent') continue;
     const r = cp.realms[rid] ?? (cp.realms[rid] = defaultRealmPolitics(rid, f));
     const ce = g.causalEconomy?.realms?.[rid];
-    const atWar = Object.values(g.conflict?.wars || {}).some(w => w.status === 'active' && [w.attacker, w.defender].includes(rid));
+    const atWar = activeWarRealms.has(rid);
     const tradeCount = Object.values(f.treaties || {}).filter(t => ['trade', 'alliance', 'marriage'].includes(t)).length;
 
     // Gradual structural influence drift driven by real state conditions
@@ -268,7 +284,7 @@ export function tickCausalPolitics(g, world = null) {
     }
 
     // P1.2: Living Religion & Clergy Politics directly drive clergy bloc mood and sway
-    const faithImpact = faithPoliticalImpact(g, rid);
+    const faithImpact = faithPoliticalImpact(g, rid, landByRealm.get(rid) || []);
     if (faithImpact) {
       if (faithImpact.clergyApprovalDrift) {
         r.blocs.clergy.approval = clamp(r.blocs.clergy.approval + faithImpact.clergyApprovalDrift, -100, 100);

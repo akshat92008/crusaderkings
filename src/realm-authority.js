@@ -39,15 +39,17 @@ function rulerRank(g,r,rulerId){
  }
  return best||4;
 }
-export function domainLimit(g,r,personId=g.politics?.realms?.[r]?.ruler){
+export function domainLimit(g,r,personId=g.politics?.realms?.[r]?.ruler,preRank=null){
  const head=g.politics?.people?.[personId];
- let rank=1;
- if(personId===g.politics?.realms?.[r]?.ruler)rank=rulerRank(g,r,personId);
- else{
-  for(const t of Object.values(g.feudal?.titles||{})){
-   if(t.holder!==personId||t.tier==='holding')continue;
-   const rk=t.rank||TIER_RANK[t.feudalTier||t.tier]||1;
-   if(rk>rank)rank=rk;
+ let rank=preRank??1;
+ if(preRank===null){
+  if(personId===g.politics?.realms?.[r]?.ruler)rank=rulerRank(g,r,personId);
+  else{
+   for(const t of Object.values(g.feudal?.titles||{})){
+    if(t.holder!==personId||t.tier==='holding')continue;
+    const rk=t.rank||TIER_RANK[t.feudalTier||t.tier]||1;
+    if(rk>rank)rank=rk;
+   }
   }
  }
  const rankBase=rank>=5?3:rank===4?2:rank===3?1:0;
@@ -57,9 +59,9 @@ export function domainLimit(g,r,personId=g.politics?.realms?.[r]?.ruler){
  const authBonus=Math.floor(authorityLevel(g,r)/2);
  return Math.max(1,rankBase+stewardship+authBonus+govBonus);
 }
-export function vassalLimit(g,r){
+export function vassalLimit(g,r,preRank=null){
  const realm=g.politics?.realms?.[r],head=g.politics?.people?.[realm?.ruler];
- const rank=rulerRank(g,r,realm?.ruler);
+ const rank=preRank??rulerRank(g,r,realm?.ruler);
  return 6+rank*4+Math.floor(num(head?.skills?.diplomacy)/2)*2;
 }
 export function politicalEstates(g,r,prefilteredHoldings=null){
@@ -84,8 +86,9 @@ export function politicalEstates(g,r,prefilteredHoldings=null){
   x.powerful=powerful.has(x.id);
   x.grievance=x.powerful&&!x.onCouncil?12:0;
  }
- const limit=domainLimit(g,r,realm?.ruler),excess=Math.max(0,domain-limit);
- const vLimit=vassalLimit(g,r),vassalExcess=Math.max(0,ranked.length-vLimit);
+ const rRank=rulerRank(g,r,realm?.ruler);
+ const limit=domainLimit(g,r,realm?.ruler,rRank),excess=Math.max(0,domain-limit);
+ const vLimit=vassalLimit(g,r,rRank),vassalExcess=Math.max(0,ranked.length-vLimit);
  return {domain,domainPower,limit,excess,vassalLimit:vLimit,vassalExcess,total,rows:ranked,byLord:Object.fromEntries(ranked.map(x=>[x.id,x]))};
 }
 export function authorityModifiers(g,r,estates=politicalEstates(g,r)){

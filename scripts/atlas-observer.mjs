@@ -1,9 +1,6 @@
-import {readFileSync} from 'node:fs';
 import {createGame,advanceMonth,armySize,recruitmentQuote} from '../src/simulation.js';
-import {buildHistoricalWorld,expandHistoricalWorld,densifyHistoricalWorld} from '../src/historical-world.js';
-import {populateGlobalKingdoms} from '../src/world-kingdoms-1450.js';
-const data=name=>JSON.parse(readFileSync(new URL('../data/'+name+'.json',import.meta.url)));
-const w=populateGlobalKingdoms(densifyHistoricalWorld(expandHistoricalWorld(buildHistoricalWorld(data('world'),data('historical-polities-1450')))));
+import {loadProductionWorld} from './production-world-loader.mjs';
+const w=loadProductionWorld();
 const seed=Number(process.argv[2]||1);
 // Leave Venice idle so all four measured powers use AI control.
 const g=createGame(w,'venice');

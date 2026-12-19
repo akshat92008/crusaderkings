@@ -212,15 +212,15 @@ test('persistent objectives track budgets and abandon impossible goals', () => {
 });
 
 // -------------------------------------------------------------
-// 3. PHASE 6: 11 Casus Belli & Title Peace Settlements
+// 3. PHASE 6: 12 Casus Belli (incl. coalition_containment) & Title Peace Settlements
 // -------------------------------------------------------------
 test('supports all 12 Casus Belli with strict validation and prestige costs', () => {
  const cbList = Object.keys(CASUS_BELLI);
  assert.equal(cbList.length, 12);
  const expectedCBs = [
-  'county_claim', 'duchy_claim', 'kingdom_claim', 'dejure_claim',
+  'coalition_containment', 'county_claim', 'duchy_claim', 'kingdom_claim', 'dejure_claim',
   'independence', 'subjugation', 'religious_war', 'succession_dispute',
-  'deposition', 'tribute_enforcement', 'liberation', 'coalition_containment'
+  'deposition', 'tribute_enforcement', 'liberation'
  ];
  for (const id of expectedCBs) {
   assert.ok(CASUS_BELLI[id], `CB ${id} is defined`);

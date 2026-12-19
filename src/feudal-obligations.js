@@ -1,5 +1,5 @@
 // Financial obligations follow the persistent 5-tier feudal title hierarchy without double-counting.
-import {authorityModifiers} from './realm-authority.js';
+import {authorityModifiers,politicalEstates} from './realm-authority.js';
 import {controller} from './campaign-war.js';
 import {subholdingProfile,paySubholdingIncome} from './subholdings.js';
 
@@ -24,13 +24,14 @@ export function feudalHierarchy(g,r,prefilteredHoldings=null,prefilteredBaronies
  const titles=g.feudal?.titles||{};
  const regions=(regionalTitlesByRealm(titles).get(r)||[]).filter(t=>people[t.holder]?.alive&&g.feudal?.prisoners?.[t.holder]?.status!=='held');
  const regionalLords=new Set(regions.map(t=>t.holder));
- const byHolding={},byLord={};
+ const byHolding={},byLord={},indirectRows=[];
  let directCount=0,subCount=0,baronyCount=0;
- const regionByProvince=new Map();
- for(const t of regions)for(const id of t.members||[])regionByProvince.set(id,t);
+ const regionByProvince=regions.length?new Map():null;
+ if(regionByProvince)for(const t of regions)for(const id of t.members||[])regionByProvince.set(id,t);
 
  const entries=prefilteredHoldings||Object.entries(g.politics?.holdings||{});
- for(const [id,h] of entries){
+ for(let i=0;i<entries.length;i++){
+  const pair=entries[i],id=pair[0],h=pair[1];
   if(h.realm!==r||g.provinces?.[id]?.owner!==r)continue;
   const cTitle=titles['c:'+id];
   const transferred=g.feudal?.vassalTransfers?.['c:'+id];
@@ -41,43 +42,50 @@ export function feudalHierarchy(g,r,prefilteredHoldings=null,prefilteredBaronies
    liege=transferred;
   }else if(cTitle?.deFactoLiege&&cTitle.deFactoLiege!==h.lord&&people[cTitle.deFactoLiege]?.alive&&g.feudal?.prisoners?.[cTitle.deFactoLiege]?.status!=='held'){
    liege=cTitle.deFactoLiege;
-  }else if(!regionalLords.has(h.lord)){
+  }else if(regionByProvince&&!regionalLords.has(h.lord)){
    const t=regionByProvince.get(id);
    if(t?.holder&&t.holder!==h.lord&&t.holder!==ruler)liege=t.holder;
   }
   const kind=h.lord===ruler?'domain':liege&&liege!==ruler?'indirect':'direct';
   const row={id,lord:h.lord,liege,kind};
   byHolding[id]=row;
-  if(row.kind==='indirect')subCount++;
-  else if(row.kind==='direct')directCount++;
-  if(!byLord[h.lord]){
+  if(kind==='indirect'){subCount++;indirectRows.push(row);}
+  else if(kind==='direct')directCount++;
+  let lordRec=byLord[h.lord];
+  if(!lordRec){
    const p=people[h.lord];
-   byLord[h.lord]={liege,holdings:[],subjects:[],baronies:[],personalWealth:num(p?.wealth),estateWealth:0};
+   lordRec=byLord[h.lord]={liege,holdings:[],subjects:[],baronies:[],personalWealth:num(p?.wealth),estateWealth:0};
   }
-  byLord[h.lord].holdings.push(id);
-  byLord[h.lord].estateWealth+=num(h.wealth);
-  if(row.kind==='direct')byLord[h.lord].liege=ruler;
+  lordRec.holdings.push(id);
+  lordRec.estateWealth+=num(h.wealth);
+  if(kind==='direct')lordRec.liege=ruler;
  }
 
  // Include subordinate baronies held by distinct barons without double-counting counties.
  const subBaronsByProv=Object.create(null);
- for(const b of prefilteredBaronies??Object.values(g.feudal?.baronies||{})){
-  if(b.realm!==r||!byHolding[b.province])continue;
+ const barList=prefilteredBaronies??Object.values(g.feudal?.baronies||{});
+ for(let i=0;i<barList.length;i++){
+  const b=barList[i];
+  const bh=b.realm===r?byHolding[b.province]:null;
+  if(!bh)continue;
   baronyCount++;
-  if(b.holder!==byHolding[b.province].lord&&people[b.holder]?.alive){
-   const countyLord=byHolding[b.province].lord;
+  if(b.holder!==bh.lord&&people[b.holder]?.alive){
+   const countyLord=bh.lord;
    (subBaronsByProv[b.province]??=[]).push(b);
-   if(!byLord[b.holder]){
-    byLord[b.holder]={liege:countyLord,holdings:[],subjects:[],baronies:[],personalWealth:num(people[b.holder]?.wealth),estateWealth:0};
+   let bRec=byLord[b.holder];
+   if(!bRec){
+    bRec=byLord[b.holder]={liege:countyLord,holdings:[],subjects:[],baronies:[],personalWealth:num(people[b.holder]?.wealth),estateWealth:0};
    }
-   byLord[b.holder].baronies.push(b.id);
-   byLord[b.holder].estateWealth+=num(b.wealth);
-   if(byLord[countyLord]&&!byLord[countyLord].subjects.includes(b.holder))byLord[countyLord].subjects.push(b.holder);
+   bRec.baronies.push(b.id);
+   bRec.estateWealth+=num(b.wealth);
+   const cLord=byLord[countyLord];
+   if(cLord&&!cLord.subjects.includes(b.holder))cLord.subjects.push(b.holder);
   }
  }
 
- for(const x of Object.values(byHolding)){
-  if(x.kind==='indirect'&&byLord[x.liege]&&!byLord[x.liege].subjects.includes(x.lord))byLord[x.liege].subjects.push(x.lord);
+ for(let i=0;i<indirectRows.length;i++){
+  const x=indirectRows[i],lRec=byLord[x.liege];
+  if(lRec&&!lRec.subjects.includes(x.lord))lRec.subjects.push(x.lord);
  }
  return {ruler,byHolding,byLord,directCount,subCount,baronyCount,subBaronsByProv};
 }
@@ -113,7 +121,8 @@ export function obligationProfile(g,r,hierarchy=feudalHierarchy(g,r)){
   else if(x.kind==='direct')direct+=w*localTax;
   else indirect+=w*localTax;
  }
- const mod=authorityModifiers(g,r);
+ const rHoldings=Object.keys(hierarchy.byHolding).map(id=>[id,g.politics.holdings[id]]);
+ const mod=authorityModifiers(g,r,politicalEstates(g,r,rHoldings));
  return {
   tax:weight?tax/weight*mod.tax:1,
   levy:weight?levy/weight*mod.levy:1,

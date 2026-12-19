@@ -92,7 +92,7 @@ function realmHoldingsForLord(g,realm,lordId){
  return out;
 }
 
-function lordActiveFeudOrGrievance(g,p,realm){
+function lordActiveFeudOrGrievance(g,p,realm,realmPeople=null){
  const rulerId=g.politics?.realms?.[realm]?.ruler;
  const people=g.politics?.people||{};
  let best=null;
@@ -104,8 +104,9 @@ function lordActiveFeudOrGrievance(g,p,realm){
    best={target:gr.against,reason:gr.reason,severity:num(gr.severity),score,isRuler:gr.against===rulerId};
   }
  }
- if(g.agency?.feuds&&p.house){
-  for(const q of Object.values(people)){
+ if(g.agency?.feuds&&p.house&&Object.keys(g.agency.feuds).length){
+  const list=realmPeople||Object.values(people);
+  for(const q of list){
    if(!q?.alive||q.id===p.id||q.realm!==realm||!q.house||q.house===p.house)continue;
    const fs=feudStrength(g,p,q);
    if(fs>=20){
@@ -127,21 +128,30 @@ export function evaluateCharacterProfile(g,p,opts={}){
  const ruler=rulerId?g.politics?.people?.[rulerId]:null;
  const holdings=opts.holdings||realmHoldingsForLord(g,r,p.id);
  const isLanded=holdings.length>0;
- const avgLoyalty=isLanded?holdings.reduce((s,[,h])=>s+num(h.loyalty),0)/holdings.length:55;
- const maxTax=isLanded?Math.max(...holdings.map(([,h])=>num(h.tax))):0;
- const minAutonomy=isLanded?Math.min(...holdings.map(([,h])=>num(h.autonomy))):1;
- const totalEstateWealth=holdings.reduce((s,[,h])=>s+num(h.wealth),0);
- const maxUnrest=isLanded?Math.max(...holdings.map(([id])=>num(g.provinces?.[id]?.unrest))):0;
- const hasMarket=holdings.some(([id])=>num(g.provinces?.[id]?.buildings?.market)>0);
+ let avgLoyalty=55,maxTax=0,minAutonomy=1,totalEstateWealth=0,maxUnrest=0,hasMarket=false;
+ if(isLanded){
+  let loyaltySum=0;
+  maxTax=-Infinity;minAutonomy=Infinity;maxUnrest=-Infinity;
+  for(let i=0;i<holdings.length;i++){
+   const pair=holdings[i],id=pair[0],h=pair[1],pv=g.provinces?.[id];
+   loyaltySum+=num(h.loyalty);
+   const tx=num(h.tax);if(tx>maxTax)maxTax=tx;
+   const au=num(h.autonomy);if(au<minAutonomy)minAutonomy=au;
+   totalEstateWealth+=num(h.wealth);
+   const un=num(pv?.unrest);if(un>maxUnrest)maxUnrest=un;
+   if(!hasMarket&&num(pv?.buildings?.market)>0)hasMarket=true;
+  }
+  avgLoyalty=loyaltySum/holdings.length;
+ }
  const opinionOfRuler=ruler&&p.id!==ruler.id?personalOpinion(g,p.id,ruler.id):0;
  const ax=p.personality||{};
  const auth=authorityLevel(g,r);
  const bindingCouncil=g.conflict?.council?.[r]==='binding';
- const atWar=Object.values(g.conflict?.wars||{}).some(w=>w.status==='active'&&(w.attacker===r||w.defender===r));
- const enemy=lordActiveFeudOrGrievance(g,p,r);
+ const atWar=opts.atWar!==undefined?opts.atWar:Object.values(g.conflict?.wars||{}).some(w=>w.status==='active'&&(w.attacker===r||w.defender===r));
+ const enemy=opts.enemy!==undefined?opts.enemy:lordActiveFeudOrGrievance(g,p,r,opts.realmPeople);
  const isClaimant=Boolean(g.feudal?.claimants?.[r+':'+p.id]);
- const onCouncil=Object.values(realmObj?.council||{}).includes(p.id);
- const commandsArmy=Object.values(g.military?.armies||{}).some(a=>a.commander===p.id);
+ const onCouncil=opts.councilSet?opts.councilSet.has(p.id):Object.values(realmObj?.council||{}).includes(p.id);
+ const commandsArmy=opts.commanderSet?opts.commanderSet.has(p.id):Object.values(g.military?.armies||{}).some(a=>a.commander===p.id);
  const unmarriedAdult=!p.spouse&&p.age>=18&&p.age<=52;
  const unmarriedChild=(p.children||[]).some(cid=>{const c=g.politics?.people?.[cid];return c?.alive&&c.age>=18&&!c.spouse;});
  const diffFaith=Boolean(ruler?.faith&&p.faith&&p.faith!==ruler.faith);
@@ -281,10 +291,10 @@ function deriveArchetype(p,primary,isLanded,onCouncil,commandsArmy,isClaimant){
 }
 
 // Multi-stage lifetime ambition chain for landed nobles & ambitious court figures.
-export function ensureCareerArc(g,p,x){
+export function ensureCareerArc(g,p,x,preProfile=null){
  if(!p?.alive||p.age<18)return null;
  if(!x.careerArc){
-  const profile=evaluateCharacterProfile(g,p);
+  const profile=preProfile||evaluateCharacterProfile(g,p);
   const startStage=x.inheritedStanding?.startingStage||'accumulate_wealth';
   x.careerArc={
    ambition:profile?.primary||'dynastic_ambition',
@@ -298,13 +308,16 @@ export function ensureCareerArc(g,p,x){
  return x.careerArc;
 }
 
-export function advanceCareerArc(g,p,x,estate,peers,head){
+export function advanceCareerArc(g,p,x,estate,peers,head,preCtx=null){
  if(!p?.alive||p.age<18||p.id===head?.id)return null;
  const isRelevant=estate.length>0||has(p,'ambitious','greedy','brave','just','zealous')||Boolean(g.feudal?.claimants?.[p.realm+':'+p.id]);
  if(!isRelevant)return null;
- const arc=ensureCareerArc(g,p,x);
+ const commanderSet=preCtx?.commanderSet||new Set(Object.values(g.military?.armies||{}).map(a=>a?.commander).filter(Boolean));
+ const councilSet=preCtx?.councilSet||new Set(Object.values(g.politics?.realms?.[p.realm]?.council||{}));
+ const atWar=preCtx?.atWar!==undefined?preCtx.atWar:Object.values(g.conflict?.wars||{}).some(w=>w.status==='active'&&(w.attacker===p.realm||w.defender===p.realm));
+ const profile=preCtx?.profile||evaluateCharacterProfile(g,p,{holdings:estate,atWar,councilSet,commanderSet,realmPeople:preCtx?.realmPeople});
+ const arc=ensureCareerArc(g,p,x,profile);
  if(!arc)return null;
- const profile=evaluateCharacterProfile(g,p,{holdings:estate});
  if(profile)arc.ambition=profile.primary;
 
  const pushMilestone=text=>{
@@ -316,14 +329,6 @@ export function advanceCareerArc(g,p,x,estate,peers,head){
 
  const estateWealth=estate.reduce((s,[,h])=>s+num(h.wealth),0);
  const totalWealth=num(p.wealth)+estateWealth;
- const marriedNoble=Boolean(p.spouse&&g.politics?.people?.[p.spouse]?.alive);
- const hasHouseBond=peers.some(q=>q.house!==p.house&&houseAlliance(g,p,q));
- const hasCompact=Boolean(x.compact&&activeCompact(g,p.id,x.compact.partner));
- const blocCount=Object.values(g.vassalCourts?.blocs||{}).filter(b=>b.leader===p.id&&b.until>g.turn).reduce((n,b)=>n+b.members.length,0);
- const friendCount=(p.friends||[]).length;
- const onCouncil=Object.values(g.politics?.realms?.[p.realm]?.council||{}).includes(p.id);
- const commandsArmy=Object.values(g.military?.armies||{}).some(a=>a.commander===p.id);
- const hasGuaranteedCharter=Object.values(g.vassalCourts?.guarantees||{}).some(q=>q.lord===p.id&&q.until>g.turn);
 
  if(arc.stage==='accumulate_wealth'){
   if(num(p.wealth)>=120||estateWealth>=160||totalWealth>=220){
@@ -333,13 +338,17 @@ export function advanceCareerArc(g,p,x,estate,peers,head){
   }
  }
  if(arc.stage==='powerful_marriage'){
-  if(marriedNoble||hasHouseBond||p.age>=48){
+  const marriedNoble=Boolean(p.spouse&&g.politics?.people?.[p.spouse]?.alive);
+  if(marriedNoble||p.age>=48||peers.some(q=>q.id!==p.id&&q.house!==p.house&&houseAlliance(g,p,q))){
    arc.stage='court_allies';
    arc.updated=g.turn;
-   pushMilestone(marriedNoble?'Secured a noble marriage in '+g.year:hasHouseBond?'Sealed a house alliance in '+g.year:'Shifted focus to court allies in '+g.year);
+   pushMilestone(marriedNoble?'Secured a noble marriage in '+g.year:p.age>=48?'Shifted focus to court allies in '+g.year:'Sealed a house alliance in '+g.year);
   }
  }
  if(arc.stage==='court_allies'){
+  const hasCompact=Boolean(x.compact&&activeCompact(g,p.id,x.compact.partner));
+  const friendCount=(p.friends||[]).length;
+  const blocCount=hasCompact||friendCount>=2?1:(preCtx?.blocCounts?(preCtx.blocCounts.get(p.id)||0):Object.values(g.vassalCourts?.blocs||{}).filter(b=>b.leader===p.id&&b.until>g.turn).reduce((n,b)=>n+b.members.length,0));
   if(hasCompact||blocCount>=1||friendCount>=2){
    arc.stage='seek_office_or_command';
    arc.updated=g.turn;
@@ -347,6 +356,9 @@ export function advanceCareerArc(g,p,x,estate,peers,head){
   }
  }
  if(arc.stage==='seek_office_or_command'){
+  const onCouncil=councilSet.has(p.id);
+  const commandsArmy=commanderSet.has(p.id);
+  const hasGuaranteedCharter=!onCouncil&&!commandsArmy&&(preCtx?.guaranteeLords?preCtx.guaranteeLords.has(p.id):Object.values(g.vassalCourts?.guarantees||{}).some(q=>q.lord===p.id&&q.until>g.turn));
   if(onCouncil||commandsArmy||hasGuaranteedCharter){
    arc.stage='power_broker';
    arc.path='insider';
