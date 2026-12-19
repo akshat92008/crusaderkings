@@ -32,9 +32,14 @@ export function portraitMark(person){let h=2166136261;for(const c of String(pers
 
 export function pickArmyMarker(markers,x,y){let best=null,d=Infinity;for(const m of markers){if(x<m.x-m.halfWidth||x>m.x+m.halfWidth||y<m.y-14||y>m.y+m.bottom)continue;const next=Math.hypot(x-m.x,y-m.y);if(next<d){best=m;d=next;}}return best;}
 
-export function successionWarningSummary(g){
+export function sovereignHeir(g){
+ const r=g?.politics?.realms?.[g.player],people=g?.politics?.people||{};
+ if(!r||r.heir===null)return null;
+ return people[r.heir]?.alive?people[r.heir]:successionPreview(g,g.player);
+}
+export function successionWarningSummary(g,heir=sovereignHeir(g)){
  const r=g?.politics?.realms?.[g.player];if(!r)return null;
- const people=g.politics?.people||{},ruler=people[r.ruler],heir=r.heir===null?null:(r.heir&&people[r.heir]?.alive)?people[r.heir]:successionPreview(g,g.player);
+ const people=g.politics?.people||{},ruler=people[r.ruler];
  if(!heir||!heir.alive)return {level:'urgent',label:'No living heir',detail:'No surviving dynastic successor is designated. Arrange a marriage or reform succession.'};
  const regent=g.regency?.realms?.[g.player];
  if((ruler?.age??20)<18||regent?.active)return {level:'attention',label:'Regency active',detail:'A regency governs until the sovereign comes of age or reasserts authority.'};

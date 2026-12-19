@@ -34,7 +34,7 @@ import {historicalContext,HISTORICAL_LIMITATION} from './historical-context.js';
 import {createPageHistory,campaignGuide,FLAGSHIP_OPENERS,speedDelay} from './interface-experience.js';
 import {landlessAction,renderLandless} from './landless-systems.js';
 import {councilTaskAction} from './council-tasks.js';
-import {battleComparison,formatStabilityTooltip,formatTreasuryTooltip,portraitMark,successionWarningSummary,tooltipData} from './campaign-hud.js';
+import {battleComparison,formatStabilityTooltip,formatTreasuryTooltip,portraitMark,sovereignHeir,successionWarningSummary,tooltipData} from './campaign-hud.js';
 import {campaignOutliner,renderCampaignOutliner,renderPinButton,toggleCampaignPin} from './campaign-outliner.js';
 import {characterLink,contextualButton,realmWarContext,sectionLink} from './campaign-context.js';
 import {marriageCandidates,currentPartitionEvent,resolvePartitionEvent,currentSuccessionWarEvent,resolveSuccessionWarEvent} from './dynastic-politics.js';
@@ -229,7 +229,17 @@ function render(){if(!game)return;observeRecords(game);const f=player(),s=empire
  const advEl=el('hud-steward-advice');if(advEl){const adv=career?[]:stewardAdvice(game,world,game.player);const topAdv=career?null:(adv[0]||{title:netFood<0?`Food deficit (${netFood}/mo)`:s.balance<0?`Treasury deficit (${fmt(s.balance)}g/mo)`:`Steward: +${fmt(s.balance)}g/mo`,detail:`Food ${fmt(f.food)} (${netFood>=0?'+':''}${netFood}/mo) · Open Steward Forecast`});advEl.hidden=!topAdv;if(topAdv){advEl.textContent='📜 '+topAdv.title;advEl.title=topAdv.detail;}}
  const rFam=realmArtRegion(game.player);document.body.dataset.cultureTheme=['northindia','southindia'].includes(rFam)?'indian':['ottoman','persian'].includes(rFam)?'islamic':['ming','japan','southeast'].includes(rFam)?'eastasian':'european';
  el('resource-prestige').textContent=fmt(f.prestige||0);el('resource-legitimacy').textContent=fmt(f.legitimacy||0)+'%';el('resource-gold').textContent=fmt(career?career.person?.wealth||0:f.treasury)+' ◈';el('resource-army').textContent=fmt(s.troops);el('resource-stability').textContent=fmt(f.stability)+'%';el('date-display').title='Campaign seed '+(game.campaignSeed??'legacy');el('date-display').textContent=`${MONTHS[game.month].toUpperCase()} ${game.year}`;
- const ruler=career?career.person:game.politics?.people?.[game.politics?.realms?.[game.player]?.ruler],mark=portraitMark(ruler);el('hud-ruler').hidden=!ruler;el('hud-realm-name').textContent=f.name;el('hud-ruler-name').textContent=(ruler?.name||'—')+(ruler&&personalDilemmas(game,ruler.id).length?' · !':'');const succWarn=career?null:successionWarningSummary(game);const warnEl=el('hud-succession-warning');if(warnEl){warnEl.hidden=!succWarn;warnEl.textContent=succWarn?'⚠ '+succWarn.label:'';warnEl.title=succWarn?.detail||'';}el('hud-portrait').innerHTML=(portraitImage(ruler?{...ruler,_isRuler:true}:null)||esc(mark.initials)).replace('loading="lazy"','loading="eager"');el('hud-portrait').style.background=mark.color;
+ const ruler=career?career.person:game.politics?.people?.[game.politics?.realms?.[game.player]?.ruler],mark=portraitMark(ruler);el('hud-ruler').hidden=!ruler;el('hud-realm-name').textContent=f.name;el('hud-ruler-name').textContent=(ruler?.name||'—')+(ruler&&personalDilemmas(game,ruler.id).length?' · !':'');
+ const heir=career?null:sovereignHeir(game);
+ const succWarn=career?null:successionWarningSummary(game,heir);
+ const warnEl=el('hud-succession-warning');
+ if(warnEl){
+  warnEl.hidden=!(succWarn||heir);
+  warnEl.toggleAttribute('data-heir',!!heir&&!succWarn);
+  warnEl.textContent=succWarn?'⚠ '+succWarn.label:heir?'Heir · '+heir.name:'';
+  warnEl.title=[succWarn?.detail,heir?.alive?'Heir · '+heir.name:''].filter(Boolean).join(' • ');
+ }
+ el('hud-portrait').innerHTML=(portraitImage(ruler?{...ruler,_isRuler:true}:null)||esc(mark.initials)).replace('loading="lazy"','loading="eager"');el('hud-portrait').style.background=mark.color;
  el('hud-ruler').title=ruler?'Inspect '+ruler.name:'Inspect your sovereign';
  const emblem=realmEmblem(f);
  if(el('hud-heraldry').dataset.art!==emblem){
@@ -746,7 +756,7 @@ function onBattleFinished(result){
  const causalHtml=causalFactors?'<div class="rule"><b>FIELD RECORD</b>'+causalFactors+'</div>':'';
  const reasons=Array.isArray(result.summaryReasons)&&result.summaryReasons.length?'<div class="rule"><b>WHY THIS BATTLE ENDED THIS WAY</b>'+result.summaryReasons.map(r=>'<p class="smallnote">• '+esc(r)+'</p>').join('')+(!causalFactors&&statParts.length?'<p class="smallnote">'+esc(statParts.join(' · '))+'</p>':'')+'</div>':'';
  const roster=result.roster,report=roster?'<div class="battle-report"><div><b>YOUR FIELD FORCE</b><small>Deployed '+fmt(roster.attacker.initial)+' · Surviving '+fmt(roster.attacker.surviving)+' · Losses '+fmt(roster.attacker.losses)+' · Routed survivors '+fmt(roster.attacker.routed)+'</small></div><div><b>ENEMY FIELD FORCE</b><small>Deployed '+fmt(roster.defender.initial)+' · Surviving '+fmt(roster.defender.surviving)+' · Losses '+fmt(roster.defender.losses)+' · Routed survivors '+fmt(roster.defender.routed)+'</small></div><small>Battlefield estimates include participating garrisons; campaign outcomes may differ.</small></div>':'';
- el('battle-result').innerHTML='<div class="resultcard"><div class="small-ornament">THE CHRONICLERS REPORT</div><div class="hero-crest">'+(win?'♛':'⚔')+'</div><h2>'+title+'</h2><p>'+explanation+' Remaining strength: '+Math.round(result.attackerRemaining*100)+'%. Battle duration: '+result.seconds+' seconds.'+(result.reason?' · '+esc(result.reason):'')+'</p>'+report+((causalHtml||reasons)?'<details><summary>Decisive factors and tactical report</summary>'+causalHtml+reasons+'</details>':'')+'<button id="battle-return" class="goldbtn primary">RETURN TO CAMPAIGN ›</button></div>';
+ el('battle-result').innerHTML='<div class="resultcard"><div class="atlas-aftermath" aria-hidden="true"></div><div class="small-ornament">FROM THE FIELD CHRONICLE</div><h2>'+title+'</h2><p>'+explanation+' Remaining strength: '+Math.round(result.attackerRemaining*100)+'%. Battle duration: '+result.seconds+' seconds.'+(result.reason?' · '+esc(result.reason):'')+'</p>'+report+((causalHtml||reasons)?'<details><summary>Decisive factors and tactical report</summary>'+causalHtml+reasons+'</details>':'')+'<button id="battle-return" class="goldbtn primary">RETURN TO CAMPAIGN ›</button></div>';
  el('battle-return').onclick=()=>{
   if(!battle)return;el('battle-return').disabled=true;
   if(!practice){

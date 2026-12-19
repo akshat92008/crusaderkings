@@ -1247,3 +1247,16 @@ body.ui-v2 #battle-screen[data-battle-phase="engage"] .battle-bottom .battle-gui
 #management-panel .character-folio .folio-name h2{font-family:var(--font-display,Georgia);text-wrap:balance}
 #management-panel .character-folio .folio-traits{display:flex;flex-wrap:wrap;gap:3px}
 #management-panel .character-folio .trait-chip{border-radius:1px;background:#291f1c;color:#ebd3ac;border:1px solid #a47c46}
+
+body.ui-v2 #hud-succession-warning[data-heir]:not([hidden]){
+ display:block;color:#e5cca1;max-width:16ch;text-overflow:ellipsis;white-space:nowrap;overflow:hidden
+}
+body.ui-v2 #battle-screen #battle-result .resultcard{
+ max-height:calc(100dvh - 38px);overflow-y:auto;overscroll-behavior:contain
+}
+#battle-result .atlas-aftermath{
+ height:clamp(84px,15vh,148px);margin:0 0 12px;
+ border-block:1px solid #ab8952;
+ background:#362026 url('../../../assets/game-art/dusk-after-the-field.webp') center 53%/cover no-repeat;
+ box-shadow:inset 0 0 16px #1a130852
+}

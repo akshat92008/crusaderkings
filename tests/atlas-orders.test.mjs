@@ -143,3 +143,13 @@ test('The field record counts actual volleys once, for the firing side',()=>{
  assert.equal(battle.tacticalStats.volleyHits,1);
  assert.equal(battle.tacticalBySide.attacker.volleyHits,1);
 });
+import {sovereignHeir,successionWarningSummary} from '../src/campaign-hud.js';
+test('the sovereign badge respects a designated heir and an explicitly vacant succession',()=>{
+ const child={name:'Lina',alive:true};
+ const g={player:'home',politics:{people:{child},realms:{home:{heir:'child'}}}};
+ assert.equal(sovereignHeir(g),child);
+ assert.equal(successionWarningSummary(g),null);
+ g.politics.realms.home.heir=null;
+ assert.equal(sovereignHeir(g),null);
+ assert.equal(successionWarningSummary(g).level,'urgent');
+});
