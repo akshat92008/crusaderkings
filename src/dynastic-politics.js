@@ -217,11 +217,13 @@ function reservedMatches(g){
  for(const promise of Object.values(g.politics.betrothals||{}))if(validBetrothal(g,promise)){ids.add(promise.a);ids.add(promise.b);}
  return ids;
 }
-export function marriageCandidates(g,realm){
+export function marriageCandidates(g,realm,includeRealm=null){
  const p=g.politics,r=p?.people[p.realms[realm]?.ruler];if(!r)return [];
  const reserved=reservedMatches(g),own=royalFamily(p,r).filter(c=>c.age>=18&&!c.spouse&&!reserved.has(c.id));
+ if(!own.length)return [];
  return Object.values(p.realms).flatMap(s=>{
   const other=p.people[s.ruler];
+  if(!other || (includeRealm && !includeRealm(other.realm)))return [];
   const pool=other.realm===realm?Object.values(p.people).filter(c=>c.realm===realm&&c.house!==r.house):royalFamily(p,other);
   return own.flatMap(a=>{
    const matches=pool.filter(b=>adults(a,b)&&!reserved.has(b.id)&&compatible(g,a,b));

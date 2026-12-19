@@ -159,6 +159,14 @@ export function tickCausalEconomy(g, world = null, settled = null) {
   if (!ce || ce.lastTick === g.turn) return ce;
   ce.lastTick = g.turn;
 
+  // This settlement never moves characters between realms. Keep references so
+  // current wealth and loyalty are still read when the creditor is selected.
+  const courts = new Map();
+  for (const person of Object.values(g.politics?.people || {})) {
+    if (!person?.alive) continue;
+    if (!courts.has(person.realm)) courts.set(person.realm, []);
+    courts.get(person.realm).push(person);
+  }
   const provMeta = new Map((world?.provinces || []).map(p => [p.id, p]));
   const provsByOwner = new Map();
   for (const pr of Object.values(g.provinces || {})) {
@@ -339,7 +347,7 @@ export function tickCausalEconomy(g, world = null, settled = null) {
     }
 
     // P2.2 EU5 Personal Creditors: hostile wealthy financiers bankroll active claimant factions
-    const cred = personalCreditorView(g, rid);
+    const cred = personalCreditorView(g, rid, courts.get(rid) ?? []);
     if (cred && cred.claimantFundingRisk && (g.turn || 0) - (r.lastCreditorFundingTurn ?? -99) >= 6) {
       const factions = Object.values(g.conflict?.factions || {}).filter(fc => fc && fc.realm === rid && fc.active !== false);
       const claimantFac = factions.find(fc => fc.kind === 'claimant' || fc.type === 'claimant') || factions[0];
@@ -429,14 +437,14 @@ export function applyCasualtiesToPopulation(g, realmId, provinceId, casualties) 
   }
 }
 
-function resolveRealmCreditor(g, realmId) {
+function resolveRealmCreditor(g, realmId, court) {
   const people = g?.politics?.people || {};
   const rulerId = g?.politics?.realms?.[realmId]?.ruler || null;
   const marketPatronId = g?.hometown?.realms?.[realmId]?.patrons?.market;
   const marketPatron = marketPatronId ? people[marketPatronId] : null;
   let creditor = (marketPatron && marketPatron.alive && marketPatron.realm === realmId && marketPatron.id !== rulerId) ? marketPatron : null;
   if (!creditor) {
-    const candidates = Object.values(people)
+    const candidates = (court ?? Object.values(people))
       .filter(p => p && p.alive && p.realm === realmId && p.id !== rulerId)
       .sort((a, b) => (num(b.wealth) - num(a.wealth)) || ((b.skills?.stewardship || 0) - (a.skills?.stewardship || 0)) || a.id.localeCompare(b.id));
     creditor = candidates[0] || (rulerId ? people[rulerId] : null) || null;
@@ -449,10 +457,10 @@ function resolveRealmCreditor(g, realmId) {
   return { creditor, rulerId, opinion };
 }
 
-export function personalCreditorView(g, realmId = g?.player) {
+export function personalCreditorView(g, realmId = g?.player, court) {
   const ce = g?.causalEconomy;
   const r = ce?.realms?.[realmId] || null;
-  const { creditor, opinion } = resolveRealmCreditor(g, realmId);
+  const { creditor, opinion } = resolveRealmCreditor(g, realmId, court);
   const turn = g?.turn || 0;
   const owedDebt = Math.round(num(r?.debt));
   const inRegency = Boolean(g?.succession?.regency?.[realmId]?.active || g?.politics?.realms?.[realmId]?.regent);
