@@ -57,6 +57,36 @@ const TERRAIN_THEMES={
 
 const SPRITE_STATE={manifest:null,loading:false,images:new Map(),queued:new Set(),loaded:0,total:0};
 
+// Preserve armour, skin, horses and gold trim. Remap only blue cloth once per sheet.
+// Limit the derived surfaces retained across campaigns on low-memory devices.
+const opposingSheets=new Map();
+function livery(sheet,side){
+ if(!sheet||side==='attacker'||typeof document==='undefined')return sheet;
+ if(opposingSheets.has(sheet))return opposingSheets.get(sheet);
+ let result=sheet;
+ try{
+  const canvas=document.createElement('canvas');
+  canvas.width=sheet.naturalWidth||sheet.width;
+  canvas.height=sheet.naturalHeight||sheet.height;
+  const ctx=canvas.getContext('2d');
+  ctx.drawImage(sheet,0,0);
+  const pixels=ctx.getImageData(0,0,canvas.width,canvas.height),p=pixels.data;
+  for(let i=0;i<p.length;i+=4){
+   const red=p[i],green=p[i+1],blue=p[i+2];
+   if(p[i+3]&&blue-red>23&&blue-green>12){
+    p[i]=blue*1.08;p[i+1]=green*.64;p[i+2]=red*.85+blue*.18;
+   }
+  }
+  ctx.putImageData(pixels,0,0);
+  result=canvas;
+ }catch{
+  // Browsers can block pixel reads on local files. Flags still identify both armies.
+ }
+ if(opposingSheets.size>=12)opposingSheets.delete(opposingSheets.keys().next().value);
+ opposingSheets.set(sheet,result);
+ return result;
+}
+
 function loadSpriteUrl(key,url,countTowardReady=true){
  if(SPRITE_STATE.queued.has(key)||!url)return;
  SPRITE_STATE.queued.add(key);
@@ -78,6 +108,9 @@ function arenaKeyFor(kind,siege=false){
 function ensureSprites(groups=null,terrainKind='plains',siege=false){
  if(typeof fetch!=='function'||typeof Image==='undefined')return;
  const aKey=arenaKeyFor(terrainKind,siege);
+ if(terrainKind==='forest'){
+  for(const tree of ['pine','oak'])loadSpriteUrl(tree,'assets/hometown/sprites/tree_'+tree+'.webp',false);
+ }
  loadSpriteUrl('arena:'+aKey,'assets/battle/arenas/'+aKey+'.webp',false);
  if(!SPRITE_STATE.loading&&!SPRITE_STATE.manifest){
   SPRITE_STATE.loading=true;
@@ -353,13 +386,17 @@ export class BannerRenderer{
   const covers=terrainForestCovers(kind);
   for(const cov of covers){
    const [px,py]=P(cov.x,cov.z);
-   c.fillStyle=kind==='forest'?'rgba(24,52,22,.46)':'rgba(32,54,28,.28)';
-   c.beginPath();c.ellipse(px,py,cov.radius*v.s*.85,cov.radius*v.sy*.75,0,0,Math.PI*2);c.fill();
+   const rx=cov.radius*v.s,ry=cov.radius*v.sy;
+   c.save();c.translate(px,py);c.scale(rx,ry);
+   const shade=c.createRadialGradient(0,0,.18,0,0,1);
+   shade.addColorStop(0,'rgba(24,44,16,.42)');shade.addColorStop(1,'rgba(30,50,19,0)');
+   c.fillStyle=shade;c.fillRect(-1,-1,2,2);c.restore();
    if(kind==='forest'){
-    for(const [ox,oz] of [[-3,-1],[2,-2],[0,2]]){
-     const [tx,ty]=P(cov.x+ox,cov.z+oz);
-     c.fillStyle='#244222';c.beginPath();c.ellipse(tx,ty-v.s*1.3,v.s*1.8,v.s*1.4,0,0,Math.PI*2);c.fill();
-     c.fillStyle='#345d2f';c.beginPath();c.ellipse(tx-v.s*.4,ty-v.s*1.7,v.s*1.1,v.s*.9,0,0,Math.PI*2);c.fill();
+    for(const [dx,dz,type,scale] of [[.32,-.38,'pine',6],[-.45,-.2,'oak',6.4],[.57,.11,'oak',4.3],[-.1,.15,'pine',5.2],[-.3,.48,'oak',4.4]]){
+     const tree=SPRITE_STATE.images.get(type);
+     if(!tree)continue;
+     const height=v.s*scale,width=height*tree.width/tree.height;
+     c.drawImage(tree,px+rx*dx-width/2,py+ry*dz-height*.86,width,height);
     }
    }
   }
@@ -591,7 +628,6 @@ export class BannerRenderer{
   }
   c.restore();
   for(const s of soldierDraws){
-   const sideTint=s.g.side==='attacker'?'#74bff6':'#e04a41';
    const drawW=(s.meta?.frameW||64)*spriteScale*.71;
    const drawH=(s.meta?.frameH||64)*spriteScale*.71;
 
@@ -602,7 +638,7 @@ export class BannerRenderer{
    c.translate(s.px,s.py);
    if(s.img&&s.meta){
     c.imageSmoothingEnabled=true;
-    c.drawImage(s.img,s.frame*s.meta.frameW,s.row*s.meta.frameH,s.meta.frameW,s.meta.frameH,-drawW/2,-s.meta.anchorY*drawH/s.meta.frameH,drawW,drawH);
+    c.drawImage(livery(s.img,s.g.side),s.frame*s.meta.frameW,s.row*s.meta.frameH,s.meta.frameW,s.meta.frameH,-drawW/2,-s.meta.anchorY*drawH/s.meta.frameH,drawW,drawH);
    }else{
     // Synchronous painted vector fallback so headless & initial frame look crisp immediately.
     c.fillStyle='rgba(12,16,14,.38)';c.beginPath();c.ellipse(0,0,7*spriteScale,3*spriteScale,0,0,Math.PI*2);c.fill();
@@ -616,7 +652,7 @@ export class BannerRenderer{
     c.save();c.translate(s.px-15*spriteScale,s.py-6*spriteScale);
     const cw=s.cmdMeta.frameW*spriteScale*.64,ch=s.cmdMeta.frameH*spriteScale*.64;
     c.imageSmoothingEnabled=true;
-    c.drawImage(s.cmdImg,s.frame*s.cmdMeta.frameW,s.row*s.cmdMeta.frameH,s.cmdMeta.frameW,s.cmdMeta.frameH,-cw/2,-s.cmdMeta.anchorY*ch/s.cmdMeta.frameH,cw,ch);
+    c.drawImage(livery(s.cmdImg,s.g.side),s.frame*s.cmdMeta.frameW,s.row*s.cmdMeta.frameH,s.cmdMeta.frameW,s.cmdMeta.frameH,-cw/2,-s.cmdMeta.anchorY*ch/s.cmdMeta.frameH,cw,ch);
     c.restore();
    }
    if(s.isCmd){

@@ -1,0 +1,35 @@
+{
+  "scope": "Royal Atlas field command review",
+  "assets": [
+    {
+      "path": "assets/game-art/dusk-after-the-field.webp",
+      "title": "Dusk after the field",
+      "usage": "Field chronicle result header",
+      "origin": "Original OpenAI image generation for Reign 1450, December 2026. Burgundy and indigo standards, distant town and camp at sunset.",
+      "sourceGitBlob": "f5fa3a77986ac135904d487fdc785dec8e8c7c6c",
+      "sourceDimensions": [2172, 724],
+      "dimensions": [1440, 480],
+      "encoding": "WebP quality 87",
+      "bytes": 220874,
+      "license": "Generated output subject to applicable service terms. Commercial clearance pending."
+    },
+    {
+      "path": "src/banner-renderer.js",
+      "usage": "Pennon and forked standard, tactical routes, shape-coded markers and cached opposing cloth palette",
+      "origin": "Original Canvas drawing code. Existing regiment sheets remain under their respective terms.",
+      "license": "MIT for code only, see LICENSE"
+    },
+    {
+      "path": "assets/hometown/sprites/tree_{oak,pine}.webp",
+      "usage": "Forest cover patches",
+      "origin": "Existing Reign 1450 hometown sprite library",
+      "license": "Retain existing attribution and verify individual redistribution rights before commercial release."
+    },
+    {
+      "path": "assets/battle/sprites/manifest.json",
+      "usage": "Unit animation sheets",
+      "origin": "Existing Reign 1450 asset library, runtime palette changes only",
+      "license": "Existing licenses unchanged. See THIRD_PARTY_LICENSES.txt and docs/production/ASSET_LICENSE_REGISTER.md."
+    }
+  ]
+}
