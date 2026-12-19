@@ -1,3 +1,4 @@
+import {transferProvince} from '../src/campaign-war.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, advanceMonth, restoreGame, snapshot } from '../src/simulation.js';
@@ -55,6 +56,17 @@ test('Phase 5: Nomad Multi-Clan Pasture Dispute and Settle-Feudal transition', (
 
  // Settle into feudal realm
  d.nomadClans.horde.hordeManpower = 900;
+ // With historical borders the Horde starts two districts strong. Verify
+ // both the refusal and the successful transition after acquiring a third.
+ const territory=()=>Object.values(g.provinces).filter(p=>p.owner==='horde');
+ assert.equal(territory().length,2);
+ const gold=g.factions.horde.treasury;
+ assert.equal(dlcAction(g, world, 'settle-feudal').ok,false);
+ assert.equal(g.factions.horde.treasury,gold);
+ const border=world.provinces.find(p=>p.id===territory()[0].id).neighbors;
+ const third=border.find(id=>g.provinces[id].owner!=='horde');
+ assert.ok(transferProvince(g,third,'horde'));
+ assert.equal(territory().length,3);
  const settled = dlcAction(g, world, 'settle-feudal');
  assert.ok(settled.ok, settled.msg);
  assert.equal(g.civic.realms.horde.government, 'feudal');
