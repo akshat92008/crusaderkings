@@ -1202,3 +1202,34 @@ body.ui-v2.in-campaign #royal-outliner-dock{
   animation:none!important;transition:none!important
  }
 }
+
+body.ui-v2 #battle-screen #field-orders:not([hidden]){
+ display:flex;align-items:stretch;gap:2px;flex:0 0 auto;pointer-events:auto
+}
+body.ui-v2 #battle-screen #field-orders[hidden]{display:none!important}
+body.ui-v2 #battle-screen #field-orders button{
+ min-height:30px;background:var(--atlas-ink);border:1px solid #91764d;
+ border-radius:1px;color:var(--atlas-text);font:600 12px Georgia,serif;
+ box-shadow:inset 0 -2px #05080777;padding:5px 9px;white-space:nowrap;cursor:pointer
+}
+body.ui-v2 #battle-screen #field-orders button:hover{background:#37413b}
+body.ui-v2 #battle-screen #field-orders button:disabled{opacity:.6;cursor:default}
+body.ui-v2 #battle-screen #field-orders button[aria-pressed="true"]{
+ background:var(--atlas-accent);border-color:#ffd281;box-shadow:inset 0 -3px #ffd281
+}
+body.ui-v2 #battle-screen[data-battle-phase="engage"] .battle-commands{
+ display:flex;justify-content:center;flex-wrap:wrap;align-items:center;
+ gap:4px;width:fit-content;max-width:calc(100vw - 24px);height:auto;margin-inline:auto;
+ background:#121a1ce8;border-block:1px solid var(--atlas-rule);padding:4px 8px
+}
+body.ui-v2 #battle-screen[data-battle-phase="engage"] #battle-formation:not([hidden]){
+ display:inline-block;max-width:150px
+}
+body.ui-v2 #battle-screen[data-battle-phase="engage"] .battle-bottom .battle-guide{
+ display:inline-block;pointer-events:none
+}
+@media(max-width:950px){
+ body.ui-v2 #battle-screen #field-orders:not([hidden]){flex-wrap:wrap;justify-content:center;max-width:100%}
+ body.ui-v2 #battle-screen #field-orders button{font-size:11px;padding:4px 6px}
+ body.ui-v2 #battle-screen[data-battle-phase="engage"] .battle-bottom .battle-guide{display:none}
+}

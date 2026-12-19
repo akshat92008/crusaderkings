@@ -11,7 +11,8 @@ export const DEFAULT_KEYBINDINGS = Object.freeze({
   togglePause: ' ',
   openHometown: 'c',
   openChronicle: 'j',
-  battlePause: 'p'
+  battlePause: 'p',
+  battleSweep:'a',battleHold:'h',battleStop:'s',battleFallback:'f',battleDelegate:'g'
 });
 const KEYBIND_LABELS = Object.freeze({
   search: 'Campaign Search',
@@ -20,7 +21,9 @@ const KEYBIND_LABELS = Object.freeze({
   togglePause: 'Pause / Play Time',
   openHometown: 'Open Royal Capital',
   openChronicle: 'Open Chronicle',
-  battlePause: 'Pause / Resume Battle'
+  battlePause: 'Pause / Resume Battle',
+  battleSweep:'Attack-move',battleHold:'Hold position',battleStop:'Stop orders',
+  battleFallback:'Fall back',battleDelegate:'Delegate command'
 });
 export function getKeybindings() {
   let saved;

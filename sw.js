@@ -1,4 +1,4 @@
-const CACHE_NAME = 'reign-1450-v15-hegemon';
+const CACHE_NAME = 'reign-1450-v16-field-command';
 const CORE_ASSETS = [
   './',
   './index.html',

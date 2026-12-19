@@ -123,6 +123,7 @@ const historicalReference=await fetch('data/historical-polities-1450.json').then
 const {atlasV2,atlasV3,atlasV4,atlasWorld}=buildWorldLineage(legacyWorld,historicalReference);let world=atlasWorld;
 let staticById=Object.fromEntries(world.provinces.map(p=>[p.id,p]));
 const pageHistory=createPageHistory();
+const fieldBindings={battleSweep:'sweep',battleHold:'hold',battleStop:'stop',battleFallback:'fallback',battleDelegate:'delegate'};
 const urgentSeen=new WeakMap();
 let pauseOnUrgent=false;
 try {pauseOnUrgent=localStorage.getItem('reign1450.pauseUrgent')==='1'}catch{}
@@ -135,7 +136,6 @@ urgentToggle.addEventListener('change',()=>{
  pauseOnUrgent=urgentToggle.checked;
  try {localStorage.setItem('reign1450.pauseUrgent',pauseOnUrgent?'1':'0')}catch{}
 });
-el('army-outliner').prepend(pausePreference);
 el('army-outliner').querySelector('summary').after(pausePreference);
 let characterId=null,characterBackTab='realm',characterBackProvince=null;
 let game=null,selected=null,tab='realm',marchFrom=null,diplomaticTarget='france',battle=null,battleDescriptor=null,speedInterval=null,toastTimer=null;
@@ -667,6 +667,15 @@ function onBattleStatus(status){
  const field=!!battleDescriptor?.fieldBattle;
  if(roster)el('battle-strength').textContent=status.reserveCount?`${status.reserveCount} in reserve`:'';
  const eb=el('battle-event-banner');if(eb){const lastEv=status.battleEvents?.[status.battleEvents.length-1];eb.hidden=!lastEv;if(lastEv)eb.textContent='⚠ '+lastEv.text;}
+ const toolbar=el('field-orders');
+ toolbar.hidden=status.deployment||!field;
+ if(!toolbar.hidden){
+  for(const button of toolbar.querySelectorAll('[data-field-order]')){
+   const action=button.dataset.fieldOrder;
+   if(action==='sweep'||action==='delegate')button.setAttribute('aria-pressed',String(action==='sweep'?!!status.attackMoveArmed:!!status.delegated));
+   button.disabled=action!=='delegate'&&!status.groups.some(g=>status.selectedIds?.includes(g.id)&&!g.reserve&&!g.routed);
+  }
+ }
  const orderControl=el('battle-order');
  orderControl.hidden=status.deployment||!field;
  el('battle-all-order').hidden=orderControl.hidden;
@@ -679,7 +688,7 @@ function onBattleStatus(status){
  const spd=el('battle-speed');if(spd)spd.textContent=(status.battleSpeed||1)+'×';
  const rBtn=el('battle-rally');if(rBtn){const cd=Math.ceil(status.rallyCooldown||0);rBtn.disabled=!!status.deployment||cd>0;rBtn.textContent=cd>0?'⚑ '+cd+'s':'⚑ RALLY';}
  const ours=status.groups.filter(g=>g.side==='attacker'),unit=ours[status.selected];
- const focusEl=el('battle-focus');if(focusEl){focusEl.hidden=!unit;if(unit){const flags=(unit.statusFlags||[]).join(' · ');focusEl.textContent=(unit.isCommander?'♛ '+(unit.commanderName||'General')+' · ':'')+(unit.profile?.name||unit.type).toUpperCase()+' · '+cardRoleHint(unit)+(flags?' · '+flags:'');}}
+ const focusEl=el('battle-focus');if(focusEl){focusEl.hidden=!unit;if(unit){const flags=(unit.statusFlags||[]).join(' · ');focusEl.textContent=(unit.isCommander?'♛ '+(unit.commanderName||'General')+' · ':'')+(unit.profile?.name||unit.type).toUpperCase()+' · '+'Morale '+Math.round(unit.morale??75)+'% · Fatigue '+Math.round((unit.fatigue||0)*100)+'% · '+(status.selectedIds?.length||1)+' selected'+(flags?' · '+flags:'');}}
  const cards=el('battle-units'),deckKey=ours.map(g=>g.id+':'+g.troopCount+':'+g.specialistId+':'+(g.isCommander?1:0)).join('|');
  if(cards.dataset.deckKey!==deckKey||!cards.children.length){
   cards.dataset.deckKey=deckKey;
@@ -689,7 +698,11 @@ function onBattleStatus(status){
   const cmdAvatarHtml=cmdPerson?`<span class="commander-portrait-avatar" style="background:${cmdMark.color}" title="${esc(cmdPerson.name)}">${portraitImage({...cmdPerson,_isCommander:cmdPerson.id!==game?.politics?.realms?.[game?.player]?.ruler,_isRuler:cmdPerson.id===game?.politics?.realms?.[game?.player]?.ruler})||esc(cmdMark.initials)}</span>`:'';
   cards.innerHTML=ours.map((g,i)=>'<button class="unitcard'+(g.isCommander?' commander-card':'')+'" data-unit="'+i+'"><span class="regiment-icon">'+(g.isCommander&&cmdAvatarHtml?cmdAvatarHtml:regimentCardIcon(g))+'</span><span class="regiment-count"></span><b>'+esc(g.profile?.name||g.type)+'</b><small class="regiment-leader">'+(g.isCommander?'♛ '+esc(g.commanderName||cmdPerson?.name||'General'):'')+'</small><small class="regiment-status"></small><span class="unithealth"><span></span></span><span class="regiment-morale"><span></span></span><small class="regiment-flags"></small></button>').join('');
  }
- for(let i=0;i<ours.length;i++){const g=ours[i],b=cards.children[i];b.classList.toggle('active',i===status.selected);b.classList.toggle('reserve',!!g.reserve);b.dataset.condition=g.routed||g.life<=0?'routing':(g.morale??75)<35?'wavering':(g.statusFlags||[]).some(x=>/winning|advantage/i.test(x))?'winning':status.deployment?'healthy':'engaged';b.disabled=!!g.routed||g.life<=0||(!field&&!status.deployment&&!g.reserve);b.setAttribute('aria-pressed',String(i===status.selected));b.querySelector('.regiment-count').textContent=fmt(Math.round(g.troopCount*g.life/100));b.querySelector('.regiment-status').textContent=g.routed?'Routed':g.reserve?'Reserve · tap to deploy':status.deployment?(g.formationId||'line').replaceAll('_',' '):({advance:'Advance',charge:'Charge',hold:'Hold',brace:'Braced',fallback:'Fall back',move:'Moving'}[g.fieldOrder]||'Fighting');b.querySelector('.unithealth span').style.width=Math.max(0,g.life)+'%';const mSpan=b.querySelector('.regiment-morale span');if(mSpan)mSpan.style.width=Math.max(0,Math.min(100,Math.round(g.morale??75)))+'%';const fEl=b.querySelector('.regiment-flags');if(fEl)fEl.textContent=(g.statusFlags||[]).slice(0,2).join(' · ');}
+ for(let i=0;i<ours.length;i++){const g=ours[i],b=cards.children[i];const chosen=status.selectedIds?.includes(g.id)??i===status.selected;b.classList.toggle('active',chosen);b.classList.toggle('reserve',!!g.reserve);b.dataset.condition=g.routed||g.life<=0?'routing':(g.morale??75)<35?'wavering':(g.statusFlags||[]).some(x=>/winning|advantage/i.test(x))?'winning':status.deployment?'healthy':'engaged';b.disabled=!!g.routed||g.life<=0||(!field&&!status.deployment&&!g.reserve);b.setAttribute('aria-pressed',String(chosen));
+ b.dataset.tooltip=(g.profile?.name||g.type)+' · '+Math.round(g.troopCount*g.life/100)+' of '+g.troopCount+' soldiers';
+ b.dataset.tooltipDetail='Morale '+Math.round(g.morale??75)+'% · Fatigue '+Math.round((g.fatigue||0)*100)+'% · '+(g.terrainName||status.terrain||'plains');
+ b.dataset.tooltipRule='Power '+Number(g.damage||0).toFixed(1)+' · Armor '+Number(g.armor||0).toFixed(2)+' · Range '+Number(g.range||0).toFixed(1)+' · '+cardRoleHint(g);
+ b.querySelector('.regiment-count').textContent=fmt(Math.round(g.troopCount*g.life/100));b.querySelector('.regiment-status').textContent=g.routed?'Routed':g.reserve?'Reserve · tap to deploy':status.deployment?(g.formationId||'line').replaceAll('_',' '):({advance:'Advance',charge:'Charge',hold:'Hold',brace:'Braced',fallback:'Fall back',move:'Moving'}[g.fieldOrder]||'Fighting');b.querySelector('.unithealth span').style.width=Math.max(0,g.life)+'%';const mSpan=b.querySelector('.regiment-morale span');if(mSpan)mSpan.style.width=Math.max(0,Math.min(100,Math.round(g.morale??75)))+'%';const fEl=b.querySelector('.regiment-flags');if(fEl)fEl.textContent=(g.statusFlags||[]).slice(0,2).join(' · ');}
  const reserves=el('battle-reserve');reserves.hidden=!status.deployment;reserves.disabled=!unit||!!unit.routed||(!unit.reserve&&status.reserveCount>=Math.min(3,ours.length-1));reserves.textContent=unit?.reserve?'Return to line':'Hold in reserve';
  const timer=el('battle-timer');timer.textContent=status.deployment?'Deployment':Math.max(0,100-Math.floor(status.elapsed))+'s LEFT';
  if(roster){for(const [side,r] of [['your',roster.attacker],['enemy',roster.defender]]){const active=status.deployment?r.initial:fieldActiveCount(status.groups,side==='your'?'attacker':'defender');el('battle-'+side+'-count').textContent=fmt(active)+' / '+fmt(r.initial);el('battle-'+side+'-bar').style.width=(r.initial?Math.round(active/r.initial*100):0)+'%';}}
@@ -698,7 +711,9 @@ function onBattleStatus(status){
  if(unit&&document.activeElement!==formations)formations.value=unit.formationId;el('battle-order').title=unit?(unit.terrainName||'Open field')+' · Enemy posture: '+(status.enemyPosture||'Deploying'):'Regiment order';const order=el('battle-order');if(unit&&document.activeElement!==order&&unit.fieldOrder!=='move'&&[...order.options].some(o=>o.value===unit.fieldOrder))order.value=unit.fieldOrder;
  const fort=el('battle-fort-status');if(fort){fort.hidden=!status.siege;fort.textContent=status.siege?status.siege.structures.map(q=>q.name+' '+Math.round(q.hp/q.max*100)+'%').join(' · '):'';}
  const postureEl=el('battle-posture');if(postureEl){const label=status.enemyPosture&&status.enemyPosture!=='Deploying'?status.enemyPosture:'';postureEl.hidden=!label||!!status.deployment;postureEl.textContent=label?'ENEMY AI · '+label.toUpperCase():'';}
- el('battle-screen').classList.toggle('deploying',!!status.deployment);el('battle-screen').dataset.v2Phase=status.deployment?'deploy':'engage';el('battle-screen').dataset.battlePhase=status.done?'after_action':(status.deployment?'deploy':'engage');el('battle-presets').hidden=!status.deployment;formations.hidden=!status.deployment;el('battle-formation-label').hidden=!status.deployment;el('battle-retreat').hidden=status.deployment;el('battle-pause').hidden=status.deployment;el('battle-speed').hidden=status.deployment;el('battle-camera').hidden=status.rendererMode==='banner';el('battle-rally').hidden=!!status.deployment||!battle?.descriptor?.fieldBattle;el('battle-guide').textContent=status.deployment?'Choose a regiment, then place it on your side of the field.':status.reserveCount?'Select a reserve card and tap your deployment zone. Remaining reserves join after 12 seconds.':'Click select · Dbl-click type · Shift+Click/Drag multi · Ctrl/Cmd+1–9 groups · Shift+Right-click waypoints.';
+ el('battle-screen').classList.toggle('deploying',!!status.deployment);el('battle-screen').dataset.v2Phase=status.deployment?'deploy':'engage';el('battle-screen').dataset.battlePhase=status.done?'after_action':(status.deployment?'deploy':'engage');el('battle-presets').hidden=!status.deployment;formations.hidden=!status.deployment&&!field;formations.disabled=!unit||unit.routed||!choices.length;
+ formations.title='Formation for the lead regiment. Reforming reduces attack power by 32% for two seconds.';
+ el('battle-formation-label').hidden=!status.deployment;el('battle-retreat').hidden=status.deployment;el('battle-pause').hidden=status.deployment;el('battle-speed').hidden=status.deployment;el('battle-camera').hidden=status.rendererMode==='banner';el('battle-rally').hidden=!!status.deployment||!battle?.descriptor?.fieldBattle;el('battle-guide').textContent=status.deployment?'Choose a regiment, then place it on your side of the field.':status.reserveCount?'Select a reserve card and tap your deployment zone. Remaining reserves join after 12 seconds.':!field?'Breach the gate and break the garrison.':status.attackMoveArmed?'Click the destination to attack on the march. Esc cancels.':status.delegated?'Commander directing the army · Give an order to take control.':'Drag to select · Right-click to move or attack · Shift queues moves · Alt-drag pans · Ctrl/Cmd + 1–9 saves groups';
  el('battle-lanes').hidden=true;el('battle-start').hidden=!status.deployment;el('battle-simulate').hidden=!status.deployment;el('battle-cancel').hidden=!status.deployment||!!battleDescriptor?.defenseMode&&!status.renderLost;const comparison=el('battle-comparison');comparison.hidden=!status.deployment||!field;
  if(!comparison.hidden){
   const c=battleComparison(status.groups);
@@ -904,7 +919,13 @@ document.addEventListener('keydown',e=>{
  const kb=getKeybindings();
  const match=bind=>bind===' '?e.key===' '||e.code==='Space':e.key.toLowerCase()===String(bind).toLowerCase();
  if((match(kb.lockTooltip)||(e.key==='Shift'&&!e.repeat))&&tooltipState.target){e.preventDefault();tooltipState.locked=true;tooltipState.level=tooltipState.level>=3?1:tooltipState.level+1;showTooltipFor(tooltipState.target,tooltipState.x,tooltipState.y,tooltipState.level,true);return;}
- if(battle&&match(kb.battlePause)){e.preventDefault();battle.togglePause();return;}
+ if(battle&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.repeat){
+  if(match(kb.battlePause)){e.preventDefault();if(!battle.deployment&&!battle.done)battle.togglePause();return;}
+  if(e.key==='Escape'&&battle.attackMoveArmed){battle.fieldCommand('sweep');return;}
+  for(const [binding,order] of Object.entries(fieldBindings)){
+   if(match(kb[binding])){e.preventDefault();battle.fieldCommand(order);return;}
+  }
+ }
  if(!game||battle||e.ctrlKey||e.metaKey||e.altKey)return;
  if(match(kb.search)){e.preventDefault();navigateTab('search');el('campaign-query')?.focus();}
  else if(match(kb.nextMonth)){e.preventDefault();advanceWithInvasions();}
@@ -991,7 +1012,7 @@ el('tab-content').addEventListener('change',e=>{if(e.target.id==='people-scope'|
  if(e.target.id==='diplomatic-select'){diplomaticTarget=e.target.value;renderTab();}
  if(e.target.id==='treaty-cession-province'&&diplomaticTarget){const dr=(treatyDrafts[diplomaticTarget]??={types:[],provinceId:''});dr.provinceId=e.target.value;renderTab();}
 });
-document.addEventListener('click',e=>{const unit=e.target.closest('[data-unit]');if(unit&&battle){battle.selectGroup(Number(unit.dataset.unit));return;}
+document.addEventListener('click',e=>{const unit=e.target.closest('[data-unit]');if(unit&&battle){if(e.shiftKey)battle.toggleGroupSelection(Number(unit.dataset.unit));else battle.selectGroup(Number(unit.dataset.unit));return;}
  const btn=e.target.closest('[data-action]');if(!btn||!game||battle)return;const action=btn.dataset.action,type=btn.dataset.type;
  if(action==='inner-court'){clickResult(innerCourtAction(game,type,btn.dataset.id,btn.dataset.ruler));return;}
  if(action==='deccan'){clickResult(deccanOrder(game,world,type));return;}
@@ -1359,8 +1380,12 @@ el('battle-formation').addEventListener('change',e=>{
 el('battle-reserve').addEventListener('click',()=>battle?.toggleReserve());
 el('battle-presets').addEventListener('click',e=>{const b=e.target.closest('[data-preset]');if(b&&battle)battle.arrangeCards(b.dataset.preset);});
 let draggingCard=null;
-el('battle-units')?.addEventListener('pointerdown',e=>{const card=e.target.closest('[data-unit]');if(card&&battle?.deployment&&e.button===0){draggingCard=Number(card.dataset.unit);battle.selectGroup(draggingCard);}});
+el('battle-units')?.addEventListener('pointerdown',e=>{const card=e.target.closest('[data-unit]');if(card&&battle?.deployment&&e.button===0&&!e.shiftKey){draggingCard=Number(card.dataset.unit);battle.selectGroup(draggingCard);}});
 window.addEventListener('pointerup',e=>{if(draggingCard===null)return;const idx=draggingCard;draggingCard=null;const canvas=el('battle-canvas');if(!battle?.deployment||!canvas||e.target!==canvas)return;const rect=canvas.getBoundingClientRect();battle.selectGroup(idx);battle.tapField((e.clientX-rect.left)/Math.max(1,rect.width),(e.clientY-rect.top)/Math.max(1,rect.height));});
+el('field-orders').addEventListener('click',e=>{
+ const action=e.target.closest('[data-field-order]')?.dataset.fieldOrder;
+ if(action)battle?.fieldCommand(action);
+});
 el('battle-order').addEventListener('change',e=>battle?.command(battle.selected,e.target.value));
 el('battle-all-order').addEventListener('click',()=>battle?.command(battle.selected,el('battle-order').value,null,true));
 el('battle-lanes').addEventListener('click',e=>{
