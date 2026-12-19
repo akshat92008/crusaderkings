@@ -742,3 +742,28 @@ body.ui-v2.in-campaign .onboarding-head button {font-size:12px;min-height:27px}
 }
 #battle-screen #battle-timer {background:#132222;color:#ffe8ae}
 #battle-screen #battle-meta {background:#161916d9;padding:3px 6px;color:#ffedc8}
+
+/* Long office names and agendas need more space than a portrait alone. */
+body.ui-v2 #tab-content .council-gallery {
+  grid-template-columns: repeat(auto-fit, minmax(min(105px, 100%), 1fr));
+  gap: 10px 8px;
+}
+body.ui-v2 #tab-content .council-gallery > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+@media (max-width: 480px) {
+  body.ui-v2.in-campaign #app #quick-nav.chronicle-nav {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overscroll-behavior-x: contain;
+  }
+  body.ui-v2.in-campaign #app #quick-nav.chronicle-nav > button {
+    flex: 1 0 auto;
+    min-width: 48px;
+    padding-inline: 5px;
+    font-size: 11px;
+  }
+}

@@ -6,8 +6,8 @@ from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
 import threading
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
-OUT=ROOT/'qa-screenshots';OUT.mkdir(exist_ok=True)
-CHROME=Path('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
+OUT=Path(environ.get('QA_OUTPUT', ROOT/'qa-screenshots'));OUT.mkdir(exist_ok=True)
+CHROME=Path(environ.get('BROWSER_PATH','/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'))
 ThreadingHTTPServer.request_queue_size=128
 server=ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directory=str(ROOT)))
 server.daemon_threads=True
