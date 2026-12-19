@@ -13,7 +13,9 @@ function getRelIndex(rels){
    if(x.a){let a=idx.get(x.a);if(!a){a=[];idx.set(x.a,a);}a.push(x);}
    if(x.b&&x.b!==x.a){let b=idx.get(x.b);if(!b){b=[];idx.set(x.b,b);}b.push(x);}
   }
-  relIndexCache.set(rels,idx);
+  // Small or partially loaded courts may receive legacy rows directly.
+  // Avoid memoizing an empty or incomplete index before they are populated.
+  if(idx.size>=32)relIndexCache.set(rels,idx);
  }
  return idx;
 }
