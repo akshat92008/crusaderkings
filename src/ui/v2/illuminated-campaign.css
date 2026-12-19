@@ -1226,10 +1226,10 @@ body.ui-v2 #battle-screen[data-battle-phase="engage"] #battle-formation:not([hid
  display:inline-block;max-width:150px
 }
 body.ui-v2 #battle-screen[data-battle-phase="engage"] .battle-bottom .battle-guide{
- display:inline-block;pointer-events:none
+ display:inline-block!important;pointer-events:none
 }
 @media(max-width:950px){
  body.ui-v2 #battle-screen #field-orders:not([hidden]){flex-wrap:wrap;justify-content:center;max-width:100%}
  body.ui-v2 #battle-screen #field-orders button{font-size:11px;padding:4px 6px}
- body.ui-v2 #battle-screen[data-battle-phase="engage"] .battle-bottom .battle-guide{display:none}
+ body.ui-v2 #battle-screen[data-battle-phase="engage"] .battle-bottom .battle-guide{display:none!important}
 }
