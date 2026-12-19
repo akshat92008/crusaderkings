@@ -2964,6 +2964,17 @@ export function tickDeepAiAutonomy(g, world = null) {
   const capProv = sortedLand[0];
   const capId = capProv.id;
 
+  // Budget capital projects before optional ceremonies consume the same funds.
+  // During epidemics, preserve the treasury for hospitals and relief.
+  const hasEpi = land.some(p => g.economy?.crises?.[p.id]?.kind === 'epidemic' || g.heritage?.epidemics?.[p.id]);
+  if (!hasEpi && !existingGreatWorkRealms.has(realm) && land.length >= 4 && f.treasury >= 1150 && getController(g, capId) === realm) {
+   const kinds = ['royal_palace', 'cathedral', 'university', 'grand_fortress'];
+   const kind = kinds[(h + r.age) % kinds.length];
+   if (startGreatWork(g, capId, kind, realm).ok) {
+    existingGreatWorkRealms.add(realm);
+   }
+  }
+
   // 1. Coronation if ruler uncrowned
   if (d.coronations?.[realm]?.rulerId !== r.id && g.heritage?.realms?.[realm]?.lastCoronation !== r.id && f.treasury >= 240) {
    const tier = f.treasury >= 520 && land.length >= 8 ? 'imperial' : f.treasury >= 340 ? 'royal' : 'modest';
@@ -3001,7 +3012,6 @@ export function tickDeepAiAutonomy(g, world = null) {
   }
 
   // 4. Epidemic Hospital & Court Isolation response
-  const hasEpi = land.some(p => g.economy?.crises?.[p.id]?.kind === 'epidemic' || g.heritage?.epidemics?.[p.id]);
   if (hasEpi && !isCourtIsolated(g, realm)) {
    toggleCourtIsolation(g, realm);
   } else if (!hasEpi && isCourtIsolated(g, realm)) {
@@ -3031,18 +3041,12 @@ export function tickDeepAiAutonomy(g, world = null) {
    }
   }
 
-  // 7. Trade Posts & Great Works investment when wealthy
+  // 7. Trade posts and upgrades for existing projects
   if (f.treasury >= 620 && ((h + quarterSlot) % 4 === 0)) {
    const tpTarget = sortedLand.find(p => getController(g, p.id) === realm && (!d.tradePosts?.[p.id] || d.tradePosts[p.id].level < 3));
    if (tpTarget) buildTradePost(g, tpTarget.id, realm);
   }
-  if (!existingGreatWorkRealms.has(realm) && land.length >= 4 && f.treasury >= 1150 && getController(g, capId) === realm) {
-   const kinds = ['royal_palace', 'cathedral', 'university', 'grand_fortress'];
-   const kind = kinds[(h + r.age) % kinds.length];
-   if (startGreatWork(g, capId, kind, realm).ok) {
-    existingGreatWorkRealms.add(realm);
-   }
-  } else if (existingGreatWorkRealms.has(realm) && f.treasury >= 980 && ((h + quarterSlot) % 4 === 0)) {
+  if (existingGreatWorkRealms.has(realm) && f.treasury >= 980 && ((h + quarterSlot) % 4 === 0)) {
    const gw = Object.values(d.greatWorks || {}).find(w => w.realm === realm && w.status === 'constructing' && g.provinces?.[w.provinceId]?.owner === realm);
    if (gw) upgradeGreatWork(g, gw.provinceId, realm);
   }
