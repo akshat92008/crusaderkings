@@ -1,12 +1,12 @@
 import fs from 'node:fs';
-import { readFileSync } from 'node:fs';
+import {productionWorld,campaignEvidence} from './campaign-fixture.mjs';
 import { performance } from 'node:perf_hooks';
 import { createGame, advanceMonth, empireStats } from '../src/simulation.js';
 import { autoResolveInvasion } from '../src/invasions.js';
 import { initializeFieldGroup } from '../src/field-tactics.js';
 import { arrangeCardArmy, stepCardBattle, cardBattleOutcome } from '../src/simple-card-battle.js';
 
-const world = JSON.parse(readFileSync(new URL('../data/world.json', import.meta.url), 'utf8'));
+const world = productionWorld();
 // Full 100-year (1200-month) flagship run + 50-year (600-month) horizon across key 1450 starts
 const starts = [
   { realm: 'england', months: 1200 },
@@ -18,8 +18,7 @@ const starts = [
 const battlesOnly = process.argv.includes('--battles-only');
 const campaignRows = [];
 if (!battlesOnly) for (const { realm, months } of starts) {
-  const g = createGame(world, realm);
-  g.kingdom.difficulty = 'peaceful';
+  const g = createGame(world, realm, {seed:1450,difficulty:'peaceful'});
   let snap25 = null, snap50 = null, snapEnd = null;
   const countInsolvent = () => {
     let insolvent = 0, total = 0;
@@ -79,6 +78,7 @@ if (!battlesOnly) for (const { realm, months } of starts) {
   snapEnd = takeSnap();
   console.log(`[balance] ${realm}: ${months} months in ${(elapsedMs / 1000).toFixed(1)}s (${(elapsedMs / months).toFixed(1)} ms/tick)`);
   campaignRows.push({
+    ...campaignEvidence(world,g,months),
     realm,
     months,
     msPerTick: (elapsedMs / months).toFixed(1),

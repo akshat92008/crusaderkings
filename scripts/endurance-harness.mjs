@@ -24,32 +24,11 @@ import { fileURLToPath } from 'node:url';
 import { createGame, advanceMonth, snapshot, restoreGame, empireStats, armySize } from '../src/simulation.js';
 import { createBattleContract, resolveContractBattle } from '../src/battle-contract.js';
 
-const fullWorld = JSON.parse(fs.readFileSync(new URL('../data/world.json', import.meta.url), 'utf8'));
+import {productionWorld,campaignEvidence} from './campaign-fixture.mjs';
+import {hashCanonicalGameState} from '../src/contracts/simulation-contract.js';
 
-function buildRegionalSlice(baseWorld, maxRealms = 8) {
-  const preferred = [
-    'ottomans', 'venice', 'hungary', 'poland', 'austria', 'france', 'castile', 'mamluks',
-    'england', 'muscovy', 'aragon', 'portugal'
-  ];
-  const factionIds = new Set(preferred.filter(id => baseWorld.factions.some(f => f.id === id)).slice(0, maxRealms));
-  for (const f of baseWorld.factions) {
-    if (factionIds.size >= maxRealms) break;
-    factionIds.add(f.id);
-  }
-  const provs = baseWorld.provinces.filter(p => factionIds.has(p.owner));
-  const provIds = new Set(provs.map(p => p.id));
-  const cleanProvs = provs.map(p => ({
-    ...p,
-    neighbors: (p.neighbors || []).filter(n => provIds.has(n))
-  }));
-  const factions = baseWorld.factions.filter(f => factionIds.has(f.id));
-  return {
-    ...baseWorld,
-    meta: { ...(baseWorld.meta || {}), mapVersion: 'endurance-slice-1450' },
-    factions,
-    provinces: cleanProvs
-  };
-}
+const fullWorld = productionWorld();
+const horizons = [1, 5, 10, 25, 50, 100];
 
 function median(arr) {
   if (!arr.length) return 0;
@@ -58,20 +37,14 @@ function median(arr) {
   return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
 }
 
-function runSeed(sliceWorld, seed, years = 100) {
-  const player = sliceWorld.factions[seed % sliceWorld.factions.length].id;
-  const g = createGame(sliceWorld, player);
-  g.seed = 1450 + seed * 97;
-  if (g.politics) g.politics.seed = (1450 + seed * 131) >>> 0;
-
-  for (const [idx, f] of Object.values(g.factions).entries()) {
-    if (f.id === 'independent') continue;
-    const jitter = (((seed * 37 + idx * 19) % 11) - 5) * 18;
-    f.treasury = Math.max(120, Math.round(f.treasury + jitter));
-  }
-
+function runSeed(world, seed, years = 100) {
+  const starts = ['england','france','ottomans','vijayanagara','ming','venice','hungary','portugal'];
+  const player = starts[seed-1] ?? world.factions[(seed * 37) % world.factions.length].id;
+  const difficulty = ['normal','hard','peaceful','normal','ruthless'][(seed-1)%5];
+  const g = createGame(world, player, {seed,difficulty});
+  const timings = [];
   const initialPop = Object.values(g.provinces).reduce((s, p) => s + p.population, 0);
-  const initialRealms = sliceWorld.factions.length;
+  const initialRealms = world.factions.length;
   const checkpoints = {};
   let nanCount = 0;
   let landlessSovereigns = 0;
@@ -83,7 +56,13 @@ function runSeed(sliceWorld, seed, years = 100) {
   const totalMonths = years * 12;
 
   for (let m = 1; m <= totalMonths; m++) {
-    advanceMonth(g, sliceWorld);
+    const monthStart = performance.now();
+    advanceMonth(g, world);
+    timings.push(performance.now()-monthStart);
+    if (g.turn !== m) throw Error('Campaign stalled at month '+m);
+    for (const army of Object.values(g.armies)) {
+      if (!g.provinces[army.province]) throw Error('Invalid location for army '+army.id);
+    }
 
     for (const f of Object.values(g.factions)) {
       if (f.id === 'independent') continue;
@@ -103,7 +82,7 @@ function runSeed(sliceWorld, seed, years = 100) {
 
     if (m % 12 === 0) {
       const yr = m / 12;
-      if ([10, 25, 50, 100].includes(yr)) {
+      if (horizons.includes(yr) || yr === years) {
         const landedCounts = new Map();
         for (const p of Object.values(g.provinces)) {
           landedCounts.set(p.owner, (landedCounts.get(p.owner) || 0) + 1);
@@ -115,7 +94,7 @@ function runSeed(sliceWorld, seed, years = 100) {
         const rebellionRisks = [];
         const inflations = [];
 
-        for (const f of sliceWorld.factions) {
+        for (const f of world.factions) {
           const owned = landedCounts.get(f.id) || 0;
           if (owned > 0) {
             aliveRealms++;
@@ -140,7 +119,13 @@ function runSeed(sliceWorld, seed, years = 100) {
           ? finishedWars.reduce((s, w) => s + Math.max(1, (w.ended ?? g.turn) - (w.started ?? 0)), 0) / finishedWars.length
           : 0;
 
+        const ranks=timings.splice(0).sort((a,b)=>a-b);
+        const latency=q=>Math.round(ranks[Math.ceil(q*ranks.length)-1]);
         checkpoints[yr] = {
+          latencyMs: {p50:latency(.5),p95:latency(.95),p99:latency(.99)},
+          heapBytes: process.memoryUsage().heapUsed,
+          characters: Object.keys(g.politics.people).length,
+          independent: landedCounts.get('independent') || 0,
           extinctionRate: Number(((initialRealms - aliveRealms) / initialRealms).toFixed(3)),
           medianTreasury: Math.round(median(treasuries)),
           medianTreasuryToRev: Number(median(treasToRev).toFixed(2)),
@@ -158,15 +143,17 @@ function runSeed(sliceWorld, seed, years = 100) {
 
   const elapsedMs = performance.now() - t0;
   const saved = snapshot(g);
-  const restored = restoreGame(saved, sliceWorld);
+  const restored = restoreGame(saved, world);
   const roundtripOk =
+    hashCanonicalGameState(g) === hashCanonicalGameState(restored) &&
     restored.year === g.year &&
     restored.turn === g.turn &&
     Object.keys(restored.provinces).length === Object.keys(g.provinces).length &&
     (restored.causalChronicle?.events?.length || 0) === (g.causalChronicle?.events?.length || 0);
 
   return {
-    seed,
+    ...campaignEvidence(world,g,totalMonths),
+    saveBytes: Buffer.byteLength(saved),
     player,
     elapsedMs,
     msPerYear: elapsedMs / years,
@@ -180,16 +167,15 @@ function runSeed(sliceWorld, seed, years = 100) {
 }
 
 if (!isMainThread) {
-  const { seeds, years, maxRealms } = workerData;
-  const sliceWorld = buildRegionalSlice(fullWorld, maxRealms);
-  const out = seeds.map(s => runSeed(sliceWorld, s, years));
+  const { seeds, years } = workerData;
+  const out = seeds.map(s => runSeed(fullWorld, s, years));
   parentPort.postMessage(out);
   process.exit(0);
 }
 
-function runBattleDistributionCheck(sliceWorld) {
-  const g = createGame(sliceWorld, 'ottomans');
-  const realms = sliceWorld.factions.slice(0, 4).map(f => f.id);
+function runBattleDistributionCheck(world) {
+  const g = createGame(world, 'ottomans', 1450);
+  const realms = world.factions.slice(0, 4).map(f => f.id);
   const terrains = ['plains', 'hills', 'forest', 'mountains'];
   const weathers = ['clear', 'rain', 'mud', 'snow'];
   let attackerWins = 0;
@@ -197,7 +183,7 @@ function runBattleDistributionCheck(sliceWorld) {
   for (let i = 0; i < total; i++) {
     const aRealm = realms[i % realms.length];
     const dRealm = realms[(i + 1) % realms.length];
-    const prov = sliceWorld.provinces[i % sliceWorld.provinces.length];
+    const prov = world.provinces[i % world.provinces.length];
     const att = { infantry: 140 + (i % 5) * 20, archers: 45, cavalry: 35, morale: 76, experience: 0.15 };
     const def = { infantry: 145 + ((i + 2) % 5) * 18, archers: 45, cavalry: 30, morale: 76, experience: 0.15 };
     const contract = createBattleContract(g, {
@@ -217,7 +203,7 @@ function runBattleDistributionCheck(sliceWorld) {
 
 function runFullWorldSanityCheck() {
   const t0 = performance.now();
-  const g = createGame(fullWorld, 'ottomans');
+  const g = createGame(fullWorld, 'ottomans', 1450);
   for (let m = 0; m < 24; m++) advanceMonth(g, fullWorld);
   const elapsedMs = performance.now() - t0;
   const badNumbers = Object.values(g.factions).filter(
@@ -226,7 +212,7 @@ function runFullWorldSanityCheck() {
   const saved = snapshot(g);
   const restored = restoreGame(saved, fullWorld);
   return {
-    realms: fullWorld.factions.length,
+    ...campaignEvidence(fullWorld,g,24),
     provinces: fullWorld.provinces.length,
     years: 2,
     elapsedMs: Math.round(elapsedMs),
@@ -237,11 +223,11 @@ function runFullWorldSanityCheck() {
 
 const SEEDS = Number(process.env.ENDURANCE_SEEDS || 20);
 const YEARS = Number(process.env.ENDURANCE_YEARS || 100);
-const MAX_REALMS = Number(process.env.ENDURANCE_REALMS || 8);
-const WORKERS = Math.max(1, Math.min(os.cpus().length, SEEDS));
-const sliceWorld = buildRegionalSlice(fullWorld, MAX_REALMS);
-
-console.log(`=== Reign 1450 Parallel Endurance Harness (${SEEDS} seeds x ${YEARS} years · ${sliceWorld.factions.length} realms / ${sliceWorld.provinces.length} provinces · ${WORKERS} workers) ===`);
+for (const n of [SEEDS, YEARS]) {
+  if (!Number.isSafeInteger(n) || n < 1) throw Error('Expected positive integer seeds and years');
+}
+const WORKERS = Math.min(os.availableParallelism(), SEEDS, 4);
+console.log(`=== Reign 1450 Parallel Endurance Harness (${SEEDS} seeds x ${YEARS} years · ${fullWorld.factions.length} realms / ${fullWorld.provinces.length} provinces · ${WORKERS} workers) ===`);
 const wallStart = performance.now();
 
 const buckets = Array.from({ length: WORKERS }, () => []);
@@ -249,7 +235,7 @@ for (let s = 1; s <= SEEDS; s++) buckets[(s - 1) % WORKERS].push(s);
 
 const workerPromises = buckets.map(seeds => new Promise((resolve, reject) => {
   const w = new Worker(fileURLToPath(import.meta.url), {
-    workerData: { seeds, years: YEARS, maxRealms: MAX_REALMS }
+    workerData: { seeds, years: YEARS }
   });
   w.on('message', resolve);
   w.on('error', reject);
@@ -257,12 +243,12 @@ const workerPromises = buckets.map(seeds => new Promise((resolve, reject) => {
 
 const nested = await Promise.all(workerPromises);
 const results = nested.flat().sort((a, b) => a.seed - b.seed);
-const battleDist = runBattleDistributionCheck(sliceWorld);
+const battleDist = runBattleDistributionCheck(fullWorld);
 const fullWorldCheck = runFullWorldSanityCheck();
 const wallSec = Number(((performance.now() - wallStart) / 1000).toFixed(1));
 
 const summaryByHorizon = {};
-for (const yr of [10, 25, 50, 100]) {
+for (const yr of new Set([...horizons, YEARS])) {
   if (yr > YEARS) continue;
   const cps = results.map(r => r.checkpoints[yr]).filter(Boolean);
   summaryByHorizon[`${yr}y`] = {
@@ -291,6 +277,7 @@ const report = {
   years: YEARS,
   wallSeconds: wallSec,
   horizons: summaryByHorizon,
+  campaigns: results,
   totals: {
     nanCount: totalNaNs,
     unintendedLandlessSovereigns: totalLandless,
@@ -318,6 +305,8 @@ if (h100) {
   if (h100.maxInflation > 0.95) failures.push(`Runaway inflation: ${h100.maxInflation}`);
 }
 
+fs.mkdirSync('verification', {recursive:true});
+fs.writeFileSync('verification/endurance.json',JSON.stringify({...report,failures},null,2)+'\n');
 if (failures.length) {
   console.error('ENDURANCE GATES FAILED:', failures);
   process.exit(1);

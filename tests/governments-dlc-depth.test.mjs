@@ -1,15 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import { createGame, advanceMonth, restoreGame, snapshot } from '../src/simulation.js';
-import { buildHistoricalWorld, expandHistoricalWorld, densifyHistoricalWorld } from '../src/historical-world.js';
-import { populateGlobalKingdoms } from '../src/world-kingdoms-1450.js';
+import {productionWorld} from '../scripts/campaign-fixture.mjs';
 import { initDlcSystems, dlcAction, dlcModifiers, dlcView, tickDlcSystems } from '../src/ck2-dlc-systems.js';
 import { declareCrusade, pledgeCrusade, setCrusadeBeneficiary, resolveCrusadeIfReady, canonizeAncestor } from '../src/ck2-deep-systems.js';
 import { regionalPoliticalView, tickRegionalPolitics } from '../src/regional-politics.js';
 
-const rawWorld = JSON.parse(fs.readFileSync(new URL('../data/world.json', import.meta.url), 'utf8'));
-const world = populateGlobalKingdoms(densifyHistoricalWorld(expandHistoricalWorld(buildHistoricalWorld(rawWorld))));
+const world = productionWorld();
 
 test('Phase 5: Merchant Republic 5 Patrician Houses, Palazzo, Trade Zone, and Doge elections', () => {
  const g = createGame(world, 'novgorod');

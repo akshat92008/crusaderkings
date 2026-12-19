@@ -2,8 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createGame, advanceMonth, snapshot, restoreGame } from '../src/simulation.js';
-import { buildHistoricalWorld, expandHistoricalWorld, densifyHistoricalWorld } from '../src/historical-world.js';
-import { populateGlobalKingdoms } from '../src/world-kingdoms-1450.js';
+import {buildCampaignWorlds} from '../src/production-world.js';
 import {
   ALL_NARRATIVE_SCENES,
   MULTI_ACT_SCENES,
@@ -44,7 +43,7 @@ const histData = JSON.parse(readFileSync(new URL('../data/historical-polities-14
 let cachedAtlas = null;
 function fullAtlas() {
   if (!cachedAtlas) {
-    cachedAtlas = populateGlobalKingdoms(densifyHistoricalWorld(expandHistoricalWorld(buildHistoricalWorld(baseWorld, histData))));
+    cachedAtlas = buildCampaignWorlds(baseWorld, histData).atlasWorld;
   }
   return cachedAtlas;
 }

@@ -47,8 +47,8 @@ import {contextProvinceIds} from './ui/v2/context.js';
 import {eventPresentationTier,formatTooltipHtml,renderCrownDispatchDrawerHtml,renderUiGallery} from './ui/v2/components.js';
 import {workspaceFor,workspaceTab,realmPriorities,searchRealms} from './campaign-navigation.js';
 import {expandedChoiceStatus,currentExpandedEvents,currentEmergentEvent,expandedAction,classifyEventTier,featuredStartsCatalog} from './expanded-content.js';
-import {buildHistoricalWorld,expandHistoricalWorld,densifyHistoricalWorld,worldForSave,capitalDistrict,realmGeography} from './historical-world.js';
-import {populateGlobalKingdoms} from './world-kingdoms-1450.js';
+import {worldForSave,capitalDistrict,realmGeography} from './historical-world.js';
+import {buildCampaignWorlds} from './production-world.js';
 import {livingAction} from './living-systems.js';
 import {diplomacyAction,mayEnterWithAccess,fieldContingentsAt} from './diplomacy-systems.js';
 import {governmentAction} from './government-institutions.js';
@@ -117,7 +117,7 @@ const demoRealms=['vijayanagara','france','ottomans','ming'];
 const playable=id=>!demo||demoRealms.includes(id);
 const legacyWorld=await fetch('data/world.json').then(r=>{if(!r.ok)throw Error(`Map data unavailable (${r.status})`);return r.json();});
 const historicalReference=await fetch('data/historical-polities-1450.json').then(r=>r.ok?r.json():null).catch(()=>null);
-const atlasV2=buildHistoricalWorld(legacyWorld,historicalReference),atlasV3=expandHistoricalWorld(atlasV2),atlasV4=densifyHistoricalWorld(atlasV3),atlasWorld=populateGlobalKingdoms(atlasV4);let world=atlasWorld;
+const {atlasV2,atlasV3,atlasV4,atlasWorld}=buildCampaignWorlds(legacyWorld,historicalReference);let world=atlasWorld;
 let staticById=Object.fromEntries(world.provinces.map(p=>[p.id,p]));
 const pageHistory=createPageHistory();
 let characterId=null,characterBackTab='realm',characterBackProvince=null;
@@ -645,7 +645,7 @@ function maybePopupEventModal(prevKeys,records){
   sound:()=>browserCampaignAudio.playSfx('chime')
  });
 }
-function start(id){if(!playable(id))return;const seed=readCampaignSeed(seedField);if(seed===null)return;el('hometown-screen').hidden=true;pageHistory.reset();characterId=null;tab='realm';deferredModalEvents.clear();closeEventModal();useWorld(atlasWorld);game=createGame(world,id,seed);game.kingdom.difficulty=el('start-difficulty').value;el('start-screen').hidden=true;document.body.classList.add('in-campaign');document.body.classList.remove('in-battle');document.body.dataset.state='playing';selected=capitalDistrict(world,id)?.id||null;map.setGame(game);if(selected)map.select(selected);const f=player();map.focus(...(staticById[selected]?.centroid||f.capital),3.2);browserCampaignAudio.unlock();browserCampaignAudio.playSfx('seal');render();onboarding?.render();save(false);syncAudioState();}
+function start(id){if(!playable(id))return;const seed=readCampaignSeed(seedField);if(seed===null)return;el('hometown-screen').hidden=true;pageHistory.reset();characterId=null;tab='realm';deferredModalEvents.clear();closeEventModal();useWorld(atlasWorld);game=createGame(world,id,{seed,difficulty:el('start-difficulty').value});el('start-screen').hidden=true;document.body.classList.add('in-campaign');document.body.classList.remove('in-battle');document.body.dataset.state='playing';selected=capitalDistrict(world,id)?.id||null;map.setGame(game);if(selected)map.select(selected);const f=player();map.focus(...(staticById[selected]?.centroid||f.capital),3.2);browserCampaignAudio.unlock();browserCampaignAudio.playSfx('seal');render();onboarding?.render();save(false);syncAudioState();}
 function updateSoundButton(){const b=el('battle-sound');b.setAttribute('aria-pressed',String(battleSound));b.textContent=battleSound?'Sound on':'Sound off';}
 function openBattle(desc){clearTimeout(toastTimer);el('toast').classList.remove('visible');el('hometown-screen').hidden=true;setDrawer(null);closeEventModal();onboarding?.mark('battle');desc.soundEnabled=battleSound;updateSoundButton();
  const fortLevel=desc.fortLevel??(game?.provinces?.[desc.to]?.buildings?.fort||0);

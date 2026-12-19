@@ -1,15 +1,13 @@
 import {tickEconomy} from '../src/economy-systems.js';
-import {readFileSync} from 'node:fs';
+
 import {createGame,advanceMonth,empireStats,recruitmentQuote} from '../src/simulation.js';
 import {autoResolveInvasion} from '../src/invasions.js';
-import {buildHistoricalWorld,expandHistoricalWorld,densifyHistoricalWorld} from '../src/historical-world.js';
-import {populateGlobalKingdoms} from '../src/world-kingdoms-1450.js';
-const data=name=>JSON.parse(readFileSync(new URL('../data/'+name+'.json',import.meta.url)));
-const world=process.argv.includes('--full')?populateGlobalKingdoms(densifyHistoricalWorld(expandHistoricalWorld(buildHistoricalWorld(data('world'),data('historical-polities-1450'))))):data('world');
-console.log(JSON.stringify({realms:world.factions.length,provinces:world.provinces.length}));
-const g=createGame(world,process.argv[2]||'vijayanagara');
+import {productionWorld,campaignEvidence} from './campaign-fixture.mjs';
+const world=productionWorld();
 const months=Number(process.argv[3]||120);
-g.kingdom.difficulty=process.argv.includes('--hard')?'hard':process.argv.includes('--normal')?'normal':'peaceful';
+const difficulty=process.argv.includes('--hard')?'hard':process.argv.includes('--normal')?'normal':'peaceful';
+const g=createGame(world,process.argv[2]||'vijayanagara',{seed:1450,difficulty});
+console.log(JSON.stringify(campaignEvidence(world,g,months)));
 const marketOnly=process.argv.includes('--markets');
 if(marketOnly){
  // Stress the market in isolation with a connected ring of one pact per neighbor.

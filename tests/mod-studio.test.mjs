@@ -1,15 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import { createGame, restoreGame, snapshot } from '../src/simulation.js';
-import { buildHistoricalWorld, expandHistoricalWorld, densifyHistoricalWorld } from '../src/historical-world.js';
-import { populateGlobalKingdoms } from '../src/world-kingdoms-1450.js';
+import {productionWorld} from '../scripts/campaign-fixture.mjs';
 import { validateModPack, applyModPack, removeModPack, listAppliedMods, exportModTemplate } from '../src/mod-loader.js';
 import { expandedDecisions, initExpanded, tickExpanded, currentExpandedEvent, expandedAction } from '../src/expanded-content.js';
 import { saveModPacksDurable, loadModPacksDurable } from '../src/mobile-storage.js';
 
-const rawWorld = JSON.parse(fs.readFileSync(new URL('../data/world.json', import.meta.url), 'utf8'));
-const world = populateGlobalKingdoms(densifyHistoricalWorld(expandHistoricalWorld(buildHistoricalWorld(rawWorld))));
+const world = productionWorld();
 
 test('Phase 7 Mod Studio: creates brand-new kingdoms, characters, traits, religions, and start year 400-2000', () => {
  const g = createGame(world, 'england');

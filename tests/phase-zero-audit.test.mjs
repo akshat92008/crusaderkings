@@ -2,8 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createGame, advanceMonth, empireStats } from '../src/simulation.js';
-import { buildHistoricalWorld, expandHistoricalWorld, densifyHistoricalWorld } from '../src/historical-world.js';
-import { populateGlobalKingdoms } from '../src/world-kingdoms-1450.js';
+import {buildCampaignWorlds} from '../src/production-world.js';
 import {
  ValidationResult,
  WorldQuery,
@@ -16,7 +15,7 @@ import { runEventAudit } from '../scripts/audit_events.mjs';
 
 const baseWorld = JSON.parse(readFileSync(new URL('../data/world.json', import.meta.url), 'utf8'));
 const hist = JSON.parse(readFileSync(new URL('../data/historical-polities-1450.json', import.meta.url), 'utf8'));
-const world = populateGlobalKingdoms(densifyHistoricalWorld(expandHistoricalWorld(buildHistoricalWorld(baseWorld, hist))));
+const world = buildCampaignWorlds(baseWorld, hist).atlasWorld;
 
 test('Phase Zero contract layer enforces canonical determinism, WorldQuery, Command, and SimulationTick', () => {
  const g1 = createGame(world, 'vijayanagara');

@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { performance } from 'node:perf_hooks';
 import { createGame, advanceMonth, empireStats } from '../src/simulation.js';
-import { buildHistoricalWorld, expandHistoricalWorld } from '../src/historical-world.js';
+import {productionWorld,campaignEvidence} from './campaign-fixture.mjs';
 import { hashCanonicalGameState } from '../src/contracts/simulation-contract.js';
 import { runEventAudit } from './audit_events.mjs';
 import { runAudioRightsAudit } from './audit_audio_rights.mjs';
@@ -94,14 +94,10 @@ report.steps.push({
 });
 
 // 3. Deterministic Dual-Run Year-10 Canonical Snapshot Check (120 months)
-const baseWorld = JSON.parse(readFileSync('data/world.json', 'utf8'));
-const hist = JSON.parse(readFileSync('data/historical-polities-1450.json', 'utf8'));
-const world = expandHistoricalWorld(buildHistoricalWorld(baseWorld, hist));
-
+const world = productionWorld();
 const tDet = performance.now();
 const runYears = (realm, months) => {
- const g = createGame(world, realm);
- g.kingdom.difficulty = 'peaceful';
+ const g = createGame(world, realm, {seed:1450, difficulty:'peaceful'});
  for (let m = 0; m < months; m++) advanceMonth(g, world);
  return g;
 };
@@ -111,8 +107,7 @@ const hashA = hashCanonicalGameState(runA);
 const hashB = hashCanonicalGameState(runB);
 const emptyLandStats = empireStats(runA, '__landless_probe__');
 report.determinism = {
- realm: 'vijayanagara',
- months: 120,
+ ...campaignEvidence(world,runA,120),
  hashA,
  hashB,
  identical: hashA === hashB,
@@ -128,9 +123,7 @@ report.steps.push({
 // 4. Multi-Seed 10/25/50/100-Year Economic & Military Health Observer Gate
 const tEco = performance.now();
 for (const seedOffset of [0, 101, 202]) {
- const g = createGame(world, 'england');
- g.seed += seedOffset;
- g.kingdom.difficulty = 'peaceful';
+ const g = createGame(world, 'england', {seed:1450+seedOffset, difficulty:'peaceful'});
  let negFoodStreak = 0, worstFoodStreak = 0, foodStreakMonths = 0;
  const checkpoints = {};
  for (let m = 1; m <= 1200; m++) {
@@ -146,6 +139,8 @@ for (const seedOffset of [0, 101, 202]) {
    const stM = empireStats(g, 'england');
    const annM = Math.max(1, stM.income * 12);
    checkpoints[`${m / 12}y`] = {
+    monthlyIncome: stM.income,
+    monthlyBalance: stM.balance,
     provinces: stM.provinces,
     troops: stM.troops,
     treasury: Math.round(g.factions.england.treasury),
@@ -169,9 +164,7 @@ for (const seedOffset of [0, 101, 202]) {
   if ((armyTroops.get(fId) || 0) <= 0) aiZeroTroopCount++;
  }
  report.economyObserver.push({
-  seed: g.seed,
-  realm: 'england',
-  months: 1200,
+  ...campaignEvidence(world,g,1200),
   endProvinces: st.provinces,
   endTreasury: Math.round(g.factions.england.treasury),
   endTroops: st.troops,

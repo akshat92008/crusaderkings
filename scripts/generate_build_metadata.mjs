@@ -2,8 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { allContentStats } from '../src/expanded-content.js';
-import { EXPANDED_MAP_VERSION, buildHistoricalWorld, densifyHistoricalWorld, expandHistoricalWorld } from '../src/historical-world.js';
-import { populateGlobalKingdoms } from '../src/world-kingdoms-1450.js';
+import {buildCampaignWorlds} from '../src/production-world.js';
 
 function gitSafe(args) {
  try {
@@ -36,8 +35,7 @@ function treeDigest(dir) {
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 const baseWorld = JSON.parse(readFileSync('data/world.json', 'utf8'));
 const history = JSON.parse(readFileSync('data/historical-polities-1450.json', 'utf8'));
-const v3World = expandHistoricalWorld(buildHistoricalWorld(baseWorld, history));
-const runtimeWorld = populateGlobalKingdoms(densifyHistoricalWorld(v3World));
+const {atlasV3:v3World,atlasWorld:runtimeWorld} = buildCampaignWorlds(baseWorld,history);
 const content = allContentStats();
 const testFiles = readdirSync('tests').filter(f => f.endsWith('.test.mjs')).sort();
 const porcelain = gitSafe(['status', '--porcelain']);
@@ -52,7 +50,7 @@ const metadata = {
  tag: gitSafe(['describe', '--tags', '--exact-match']),
  dirty,
  generatedAt: new Date().toISOString(),
- mapVersion: runtimeWorld.meta?.mapVersion || EXPANDED_MAP_VERSION,
+ mapVersion: runtimeWorld.meta.mapVersion,
  schemaVersion: 2,
  counts: {
   districts: runtimeWorld.provinces.length,

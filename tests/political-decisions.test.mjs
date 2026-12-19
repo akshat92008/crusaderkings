@@ -5,8 +5,7 @@ import {createGame, advanceMonth, snapshot, restoreGame} from '../src/simulation
 import {tickVassalCourts, pendingVassalPetitions, petitionTerms, resolveVassalPetition, estateGuarantees} from '../src/vassal-courts.js';
 import {changeOpinion, personalOpinion} from '../src/opinions.js';
 import {removePoliticalCharacter} from '../src/dynastic-politics.js';
-import {buildHistoricalWorld, expandHistoricalWorld, densifyHistoricalWorld} from '../src/historical-world.js';
-import {populateGlobalKingdoms} from '../src/world-kingdoms-1450.js';
+import {buildCampaignWorlds} from '../src/production-world.js';
 import {obligationProfile} from '../src/feudal-obligations.js';
 import {renderVassalDirectory} from '../src/kingdom-ui.js';
 
@@ -102,7 +101,7 @@ test('a tax guarantee survives accession and breaking it angers the lord at the 
 
 test('the historical atlas produces varied petitions and a deterministic resumed campaign',()=>{
  const history=JSON.parse(readFileSync(new URL('../data/historical-polities-1450.json',import.meta.url)));
- const atlas=populateGlobalKingdoms(densifyHistoricalWorld(expandHistoricalWorld(buildHistoricalWorld(world,history))));
+ const atlas=buildCampaignWorlds(world,history).atlasWorld;
  const campaign=createGame(atlas,'france',1300426258);
  for(let month=0;month<24;month++)advanceMonth(campaign,atlas);
  const counts=new Map();

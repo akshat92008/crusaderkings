@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {buildHistoricalWorld, expandHistoricalWorld, densifyHistoricalWorld, capitalDistrict} from '../src/historical-world.js';
-import {populateGlobalKingdoms} from '../src/world-kingdoms-1450.js';
+import {capitalDistrict} from '../src/historical-world.js';
+import {buildCampaignWorlds} from '../src/production-world.js';
 import {createGame, advanceMonth, empireStats, concludeBattle} from '../src/simulation.js';
 import {verifyWorldStateIntegrity, repairWorldStateIntegrity} from '../src/world-integrity.js';
 import {addStress, currentStressBreak, resolveStressBreak, characterAgeStage} from '../src/character-agency.js';
@@ -14,7 +14,7 @@ import {dynastyChronicleSummary} from '../src/chronicle-systems.js';
 
 const legacyWorld = JSON.parse(fs.readFileSync(new URL('../data/world.json', import.meta.url), 'utf8'));
 const histRef = JSON.parse(fs.readFileSync(new URL('../data/historical-polities-1450.json', import.meta.url), 'utf8'));
-const world = populateGlobalKingdoms(densifyHistoricalWorld(expandHistoricalWorld(buildHistoricalWorld(legacyWorld, histRef))));
+const world = buildCampaignWorlds(legacyWorld, histRef).atlasWorld;
 
 test('Phase 2: WorldState integrity verifier detects and repairs corrupted campaign state', () => {
   const g = createGame(world, 'ottomans');

@@ -1,10 +1,11 @@
 import {readFileSync} from 'node:fs';
+import {productionWorld,campaignEvidence} from './campaign-fixture.mjs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
 // Pass a checkout of the reference implementation for a paired Hard-vs-Hard
 // run. Without one, compare the release's Normal and Hard settings.
-const [referenceArg, monthsArg='36', map='legacy', challenge] = process.argv.slice(2);
+const [referenceArg, monthsArg='36', map='atlas', challenge] = process.argv.slice(2);
 const months=Number(monthsArg);
 if(!Number.isInteger(months)||months<1||!['legacy','atlas'].includes(map)){
  throw new Error('Usage: node scripts/benchmark_competitive_ai.mjs [reference checkout or -] [months] [legacy or atlas] [exposed]');
@@ -28,15 +29,12 @@ for(const {label,root,difficulty} of modes){
  const {autoResolveInvasion}=await load('invasions.js');
  let world=read('world.json');
  if(map==='atlas'){
-  const {buildHistoricalWorld,expandHistoricalWorld,densifyHistoricalWorld}=await load('historical-world.js');
-  const {populateGlobalKingdoms}=await load('world-kingdoms-1450.js');
-  world=populateGlobalKingdoms(densifyHistoricalWorld(expandHistoricalWorld(buildHistoricalWorld(world,read('historical-polities-1450.json')))));
+  const {buildCampaignWorlds}=await import('../src/production-world.js');
+  world=buildCampaignWorlds(world,read('historical-polities-1450.json')).atlasWorld;
  }
  const results=[];
  for(const {realm,seed} of scenarios){
-  const g=createGame(world,realm);
-  g.seed=seed;
-  g.kingdom.difficulty=difficulty;
+  const g=createGame(world,realm,{seed,difficulty});
   let debtMonths=0,famineMonths=0,contestedAttacks=0;
   const wars=new Map();
   const initial=g.factions[realm].treasury;
@@ -62,7 +60,7 @@ for(const {label,root,difficulty} of modes){
   const rivals=Object.values(g.factions).filter(f=>f.id!==realm&&f.id!=='independent'&&landed.has(f.id));
   const economy=rivals.map(f=>empireStats(g,f.id));
   const warsDeclared=[...wars.values()];
-  const result={realm,seed,avgIncome:average(economy.map(x=>x.income)),avgBalance:average(economy.map(x=>x.balance)),
+  const result={...campaignEvidence(world,g,months,root),avgIncome:average(economy.map(x=>x.income)),avgBalance:average(economy.map(x=>x.balance)),
    avgTroops:average(economy.map(x=>x.troops)),avgDevelopment:average(domains.filter(p=>p.owner!==realm&&p.owner!=='independent').map(p=>p.development)),
    debtMonths,famineMonths,wars:warsDeclared.length,wins:warsDeclared.filter(w=>w.status==='claim enforced').length,
    warsAgainstPlayer:warsDeclared.filter(w=>w.defender===realm).length,contestedAttacks,playerTreasuryChange:g.factions[realm].treasury-initial,

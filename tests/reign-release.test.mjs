@@ -7,10 +7,9 @@ import {capitalArt} from '../src/capital-art.js';
 import {featuredStartsCatalog} from '../src/expanded-content.js';
 import {councilTaskAction} from '../src/council-tasks.js';
 import {validatePortableSave} from '../src/portable-save.js';
-import {buildHistoricalWorld,expandHistoricalWorld,densifyHistoricalWorld} from '../src/historical-world.js';
-import {populateGlobalKingdoms} from '../src/world-kingdoms-1450.js';
+import {buildCampaignWorlds} from '../src/production-world.js';
 const data=name=>JSON.parse(readFileSync(new URL('../data/'+name+'.json',import.meta.url)));
-const w=populateGlobalKingdoms(densifyHistoricalWorld(expandHistoricalWorld(buildHistoricalWorld(data('world'),data('historical-polities-1450')))));
+const w=buildCampaignWorlds(data('world'),data('historical-polities-1450')).atlasWorld;
 test('All featured campaigns and compact research facilities exist on the release map',()=>{
  assert.equal(w.provinces.length,929);
  assert.equal(w.factions.length,122);

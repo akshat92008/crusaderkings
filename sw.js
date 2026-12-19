@@ -1,4 +1,4 @@
-const CACHE_NAME = 'reign-1450-v16-replay-repair';
+const CACHE_NAME = 'reign-1450-v17-campaign-world';
 const CORE_ASSETS = [
   './',
   './index.html',

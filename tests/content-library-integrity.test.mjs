@@ -1,17 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import { createGame, advanceMonth, restoreGame, snapshot } from '../src/simulation.js';
-import { buildHistoricalWorld, expandHistoricalWorld, densifyHistoricalWorld } from '../src/historical-world.js';
-import { populateGlobalKingdoms } from '../src/world-kingdoms-1450.js';
+import {productionWorld} from '../scripts/campaign-fixture.mjs';
 import { EVENTS, DECISIONS, SOVEREIGN_CONTENT_EVENTS, ALL_EVENTS, ALL_DECISIONS, allContentStats } from '../src/expanded-content.js';
 import { EMERGENT_EVENTS, EXTENDED_EMERGENT_EVENTS, EXTENDED_REACTIVE_EVENTS, EMERGENT_DECISIONS, EXTENDED_EMERGENT_DECISIONS } from '../src/emergent-content.js';
 import { portraitArt, portraitImage } from '../src/game-art.js';
 import { initCrossroads, crossroadsAction, crossroadsModifiers, crossroadsView } from '../src/crossroads-eras.js';
 import { initReignChapters, reignChaptersView, tickReignChapters, generateLegacySummary, reignAction } from '../src/reign-chapters.js';
 
-const rawWorld = JSON.parse(fs.readFileSync(new URL('../data/world.json', import.meta.url), 'utf8'));
-const world = populateGlobalKingdoms(densifyHistoricalWorld(expandHistoricalWorld(buildHistoricalWorld(rawWorld))));
+const world = productionWorld();
 
 test('Phase 6: Content Library has >= 850 unique events and >= 150 unique decisions without broken chains', () => {
  assert.equal(EMERGENT_EVENTS.length, 90);

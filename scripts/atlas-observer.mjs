@@ -1,22 +1,17 @@
-import {readFileSync} from 'node:fs';
 import {createGame,advanceMonth,armySize,recruitmentQuote} from '../src/simulation.js';
-import {buildHistoricalWorld,expandHistoricalWorld,densifyHistoricalWorld} from '../src/historical-world.js';
-import {populateGlobalKingdoms} from '../src/world-kingdoms-1450.js';
-const data=name=>JSON.parse(readFileSync(new URL('../data/'+name+'.json',import.meta.url)));
-const w=populateGlobalKingdoms(densifyHistoricalWorld(expandHistoricalWorld(buildHistoricalWorld(data('world'),data('historical-polities-1450')))));
+import {productionWorld,campaignEvidence} from './campaign-fixture.mjs';
+const w=productionWorld();
 const seed=Number(process.argv[2]||1);
 // Leave Venice idle so all four measured powers use AI control.
-const g=createGame(w,'venice');
 const horizon=Number(process.argv[3]||1200);
 if(!Number.isInteger(horizon)||horizon<1)throw Error('Expected a positive month count');
-g.seed=1450+seed*97;
-g.politics.seed=1450+seed*131;
 const majors=w.factions.filter(f=>/france|ming china|^ming$|vijayanagara|ottoman/i.test(f.name)).map(f=>f.id);
 console.log(seed,w.provinces.length,w.factions.length,majors);
 const zeroMonths={},times=[],windowTimes=[],lastZero=new Set();
 const difficulty=process.argv[4]||'normal';
 if(!['normal','hard'].includes(difficulty))throw Error('Choose normal or hard');
-g.kingdom.difficulty=difficulty;
+const g=createGame(w,'venice',{seed,difficulty});
+console.log(JSON.stringify(campaignEvidence(w,g,horizon)));
 for(let i=1;i<=horizon;i++){
  const start=performance.now();
  advanceMonth(g,w);

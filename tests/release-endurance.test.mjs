@@ -1,12 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import {buildHistoricalWorld, expandHistoricalWorld, densifyHistoricalWorld} from '../src/historical-world.js';
+import {productionWorld} from '../scripts/campaign-fixture.mjs';
 import {createGame, advanceMonth, snapshot, restoreGame, empireStats} from '../src/simulation.js';
 import {validatePortableSave} from '../src/portable-save.js';
 
-const read = name => JSON.parse(readFileSync(new URL('../data/' + name, import.meta.url)));
-const world = densifyHistoricalWorld(expandHistoricalWorld(buildHistoricalWorld(read('world.json'), read('historical-polities-1450.json'))));
+const world = productionWorld();
 const months = Number(process.env.CROWN_ENDURANCE_MONTHS ?? 60);
 assert.ok(Number.isInteger(months) && months >= 12 && months <= 3600,
  'CROWN_ENDURANCE_MONTHS must be a whole number between 12 and 3600.');
@@ -49,8 +47,7 @@ function assertTitles(game){
 
 for(const [realm,difficulty] of [['england','normal'],['vijayanagara','hard']]){
  test('Release endurance on dense atlas: ' + realm,{timeout:Math.max(240_000,months*900)},()=>{
-  let game = createGame(world,realm);
-  game.kingdom.difficulty = difficulty;
+  let game = createGame(world,realm,{seed:1450,difficulty});
   for(let i=0;i<months;i++){
    advanceMonth(game,world);
    assert.equal(game.turn,i+1);

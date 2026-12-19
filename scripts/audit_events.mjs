@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import {
  EVENTS,
  SOVEREIGN_CONTENT_EVENTS,
@@ -19,7 +19,7 @@ import {
 } from '../src/emergent-content.js';
 import { REGIONAL_DECISIONS } from '../src/chronicle-systems.js';
 import { createGame, advanceMonth } from '../src/simulation.js';
-import { buildHistoricalWorld, expandHistoricalWorld } from '../src/historical-world.js';
+import {productionWorld,campaignEvidence} from './campaign-fixture.mjs';
 
 function normText(s) {
  return String(s || '')
@@ -157,9 +157,8 @@ export function runEventAudit({ simulateHorizons = true, writeReport = simulateH
 
  let simulatedEncounters = null;
  if (simulateHorizons) {
-  const base = JSON.parse(readFileSync('data/world.json', 'utf8'));
-  const hist = JSON.parse(readFileSync('data/historical-polities-1450.json', 'utf8'));
-  const world = expandHistoricalWorld(buildHistoricalWorld(base, hist));
+  const world = productionWorld();
+  const campaigns = [];
   const seen10y = new Set();
   const seen25y = new Set();
   const observedDecisions = new Set();
@@ -167,9 +166,9 @@ export function runEventAudit({ simulateHorizons = true, writeReport = simulateH
   const repeatIntervals = [];
 
   for (const realm of ['vijayanagara', 'england', 'ottomans']) {
-   const g = createGame(world, realm);
-   g.kingdom.difficulty = 'peaceful';
+   const g = createGame(world, realm, {seed:1450, difficulty:'peaceful'});
    const months = realm === 'vijayanagara' ? 300 : 120;
+   campaigns.push(campaignEvidence(world,g,months));
    for (let m = 0; m < months; m++) {
     advanceMonth(g, world);
     const active = g.expanded?.realms?.[realm]?.active;
@@ -195,6 +194,7 @@ export function runEventAudit({ simulateHorizons = true, writeReport = simulateH
    }
   }
   simulatedEncounters = {
+   campaigns,
    realmsSampled: ['vijayanagara', 'england', 'ottomans'],
    unique10y: seen10y.size,
    unique25y: seen25y.size,
