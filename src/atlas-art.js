@@ -318,7 +318,10 @@ export function drawCurvedRealmLabel(c,text,points,toScreen,w,h,zoom,used=null){
  let cx=baseX,cy=baseY;
  const arcLift=Math.min(width*0.09,11+realmPxSpan*0.04)*(rot>=0?1:-1);
  const boxH=fontSize+Math.abs(arcLift)*0.85+12;
- const hits=(tx,ty)=>used&&used.some(([px,py,pw,ph=22])=>Math.abs(tx-px)<(width+pw)*0.56&&Math.abs(ty-py)<(boxH+ph)*0.56);
+ const rw=width*Math.abs(Math.cos(rot))+boxH*Math.abs(Math.sin(rot));
+ const rh=boxH+width*Math.abs(Math.sin(rot));
+ const hits=(tx,ty)=>tx-rw/2<14||tx+rw/2>w-14||ty-rh/2<18||ty+rh/2>h-18||
+  used?.some(([px,py,pw,ph=22])=>Math.abs(tx-px)<(rw+pw)*.52&&Math.abs(ty-py)<(rh+ph)*.52);
  if(hits(cx,cy))cy=baseY+26;
  if(hits(cx,cy))cy=baseY-24;
  if(hits(cx,cy)){c.restore();return null;}
@@ -341,7 +344,7 @@ export function drawCurvedRealmLabel(c,text,points,toScreen,w,h,zoom,used=null){
   cur+=adv[i];
  }
  c.restore();
- return [cx,cy,width,boxH];
+ return [cx,cy,rw,rh];
 }
 
 export function drawMarchArc(c,fromPx,toPx,friendly=true){

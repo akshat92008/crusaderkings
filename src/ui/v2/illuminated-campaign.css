@@ -1168,3 +1168,37 @@ body.ui-v2 #battle-screen .battle-units {
 }
 
 
+
+/* Brass ruling and shared keyboard focus across the chart table and field. */
+body.ui-v2 :is(#royal-outliner-dock,#management-panel,#province-drawer,#battle-screen,#ui-tooltip){
+ --atlas-rule:#a78850;
+ --atlas-ink:#151d20;
+ --atlas-text:#f4e4bf;
+ --atlas-accent:#802f3c;
+}
+body.ui-v2 :is(#royal-outliner-dock,#management-panel,#province-drawer,#battle-screen) :is(summary,button,select):focus-visible{
+ outline:2px solid #ffe09b;outline-offset:-3px
+}
+body.ui-v2.in-campaign #royal-outliner-dock{
+ border-radius:1px;box-shadow:inset 0 0 0 3px #0b1213, inset 0 0 0 4px #ae905660,0 6px 14px #0007;
+}
+#royal-outliner-dock > summary { background:#542531; }
+#royal-outliner-body .outliner-group > summary{
+ color:#e7c787; cursor:pointer; font:600 12px var(--font-display,Georgia); letter-spacing:.055em;
+ padding:5px 4px; border-bottom:1px solid #a788506b;
+}
+#royal-outliner-body .outliner-group > summary:hover { color:#fff6dd }
+#royal-outliner-body .outliner-group button.outliner-row {
+ display:grid;grid-template-columns:minmax(0,1fr);text-align:left;
+ background:transparent;border:0;border-radius:0;box-shadow:none;line-height:1.3;
+}
+#royal-outliner-body .outliner-group button.outliner-row:hover{background:#394341}
+#royal-outliner-body .outliner-row small{font-size:11px}
+#army-outliner .atlas-alert-setting{display:flex;align-items:center;gap:6px;font-size:12px;padding:8px;color:#f4e4bf;background:#151d20}
+#army-outliner .atlas-alert-setting input{accent-color:#ae8044;width:auto}
+#priority-strip .urgent{border-left:3px solid #e88a72}
+@media(prefers-reduced-motion:reduce){
+ body.ui-v2 :is(#royal-outliner-dock,#management-panel,#province-drawer,#battle-screen,#ui-tooltip) *{
+  animation:none!important;transition:none!important
+ }
+}

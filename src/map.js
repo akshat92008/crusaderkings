@@ -662,10 +662,18 @@ export class CampaignMap{
    c.fillStyle='#ede4c7';c.font='bold 10px Georgia';c.textAlign='center';c.textBaseline='middle';
    const art=realmArt(a.owner);this.realmArtCache??=new Map();let icon=art&&this.realmArtCache.get(art);
    if(art&&!icon){icon=new Image();icon.onload=()=>this.render();icon.src=art;this.realmArtCache.set(art,icon);}
-   if(icon?.complete&&icon.naturalWidth)c.drawImage(icon,-9,-12,18,18);else c.fillText('⚔',0,-3);
+   if(icon?.complete&&icon.naturalWidth)c.drawImage(icon,-7,-12,14,16);
+   else {
+    // The fallback must also work on systems without symbol fonts.
+    c.strokeStyle='#fff0bf';c.lineWidth=1.3;
+    for(const side of [-1,1]){
+     c.beginPath();c.moveTo(-4*side,3);c.lineTo(4*side,-9);
+     c.moveTo(-4*side,-2);c.lineTo(0,1);c.stroke();
+    }
+   }
   }
 
-  if(this.zoom>=1.75||mine||enemyWar||has3dPawn){
+  if(this.zoom>=4.2||mine||enemyWar||this.mode==='forts'||this.mode==='supply'||this.hover?.id===a.province){
    const text=a.troops>=1000?(a.troops/1000).toFixed(1).replace(/\.0$/,'')+'k':String(a.troops);
    c.font='bold 10px system-ui';const w=c.measureText(text).width+12;
    const py=has3dPawn?0:13;
@@ -726,7 +734,7 @@ export class CampaignMap{
     }
     const [x,y]=project(...point);if(x<22||y<36||x>this.w-22||y>this.h-42)continue;
     const font=clamp(9+this.zoom*.83,10,16);c.font='bold '+font+'px Georgia,serif';
-    const ww=c.measureText(label).width;if(used.some(([px,py,pw,ph=22])=>Math.abs(x-px)<(ww+pw)*.50&&Math.abs((y+22)-py)<(font+ph)*0.55))continue;
+    const ww=c.measureText(label).width;if(x<ww/2+14||x>this.w-ww/2-14)continue;if(used.some(([px,py,pw,ph=22])=>Math.abs(x-px)<(ww+pw)*.50&&Math.abs((y+22)-py)<(font+ph)*0.55))continue;
     c.lineWidth=3.5;c.strokeStyle='rgba(232,218,182,.88)';c.strokeText(label,x,y+22);c.fillStyle='#242c27';c.fillText(label,x,y+22);used.push([x,y+22,ww,font+6]);
    }
   }else if(['dynasty','duchies','dejure','culture','religion','vassals'].includes(this.mode)){
@@ -757,14 +765,15 @@ export class CampaignMap{
     c.lineWidth=3.2;c.strokeStyle='rgba(232,218,182,.88)';c.strokeText(label,x,y);c.fillStyle='#242c27';c.fillText(label,x,y);used.push([x,y,ww,font+6]);
    }
   }
-  if(this.mode!=='historical'&&this.zoom>=4.0&&this.world.meta?.mapVersion==='atlas-1450-v4'){
-   c.font='11px Georgia';
+  if(this.mode!=='historical'&&this.zoom>=4.0&&['atlas-1450-v4','atlas-1450-v5'].includes(this.world.meta?.mapVersion)){
+   c.font='12px Georgia';
    for(const p of this.visualWorld.provinces){
     const [x,y]=project(...p.centroid);if(x<38||y<58||x>this.w-38||y>this.h-40)continue;
     const label=p.name,ww=c.measureText(label).width;
+    if(x<ww/2+16||x>this.w-ww/2-16)continue;
     if(used.some(([px,py,pw])=>Math.abs(x-px)<(ww+pw)*.53&&Math.abs(y-py)<25))continue;
     c.lineWidth=2.5;c.strokeStyle='rgba(235,219,185,.88)';c.strokeText(label,x,y);c.fillStyle='#313932';c.fillText(label,x,y);
-    used.push([x,y,ww]);if(used.length>=90)break;
+    used.push([x,y,ww]);if(used.length>=320)break;
    }
   }
   c.restore();
@@ -941,6 +950,7 @@ export class CampaignMap{
    const compactMobile=this.w<680&&this.zoom<1.9;
    for(const a of groups){
     const mine=a.owner===this.game.player,enemyWar=this.game.factions?.[this.game.player]?.atWarWith?.includes(a.owner);
+    if(!mine&&!enemyWar&&this.zoom<3.8&&!['forts','supply'].includes(this.mode)&&this.hover?.id!==a.province)continue;
     if(compactMobile&&!mine&&!enemyWar){
      const prov=this.provinceIndex.get(a.province);
      if(prov){const [ax,ay]=project(...prov.centroid);if(placedForeign.some(([px,py])=>Math.hypot(ax-px,ay-py)<26))continue;placedForeign.push([ax,ay]);}

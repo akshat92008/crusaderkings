@@ -66,6 +66,7 @@ import {dlcAction} from './ck2-dlc-systems.js';
 import {crossroadsAction} from './crossroads-eras.js';
 import {reignAction} from './reign-chapters.js';
 import {CampaignMap} from './map.js';
+import {refreshOutliner,groupPriorities} from './campaign-outliner.js';
 import {BattleGame} from './battle.js';
 import {militaryDoctrine,availableFormations} from './military-doctrines.js';
 import {resolveInvasion,autoResolveInvasion,nativeInvasionArmies,validReadyInvasion} from './invasions.js';
@@ -122,6 +123,20 @@ const historicalReference=await fetch('data/historical-polities-1450.json').then
 const {atlasV2,atlasV3,atlasV4,atlasWorld}=buildWorldLineage(legacyWorld,historicalReference);let world=atlasWorld;
 let staticById=Object.fromEntries(world.provinces.map(p=>[p.id,p]));
 const pageHistory=createPageHistory();
+const urgentSeen=new WeakMap();
+let pauseOnUrgent=false;
+try {pauseOnUrgent=localStorage.getItem('reign1450.pauseUrgent')==='1'}catch{}
+const pausePreference=document.createElement('label');
+pausePreference.className='atlas-alert-setting';
+pausePreference.innerHTML='<input type="checkbox"> Pause on new urgent alerts';
+const urgentToggle=pausePreference.querySelector('input');
+urgentToggle.checked=pauseOnUrgent;
+urgentToggle.addEventListener('change',()=>{
+ pauseOnUrgent=urgentToggle.checked;
+ try {localStorage.setItem('reign1450.pauseUrgent',pauseOnUrgent?'1':'0')}catch{}
+});
+el('army-outliner').prepend(pausePreference);
+el('army-outliner').querySelector('summary').after(pausePreference);
 let characterId=null,characterBackTab='realm',characterBackProvince=null;
 let game=null,selected=null,tab='realm',marchFrom=null,diplomaticTarget='france',battle=null,battleDescriptor=null,speedInterval=null,toastTimer=null;
 const map=new CampaignMap(el('world-map'),world,onProvince);bindMinimap(el('campaign-minimap'),map);map.onArmy=marker=>{if(!game)return;selected=marker.province;map.select(selected);renderInspector();setDrawer('province');const command=el('province-panel').querySelector('[data-section="command"]');if(command&&marker.owner===game.player)command.open=true;message(fmt(marker.troops)+' troops · '+ownerName(game,marker.owner));};
@@ -221,16 +236,24 @@ function render(){if(!game)return;observeRecords(game);const f=player(),s=empire
   el('hud-heraldry').dataset.art=emblem;
   el('hud-heraldry').innerHTML=assetImage(emblem,'realm-emblem').replace('loading="lazy"','loading="eager"');
  }
- el('quick-nav').hidden=false;el('open-management').textContent=career?'Manage career':'Manage kingdom';for(const b of el('quick-nav').querySelectorAll('[data-priority-tab]')){b.hidden=!!career&&!CAREER_TABS.includes(b.dataset.priorityTab);if(b.dataset.priorityTab==='realm')b.querySelector('span').textContent=career?'Career':'Crown';}const outliner=campaignOutliner(game,world);el('outliner-count').textContent=outliner.count;const outlinerHtml=renderCampaignOutliner(outliner,esc);el('outliner-list').innerHTML=outlinerHtml;let dock=el('royal-outliner-dock');if(!dock){dock=document.createElement('details');dock.id='royal-outliner-dock';dock.className='royal-outliner-dock';dock.open=true;dock.innerHTML='<summary><span>Outliner</span><b id="royal-outliner-count">0</b></summary><div id="royal-outliner-body" class="royal-outliner-body"></div>';document.querySelector('.canvaswrap')?.append(dock);}const dockCount=el('royal-outliner-count'),dockBody=el('royal-outliner-body');if(dockCount)dockCount.textContent=String(outliner.count);if(dockBody)dockBody.innerHTML=outlinerHtml;el('faction-name').textContent=f.name;el('faction-government').textContent=career?'Vassal career':f.government;
+ el('quick-nav').hidden=false;el('open-management').textContent=career?'Manage career':'Manage kingdom';for(const b of el('quick-nav').querySelectorAll('[data-priority-tab]')){b.hidden=!!career&&!CAREER_TABS.includes(b.dataset.priorityTab);if(b.dataset.priorityTab==='realm')b.querySelector('span').textContent=career?'Career':'Crown';}const outliner=campaignOutliner(game,world);el('outliner-count').textContent=outliner.count;const outlinerHtml=renderCampaignOutliner(outliner,esc);el('outliner-list').innerHTML=outlinerHtml;let dock=el('royal-outliner-dock');if(!dock){dock=document.createElement('details');dock.id='royal-outliner-dock';dock.className='royal-outliner-dock';dock.open=true;dock.innerHTML='<summary><span>Outliner</span><b id="royal-outliner-count">0</b></summary><div id="royal-outliner-body" class="royal-outliner-body"></div>';document.querySelector('.canvaswrap')?.append(dock);}const dockCount=el('royal-outliner-count'),dockBody=el('royal-outliner-body');if(dockCount)dockCount.textContent=String(outliner.count);if(dockBody)refreshOutliner(dockBody,outlinerHtml);el('faction-name').textContent=f.name;el('faction-government').textContent=career?'Vassal career':f.government;
  el('faction-flag').style.background=f.color;el('faction-flag').innerHTML=(assetImage(realmEmblem(f),'realm-emblem')||'♛').replace('loading="lazy"','loading="eager"');
  el('world-counter').title=world.meta.caveat;el('world-counter').textContent=`${world.provinces.length} DISTRICTS · ${Object.values(game.factions).filter(q=>q.id!=='independent'&&Object.values(game.provinces).some(p=>p.owner===q.id)).length} REALMS`;
  el('latest-event').textContent=game.log[0]?.text||'Your court awaits.';
  const prompts=career?[]:collectEventPrompts();
- const priorities=career?careerPriorities(game):realmPriorities(game,s,Boolean(currentRoyalEvent(game)),prompts.length);
+ const priorities=groupPriorities(career?careerPriorities(game):realmPriorities(game,s,Boolean(currentRoyalEvent(game)),prompts.length));
+ const warnings=priorities.filter(p=>p.level==='urgent');
+ const previous=urgentSeen.get(game);
+ const fresh=previous&&warnings.find(p=>!previous.has(p.key));
+ urgentSeen.set(game,new Set(warnings.map(p=>p.key)));
+ if(fresh&&speedInterval&&pauseOnUrgent){
+  clearInterval(speedInterval);speedInterval=null;el('auto-time').textContent='▶';
+  message('Time paused · '+fresh.label);
+ }
  const dispatchCards=career?[]:buildMonthlyDispatch(game,campaignWorld(game,world),{pendingEvents:prompts.length});
  const dToggle=el('dispatch-toggle'),dBadge=el('dispatch-badge'),dDrawer=el('dispatch-drawer');
  if(dToggle){dToggle.hidden=!!career;const urgentCount=dispatchCards.filter(c=>c.level==='urgent'||c.level==='high').length||dispatchCards.length;if(dBadge){dBadge.hidden=!dispatchCards.length;dBadge.textContent=String(urgentCount);}if(dDrawer&&!dDrawer.hidden)dDrawer.innerHTML=renderCrownDispatchDrawerHtml({cards:dispatchCards,log:game.log,esc});}
- const strip=el('priority-strip');strip.hidden=!priorities.length;const alertCount=priorities.length||prompts.length;el('open-priorities').hidden=false;el('open-priorities').textContent=alertCount?'Alerts ('+alertCount+')':'Alerts';const petition=el('open-pending-event');if(petition){petition.hidden=true;petition.textContent=prompts.length?'Hear petition ('+prompts.length+')':'Hear petition';}strip.innerHTML=priorities.slice(0,3).map(p=>'<button class="priority-item '+p.level+'" data-priority-tab="'+esc(p.tab)+'" title="'+esc(p.detail)+'">'+esc(p.label)+'</button>').join('')+(priorities.length>3?'<small>+'+(priorities.length-3)+' more in Alerts</small>':'');
+ const strip=el('priority-strip');strip.hidden=!priorities.length;const alertCount=priorities.length||prompts.length;el('open-priorities').hidden=false;el('open-priorities').textContent=alertCount?'Alerts ('+alertCount+')':'Alerts';const petition=el('open-pending-event');if(petition){petition.hidden=true;petition.textContent=prompts.length?'Hear petition ('+prompts.length+')':'Hear petition';}strip.innerHTML=priorities.slice(0,3).map(p=>'<button class="priority-item '+p.level+'" data-priority-tab="'+esc(p.tab)+'" data-tooltip="'+esc(p.detail)+'" title="'+esc(p.detail)+'">'+(p.level==='urgent'?'! ':'')+esc(p.label)+'</button>').join('')+(priorities.length>3?'<small>+'+(priorities.length-3)+' more in Alerts</small>':'');
  const threats=game.kingdom?.threats||[],threat=threats.find(t=>t.status==='ready')||threats[0],banner=el('invasion-alert');
  banner.hidden=!threat||!!career;
  if(threat){
