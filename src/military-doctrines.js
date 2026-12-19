@@ -40,6 +40,10 @@ Object.assign(specific,{
  morocco:'chivalry',muscovy:'pike',tunis:'maritime'
 });
 export const FORMATIONS={
+ line:{name:'Battle Line',damage:1.08,defense:.96,speed:1,range:1},
+ column:{name:'March Column',damage:.82,defense:.86,speed:1.25,range:.92},
+ deep:{name:'Deep Ranks',damage:.91,defense:1.18,speed:.85,range:.92},
+ loose:{name:'Open Order',damage:.92,defense:.87,speed:1.08,range:1},
  shield_wall:{name:'Shield Wall',damage:.93,defense:1.30,speed:.84,range:1},
  pike_square:{name:'Pike Square',damage:.85,defense:1.55,speed:.70,range:1,vsCavalry:1.55},
  cavalry_wedge:{name:'Cavalry Wedge',damage:1.42,defense:.78,speed:1.18,range:1},
@@ -89,4 +93,4 @@ export function chooseCounterFormation(faction,enemyType,ownType){
  const prefer=enemyType==='cavalry'?'pike_square':ownType==='archers'?'volley_line':ownType==='cavalry'?'cavalry_wedge':'shield_wall';
  return d.formations.includes(prefer)?prefer:d.formations.includes('shield_wall')?'shield_wall':d.formations[0];
 }
-export function availableFormations(faction, simple=false){const ids=militaryDoctrine(faction).formations;return [...new Set(simple?[...ids,'shield_wall','pike_square','volley_line','cavalry_wedge','skirmish','flank']:ids)].map(id=>({id,...FORMATIONS[id]}));}
+export function availableFormations(faction, simple=false){const ids=militaryDoctrine(faction).formations;return [...new Set(simple?[...ids,'line','column','deep','loose','shield_wall','pike_square','volley_line','cavalry_wedge','skirmish','flank']:ids)].map(id=>({id,...FORMATIONS[id]}));}

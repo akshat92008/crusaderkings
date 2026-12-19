@@ -173,10 +173,11 @@ function soldierOffsets(g,count){
   }
   return out;
  }
- const cols=form==='volley_line'?Math.min(count,5):form==='pike_square'?Math.min(count,4):Math.min(count,4);
+ const files={line:7,deep:3,column:2,loose:4,volley_line:5};
+ const cols=Math.min(count,files[form]||4);
  const rows=Math.max(1,Math.ceil(count/cols));
- const sx=mounted?4.2:form==='volley_line'?3.2:2.55;
- const sz=mounted?4.5:form==='pike_square'?2.4:3.05;
+ const sx=form==='loose'?4.9:mounted?4.2:form==='volley_line'?3.2:2.55;
+ const sz=form==='loose'?5:mounted?4.5:form==='pike_square'?2.4:3.05;
  for(let i=0;i<count;i++){
   const col=i%cols,row=Math.floor(i/cols);
   out.push([(col-(Math.min(cols,count-row*cols)-1)/2)*sx,(row-(rows-1)/2)*sz]);
@@ -406,13 +407,15 @@ export class BannerRenderer{
   for(const {g,sx,sy} of drawList){
    const isSel=b.isSelected?b.isSelected(g):(g===selected);
    if(!isSel||g.routed)continue;
-   const targetUnit=g.targetId?live.find(u=>u.id===g.targetId&&u.life>0):null;
+   const focusId=g.focusTargetId||g.targetId;
+   if(b.deployment||g.reserve||(!focusId&&['brace','hold'].includes(g.fieldOrder)))continue;
+   const targetUnit=focusId?live.find(u=>u.id===focusId&&u.life>0&&!u.routed):null;
    const destX=targetUnit?targetUnit.x:g.targetX;
    const destZ=targetUnit?targetUnit.z:g.targetZ;
    if(destX===undefined||destZ===undefined)continue;
    if(Math.hypot((destX-g.x),(destZ-g.z))<2)continue;
    const [tx,ty]=P(destX,destZ);
-   const attacking=Boolean(targetUnit&&targetUnit.side!==g.side);
+   const attacking=g.attackMove||Boolean(targetUnit&&targetUnit.side!==g.side);
    c.save();
    c.setLineDash(attacking?[5,3]:[4,4]);
    c.strokeStyle=attacking?'rgba(232,96,80,.88)':'rgba(245,214,128,.82)';
@@ -458,6 +461,7 @@ export class BannerRenderer{
     const [lateral,behind]=offs[i];
     const wx=g.x+lateral*cs-behind*sn,wz=g.z+(-lateral*sn-behind*cs)*home;
     const [px,py]=P(wx,wz);
+    if(px<-110||px>w+110||py<-110||py>h+110)continue;
     const frame=unitPoseFrame(g,t,i);
     soldierDraws.push({g,px,py,row,frame,img,meta,sheetKey,cmdImg:cmd.img,cmdMeta:cmd.meta,isCmd:i===0&&!g.routed,idx:i});
    }
@@ -624,7 +628,13 @@ export class BannerRenderer{
   const labels=[];
   for(const {g,sx,sy} of [...drawList].sort((a,b)=>Number(b.g===selected)-Number(a.g===selected))){
    const isSel=b.isSelected?b.isSelected(g):(g===selected);
-   const barW=clamp(v.s*5.2,30,50),by=sy-60*spriteScale;
+   if(sx<0||sx>w||sy<v.top-40||sy>h-v.bottom+60)continue;
+   const barW=clamp(v.s*5.2,34,54);
+   let by=Math.max(v.top+15,sy-60*spriteScale);
+   const blocked=()=>labels.some(l=>Math.abs(l.x-sx)<(l.w+barW)/2+8&&Math.abs(l.y-by)<23);
+   for(let i=0;i<3&&blocked()&&by>v.top+38;i++)by-=23;
+   if(blocked()&&!isSel)continue;
+   labels.push({x:sx,y:by,w:barW+12});
    const life=clamp((g.life||0)/100,0,1),morale=clamp((g.morale||0)/100,0,1);
    const isAlly=g.side==='attacker';
    // Persistent HP + Morale bars on ALL live regiments for instant tactical readability
@@ -635,12 +645,12 @@ export class BannerRenderer{
    if(!b.deployment){
     const tag=Math.max(0,Math.round(g.troops||0));
     const state=g.routed?'ROUT':(g.rallyBuffTimer||0)>0?'RALLY':morale<0.32?'SHAKEN':g.fieldOrder==='brace'?'BRACED':g.fieldOrder==='charge'?'CHARGE':'';
-    const badge=state?state+' · '+tag:String(tag);
+    const badge=(isAlly?'':'▲ ')+(state?state+' · '+tag:String(tag));
     c.save();
-    c.font='700 '+clamp(Math.round(8.2*spriteScale),8,10.5)+'px system-ui,sans-serif';
+    c.font='700 '+clamp(Math.round(10*spriteScale),10,12)+'px system-ui,sans-serif';
     const bw=clamp((c.measureText?.(badge)?.width||badge.length*5)+8,24,78);
     c.fillStyle=g.routed?'rgba(84,32,28,.88)':state==='SHAKEN'?'rgba(112,62,24,.88)':'rgba(16,22,23,.78)';
-    c.fillRect(sx-bw/2,by-12,bw,11);
+    c.fillRect(sx-bw/2,by-14,bw,13);
     c.fillStyle=g.routed?'#ffbbb0':state==='RALLY'?'#ffe898':'#efe2c6';
     c.fillText(badge,sx,by-3.5,bw-4);
     c.restore();
@@ -696,7 +706,7 @@ export class BannerRenderer{
 
   // Integrated Tactical Battle Minimap (desktop >= 760px)
   if(w>=760&&h>=460){
-   const mw=158,mh=104,mx=w-mw-16,my=h-mh-16;
+   const mw=158,mh=104,mx=w-mw-16,my=Math.max(v.top+6,h-v.bottom-mh-8);
    this.minimapRect={mx,my,mw,mh,home};
    c.save();
    c.fillStyle='rgba(18,22,24,.88)';
@@ -715,7 +725,8 @@ export class BannerRenderer{
     const uy=my+8+clamp((g.z*home+42)/84,0,1)*(mh-16);
     c.beginPath();
     const isSel=b.isSelected?b.isSelected(g):Boolean(selected&&selected.id===g.id);
-    c.arc(ux,uy,isSel?4.2:2.8,0,Math.PI*2);
+    if(g.side==='attacker')c.arc(ux,uy,isSel?4.2:2.8,0,Math.PI*2);
+    else {c.moveTo(ux,uy-4);c.lineTo(ux+4,uy+3);c.lineTo(ux-4,uy+3);c.closePath()}
     c.fillStyle=g.routed?'#8c8070':g.side==='attacker'?'#7ec8f4':'#e26352';
     c.fill();
     if(isSel){c.strokeStyle='#ffe28d';c.lineWidth=1.4;c.stroke();}

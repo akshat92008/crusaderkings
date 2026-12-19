@@ -261,6 +261,8 @@ export function issueFieldOrder(g, order, point) {
     ax = cap(g.x, -64, 64);
   }
   syncOrderAliases(g, order, ax, az);
+  g.attackMove=false;
+  g.waypointModes=[];
   if (order === 'move') {
     g.focusTargetId = null;
     g.focusTarget = null;
@@ -276,15 +278,20 @@ export function issueGroupMoveOrder(group, x, z, opts = {}) {
   const mz = cap(z, -46, 46);
   if (opts.queue && group.fieldOrder === 'move' && Math.hypot((group.anchorX ?? group.x) - group.x, (group.anchorZ ?? group.z) - group.z) > 0.6) {
     if (!Array.isArray(group.waypoints)) group.waypoints = [];
-    if (group.waypoints.length < 8) group.waypoints.push([mx, mz]);
+    if (group.waypoints.length >= 8) return false;
+    group.waypointModes ??= [];
+    group.waypoints.push([mx, mz]);
+    group.waypointModes.push(Boolean(opts.attackMove));
     group.manualOrder = true;
     return true;
   }
   group.waypoints = [];
+  group.waypointModes = [];
+  group.attackMove = Boolean(opts.attackMove);
   syncOrderAliases(group, 'move', mx, mz);
   group.targetX = mx;
   group.targetZ = mz;
-  if (!opts.attackMove) {
+  {
     group.focusTargetId = null;
     group.focusTarget = null;
   }
@@ -299,6 +306,8 @@ export function issueGroupTargetOrder(group, targetGroup) {
     return false;
   }
   group.waypoints = [];
+  group.waypointModes = [];
+  group.attackMove = false;
   group.focusTargetId = targetGroup.id;
   group.focusTarget = targetGroup.id;
   const nextOrder = group.fieldOrder === 'charge' || group.type === 'cavalry' ? 'charge' : 'advance';

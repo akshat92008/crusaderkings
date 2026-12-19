@@ -427,6 +427,8 @@ export class BattleGame {
     if (!this.deployment) browserCampaignAudio.setMode('silent');
 
     this.controlGroups = new Map();
+    this.attackMoveArmed=false;
+    this.delegated=false;
     this._onKeyDown = e => {
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(doc?.activeElement?.tagName)) return;
       this.keys.add(e.key.toLowerCase());
@@ -450,7 +452,7 @@ export class BattleGame {
           this.selectGroup(idx);
         }
       }
-      if (e.code === 'Space') {
+      if (e.code === 'Space'&&!e.defaultPrevented&&!e.repeat) {
         if (!this.deployment && !this.done) this.togglePause();
         e.preventDefault();
       }
@@ -470,7 +472,13 @@ export class BattleGame {
       this.audio?.unlock();
       if (e.button === 2) {
         e.preventDefault();
-        if(this.simpleField&&!this.deployment)return;
+        if(this.simpleField&&!this.deployment){
+          if(this.descriptor.fieldBattle&&!this.done){
+            const rect=canvas.getBoundingClientRect?.()||{left:0,top:0};
+            this.fieldClick(e.clientX-rect.left,e.clientY-rect.top,e.shiftKey);
+          }
+          return;
+        }
         const rect = canvas.getBoundingClientRect?.() || { left: 0, top: 0 };
         const rx = Number.isFinite(e.clientX) ? e.clientX - rect.left : e.offsetX;
         const ry = Number.isFinite(e.clientY) ? e.clientY - rect.top : e.offsetY;
@@ -501,7 +509,8 @@ export class BattleGame {
         }
         return;
       }
-      if (e.button === 0) {
+      if (e.button === 0||e.button===1) {
+        if(e.button===1)e.preventDefault();
         if (this.ctx?.isBannerRenderer) {
           const rect = canvas.getBoundingClientRect?.() || { left: 0, top: 0 };
           const lx = Number.isFinite(e.clientX) ? e.clientX - rect.left : e.offsetX;
@@ -514,7 +523,7 @@ export class BattleGame {
         const rect = canvas.getBoundingClientRect?.() || { left: 0, top: 0 };
         const lx = Number.isFinite(e.clientX) ? e.clientX - rect.left : e.offsetX;
         const ly = Number.isFinite(e.clientY) ? e.clientY - rect.top : e.offsetY;
-        this.drag = { x: e.clientX, y: e.clientY, startX: lx, startY: ly, curX: lx, curY: ly, box: Boolean(e.shiftKey), moved: 0, pointer: e.pointerId };
+        this.drag = { x: e.clientX, y: e.clientY, startX: lx, startY: ly, curX: lx, curY: ly, box: e.button===0&&(e.shiftKey||(this.simpleField&&!this.deployment&&e.pointerType!=='touch'&&!e.altKey)), additive:!!e.shiftKey, pan:e.button===1||e.altKey, moved: 0, pointer: e.pointerId };
         canvas.setPointerCapture?.(e.pointerId);
       }
     };
@@ -555,12 +564,13 @@ export class BattleGame {
           maxY: Math.max(this.drag.startY, this.drag.curY)
         };
         this.selectionBox = null;
-        this.selectBox(box);
-      } else if (this.drag.moved < 8) {
+        this.selectBox(box,this.drag.additive);
+      } else if (this.drag.moved < 8&&!this.drag.pan) {
         const r = canvas.getBoundingClientRect?.() || { left: 0, top: 0 };
         const x = e.clientX - r.left;
         const y = e.clientY - r.top;
-        this.handleCanvasTap(x, y, { shiftKey: Boolean(e.shiftKey || this.drag.box) });
+        if(this.attackMoveArmed)this.fieldClick(x,y,e.shiftKey);
+        else this.handleCanvasTap(x, y, { shiftKey: Boolean(e.shiftKey || this.drag.additive),touch:e.pointerType==='touch' });
       }
       this.selectionBox = null;
       this.drag = null;
@@ -691,7 +701,7 @@ export class BattleGame {
     return g;
   }
 
-  selectBox(box) {
+  selectBox(box,additive=false) {
     if (!box) return [];
     const hits = [];
     for (const g of this.groups || []) {
@@ -703,7 +713,7 @@ export class BattleGame {
         hits.push(g.id);
       }
     }
-    return hits.length ? this.selectGroups(hits, hits[0]) : [];
+    return hits.length ? this.selectGroups(additive?[...this.selectedGroups().map(g=>g.id),...hits]:hits, hits[0]) : [];
   }
 
   selectMatchingUnits(refGroup = this.selectedGroup()) {
@@ -764,6 +774,66 @@ export class BattleGame {
     this.report();
     return true;
   }
+  fieldClick(x,y,queue=false){
+    if(this.deployment||this.done||!this.descriptor.fieldBattle)return false;
+    const units=this.selectedGroups().filter(u=>!u.reserve);
+    if(!units.length)return false;
+    let target=null,nearest=30;
+    for(const enemy of this.groups){
+      if(enemy.side!=='defender'||enemy.routed||enemy.reserve||enemy.life<=0)continue;
+      const p=this.project([enemy.x,1.4,enemy.z]);
+      if(!p)continue;
+      const distance=Math.hypot(p[0]-x,p[1]-y);
+      if(distance<nearest){nearest=distance;target=enemy}
+    }
+    const point=this.rayGround(x,y);
+    if(!target&&!point)return false;
+    units.sort((a,b)=>a.x-b.x||a.id.localeCompare(b.id));
+    const spacing=Math.min(9,120/Math.max(1,units.length-1));
+    const half=spacing*(units.length-1)/2;
+    const center=point?clamp(point[0],-64+half,64-half):0;
+    let accepted=false;
+    for(const [i,u] of units.entries()){
+      const ok=target?issueGroupTargetOrder(u,target):
+       issueGroupMoveOrder(u,center-half+i*spacing,point[2],{queue,attackMove:this.attackMoveArmed});
+      if(ok)accepted=true;
+    }
+    if(!accepted)return false;
+    this.delegated=false;
+    this.attackMoveArmed=false;
+    this.audio?.play('order');this.report();
+    return true;
+  }
+
+  fieldCommand(action){
+    if(this.deployment||this.done||!this.descriptor.fieldBattle)return false;
+    if(action==='delegate'){
+      this.delegated=!this.delegated;
+      this.attackMoveArmed=false;
+      this.nextFieldPlan=0;
+      for(const g of this.groups){
+        if(g.side!=='attacker'||g.reserve||g.routed)continue;
+        issueFieldOrder(g,this.delegated?'advance':'hold');
+        g.focusTargetId=g.focusTarget=null;g.manualOrder=false;
+      }
+    }else if(action==='sweep'){
+      this.attackMoveArmed=!this.attackMoveArmed;
+    }else{
+      if(!['advance','stop','hold','fallback','brace'].includes(action))return false;
+      const selected=this.selectedGroups().filter(g=>!g.reserve);
+      if(!selected.length)return false;
+      this.delegated=this.attackMoveArmed=false;
+      for(const g of selected){
+        issueFieldOrder(g,action==='stop'?'hold':action);
+        g.manualOrder=true;
+        g.focusTarget=g.focusTargetId=g.cardTargetId=null;
+        g.targetX=g.moveX;g.targetZ=g.moveZ;
+        g.vx=g.vz=0;g.moving=false;
+      }
+    }
+    this.audio?.play('order');this.report();return true;
+  }
+
   handleCanvasTap(x, y, opts = {}) {
     if (this.done) return null;
     if(this.simpleField&&this.deployment){const p=this.rayGround(x,y),g=this.selectedGroup();if(p&&this.placeRegiment(g,p[0],p[2]))return {action:'move',group:g,point:[g.x,g.z]};return null;}
@@ -826,6 +896,10 @@ export class BattleGame {
     const sel = units[0] || this.selectedGroup();
     if (!units.length || !sel || sel.side !== 'attacker' || sel.routed || sel.life <= 0) return null;
 
+    if(this.simpleField&&this.descriptor.fieldBattle&&!this.deployment&&!this.tapMove){
+      if(opts.touch&&this.fieldClick(x,y,opts.shiftKey))return {action:'order',group:sel};
+      return null;
+    }
     // 2. Check enemy active regiments to issue focus target order
     let bestEnemy = null;
     let bestEnemyDist = 28;
@@ -1005,6 +1079,8 @@ export class BattleGame {
         generalFallen: { ...(this.generalFallen || { attacker: false, defender: false }) },
         battleEvents: (this.battleEvents || []).slice(-6),
         selected: this.selected,
+        selectedIds: this.selectedGroups().map(g=>g.id),
+        attackMoveArmed:this.attackMoveArmed,delegated:this.delegated,
         selectedGroupId: this.selectedGroupId,
         selectedGroup: sel,
         battleSpeed: this.battleSpeed || 1,
@@ -1031,7 +1107,8 @@ export class BattleGame {
 
   setFormation(index, id) {
     const g = this.groups?.[index];
-    if (!g || g.side !== 'attacker' || g.routed || !(this.simpleField?cardFormationChoices(g,availableFormations(this.game.factions[this.game.player],true)):availableFormations(this.game.factions[this.game.player])).some(f => f.id === id) || (this.simpleField&&!this.deployment)) return false;
+    if (!g || g.side !== 'attacker' || g.routed || !(this.simpleField?cardFormationChoices(g,availableFormations(this.game.factions[this.game.player],true)):availableFormations(this.game.factions[this.game.player])).some(f => f.id === id) || this.done || (this.simpleField&&!this.deployment&&!this.descriptor.fieldBattle)) return false;
+    if(!this.deployment&&this.simpleField&&g.formationId!==id)g.reformTime=2;
     attachTactics(g, this.game.factions[this.game.player], id);
     if (g.type === 'infantry') g.kind = g.specialistId === 'pikes' || id === 'pike_square' ? 'pikemen' : g.specialistId === 'spearmen' ? 'spearmen' : 'infantry';
     if (this.deployment) g.deploymentRevision = (g.deploymentRevision || 0) + 1;
@@ -1091,7 +1168,9 @@ export class BattleGame {
   }
 
   command(index, order, point, all = false) {
+    if(this.simpleField&&!this.deployment&&!this.done)this.delegated=this.attackMoveArmed=false;
     if(['flank','volley','commit'].includes(order))return this.regimentOrder(order);
+    if(!all&&this.simpleField&&index===this.selected&&!point)return this.fieldCommand(order);
     if (!this.descriptor?.fieldBattle || this.done || this.deployment) return false;
     const groups = all ? this.groups.filter(g => g.side === 'attacker') : [this.groups[index]];
     let changed = false;
@@ -1155,6 +1234,7 @@ export class BattleGame {
       if (this.descriptor?.fieldBattle || this.simpleField) {
         if (this.nextFieldPlan === undefined || this.elapsed >= this.nextFieldPlan) {
           if (this.simpleField) {
+            if(this.delegated)coordinateCardBattleAI(this,{side:'attacker',difficulty:this.game?.kingdom?.difficulty||'normal'});
             coordinateCardBattleAI(this, { difficulty: this.game?.kingdom?.difficulty || 'normal' });
             this.nextFieldPlan = this.elapsed + 2.5;
           } else {
@@ -1467,6 +1547,11 @@ export class BattleGame {
       return;
     }
     if(!this.ctx?.isBannerRenderer)this.updateCamera(Math.min(dt, 0.05));
+    else {
+      const step=Math.min(dt,.05)*480;
+      this.ctx.panBy((Number(this.keys.has('arrowleft'))-Number(this.keys.has('arrowright')))*step,
+       (Number(this.keys.has('arrowup'))-Number(this.keys.has('arrowdown')))*step);
+    }
     const before = this.elapsed;
     if (this.descriptor?.fieldBattle || this.simpleField) {
       const next = fieldFrameSteps(this.frameRemainder, dt, !this.paused && !this.done);
