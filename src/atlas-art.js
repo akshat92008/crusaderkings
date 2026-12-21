@@ -243,11 +243,13 @@ export function drawSettlement(ctx,x,y,opts=false){
  ctx.restore();
 }
 
-export function drawOceanLettering(ctx,toScreen,w,h){
- ctx.save();ctx.font='italic 600 13px Georgia,serif';ctx.textAlign='center';ctx.textBaseline='middle';
- for(const [lon,lat,label] of [[-36,17,'A T L A N T I C   O C E A N'],[71,-37,'I N D I A N   O C E A N'],[-151,-4,'T H E   P A C I F I C'],[23,36,'M E D I T E R R A N E A N   S E A'],[62,18,'A R A B I A N   S E A']]){
+export function drawOceanLettering(ctx,toScreen,w,h,armyMarkers=null){
+ ctx.save();ctx.font='italic 600 12.5px Georgia,serif';ctx.textAlign='center';ctx.textBaseline='middle';
+ for(const [lon,lat,label] of [[-36,17,'A T L A N T I C   O C E A N'],[71,-37,'I N D I A N   O C E A N'],[-151,-4,'T H E   P A C I F I C'],[19,35.5,'M E D I T E R R A N E A N   S E A'],[62,18,'A R A B I A N   S E A']]){
   const [x,y]=toScreen(lon,lat);
   if(x>60&&y>45&&x<w-60&&y<h-50){
+   const hw=ctx.measureText(label).width*0.5;
+   if(armyMarkers?.some(m=>Math.abs(m.x-x)<hw+m.halfWidth+8&&Math.abs(m.y-y)<26))continue;
    ctx.lineWidth=2.5;ctx.strokeStyle='rgba(17,32,37,.45)';ctx.strokeText(label,x,y);
    ctx.fillStyle='rgba(220,224,204,.58)';ctx.fillText(label,x,y);
   }

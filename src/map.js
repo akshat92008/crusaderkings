@@ -665,16 +665,16 @@ export class CampaignMap{
    if(icon?.complete&&icon.naturalWidth)c.drawImage(icon,-9,-12,18,18);else c.fillText('⚔',0,-3);
   }
 
-  if(this.zoom>=1.75||mine||enemyWar||has3dPawn){
+  if(this.zoom>=3.8||mine||enemyWar){
    const text=a.troops>=1000?(a.troops/1000).toFixed(1).replace(/\.0$/,'')+'k':String(a.troops);
-   c.font='bold 10px system-ui';const w=c.measureText(text).width+12;
+   c.font='bold 10px system-ui';const w=Math.max(24,c.measureText(text).width+12);
    const py=has3dPawn?0:13;
    marker.halfWidth=Math.max(12,w/2);marker.bottom=py+17;
-   c.fillStyle=mine?'rgba(56,43,19,.94)':enemyWar?'rgba(78,26,22,.94)':'rgba(36,34,30,.90)';
-   c.strokeStyle=mine?'#e2b85b':enemyWar?'#e06e62':'#857c70';c.lineWidth=1.1;
-   c.fillRect(-w/2,py,w,15);c.strokeRect(-w/2,py,w,15);
-   c.fillStyle='#fff2cf';c.textAlign='center';c.textBaseline='middle';
-   c.fillText(text,0,py+7.5);
+   c.fillStyle=mine?'rgba(56,43,19,.95)':enemyWar?'rgba(88,24,22,.95)':'rgba(24,28,28,.88)';
+   c.strokeStyle=mine?'#e8c064':enemyWar?'#e8776a':'rgba(185,154,94,.55)';c.lineWidth=1.1;
+   c.beginPath();c.roundRect(-w/2,py,w,15,3);c.fill();c.stroke();
+   c.fillStyle=mine?'#fff6dc':enemyWar?'#ffe6e2':'#dfd3b9';c.textAlign='center';c.textBaseline='middle';
+   c.fillText(text,0,py+7.7);
   }
   c.restore();
  }
@@ -932,7 +932,6 @@ export class CampaignMap{
    }
   }
 
-  drawOceanLettering(c,project,w,h);
   this._cityMarkers(c,seats,project,nowMs,gpu);
 
   this.armyMarkers=[];
@@ -949,6 +948,7 @@ export class CampaignMap{
    }
   }
 
+  drawOceanLettering(c,project,w,h,this.armyMarkers);
   if(this.mode!=='terrain')this._labels(c,s,seats,project);
   if(w>700&&h>350)drawRosette(c,55,h-75,20);
   if(w>=700)atlasBorders(c,w,h);

@@ -119,22 +119,34 @@ function obligationPetition(g, ruler) {
   };
 }
 
+function faithVocabulary(g) {
+  const f = g.factions?.[g.player];
+  const r = String(f?.faith || g.civic?.realms?.[g.player]?.faith || f?.religion || f?.civicProfile?.[2] || '').toLowerCase();
+  if (/islam|sunni|shia|ibadi/.test(r)) return { elders: 'ulama scholars', estate: 'ulama', vow: 'a solemn endowment', hospice: 'a caravanserai and hospice', hall: 'the Divan', lords: 'beys' };
+  if (/hindu/.test(r)) return { elders: 'temple brahmins', estate: 'priesthood', vow: 'a temple grant', hospice: 'a dharamshala', hall: 'the sabha', lords: 'nayakas' };
+  if (/buddh|theravada|tibetan|kami/.test(r)) return { elders: 'monastic abbots', estate: 'sangha', vow: 'a monastic vow', hospice: 'a pilgrim hospice', hall: 'the court', lords: 'lords' };
+  if (/chinese|confucian|vietnamese/.test(r)) return { elders: 'court scholars', estate: 'mandarins', vow: 'a rite of harmony', hospice: 'a grain hospice', hall: 'the Secretariat', lords: 'officials' };
+  if (/christian|latin|eastern|orthodox|ethiopian/.test(r)) return { elders: 'senior bishops', estate: 'clergy', vow: 'a public vow', hospice: 'a pilgrim hospice', hall: 'the council', lords: 'lords' };
+  return { elders: 'court elders', estate: 'elders', vow: 'a public vow', hospice: 'a pilgrim hospice', hall: 'the council', lords: 'lords' };
+}
+
 function petition(g, state) {
   const ruler = g.politics.people[state.ruler];
   const years = Math.floor((g.turn - state.start) / 12);
   const chief = officer(g, 'chancellor');
   const guardCost = has(ruler,'coward','craven','cautious') ? 90 : 0;
   const faithCost = has(ruler,'cynical','greedy') ? 90 : 0;
+  const fv = faithVocabulary(g);
   const obligation = obligationPetition(g,ruler);
   if (obligation) return obligation;
   if (!state.oath) return {
-    title:'The first seal', story:'Your captains want the first audience. The temple elders have already taken their seats.',
+    title:'The first seal', story:'Your captains want the first audience. The '+fv.elders+' have already taken their seats.',
     choices:[
-      ['guard','Stand with the captains · Brave, army +15, clergy −8' + (guardCost ? ' · 90 gold to secure the captains’ backing' : ''),guardCost,() => {
+      ['guard','Stand with the captains · Brave, army +15, '+fv.estate+' −8' + (guardCost ? ' · 90 gold to secure the captains’ backing' : ''),guardCost,() => {
         state.oath = 'guard'; inheritTrait(ruler,'brave','coward');
         mood(g,'military',15); mood(g,'clergy',-8);
       }],
-      ['faith','Take a public vow · Devoted, clergy +15, army −8, refuse slander' + (faithCost ? ' · 90 gold in alms' : ''),faithCost,() => {
+      ['faith','Take '+fv.vow+' · Devoted, '+fv.estate+' +15, army −8, refuse slander' + (faithCost ? ' · 90 gold in alms' : ''),faithCost,() => {
         state.oath = 'faith'; inheritTrait(ruler,'devoted','cynical');
         mood(g,'clergy',15); mood(g,'military',-8);
       }]
@@ -399,11 +411,17 @@ export function reignPanel(g,esc) {
     }
   }
   const waiting = s.nextAudience > g.turn;
-  const members = audiences(g,s).map(({role,person,value,choices}) =>
-    '<details><summary>'+esc(person.name)+' · '+role+' · Their opinion of you '+value+' · Your opinion of them '+personalOpinion(g,s.ruler,person.id)+
-    ''+'</summary>'+
-    esc((person.traits||[]).join(' · '))+(g.agency?.people?.[person.id]?.agenda ?
-      '<p>Personal agenda · '+esc(g.agency.people[person.id].agenda)+'</p>' : '')+(waiting ? '' : buttons(choices,person.id))+'</details>').join('');
+  const opBadge = (lbl, n) => '<span class="ic-op '+(n>=15?'pos':n<=-15?'neg':'neu')+'" title="'+esc(lbl)+'">'+(n>0?'+':'')+n+'</span>';
+  const roleShort = {chancellor:'Chancellor',marshal:'Marshal',steward:'Steward',spymaster:'Spymaster',scholar:'Scholar'};
+  const members = audiences(g,s).map(({role,person,value,choices}) => {
+    const mine = personalOpinion(g,s.ruler,person.id);
+    const traits = (person.traits||[]).slice(0,3).map(t=>'<span class="ic-trait">'+esc(t)+'</span>').join('');
+    return '<details class="ic-councilor"><summary><span class="ic-c-name"><b>'+esc(person.name)+'</b><small>'+esc(roleShort[role]||role)+'</small></span><span class="ic-c-ops"><small>Them</small>'+opBadge('Their opinion of you',value)+'<small>You</small>'+opBadge('Your opinion of them',mine)+'</span></summary>'+
+      '<div class="ic-c-body">'+(traits?'<div class="ic-traits">'+traits+'</div>':'')+
+      (g.agency?.people?.[person.id]?.agenda ? '<p class="smallnote">Agenda · '+esc(g.agency.people[person.id].agenda)+'</p>' : '')+
+      (waiting ? '<p class="smallnote">Next audience available in '+(s.nextAudience-g.turn)+' months.</p>' : buttons(choices,person.id))+
+      '</div></details>';
+  }).join('');
   const moods = Object.entries(g.causalPolitics.realms[g.player].blocs).map(([name,b]) =>
     '<div>'+esc(name)+' <meter min="-100" max="100" low="-25" high="25" optimum="80" value="'+b.approval+'"></meter> '+Math.round(b.approval)+'</div>').join('');
   return '<section class="card"><div class="label">THE INNER COURT</div><h3>'+esc(ruler.name)+' · Year '+
@@ -430,7 +448,7 @@ export function reignPanel(g,esc) {
     (plans.length?'<details><summary>Recent household priorities</summary>'+plans.map(t=>'<p>'+esc(t)+'</p>').join('')+'</details>':'')+
     '<h4>Private audiences</h4><p class="smallnote">'+(waiting ? 'Next audience in '+(s.nextAudience-g.turn)+' months.' :
       'One audience per year. Pensions also cost 4 noble approval.')+'</p>'+members+
-    '<p class="smallnote">At +50 your spymaster checks for plots monthly. At −50 your chancellor leaks orders during war. Greedy stewards or rulers take 5% quarterly, up to 45 gold.</p>'+
+    '<details class="ic-rules-note"><summary>Court modifiers &amp; rules</summary><p class="smallnote">At +50 your spymaster checks for plots monthly. At −50 your chancellor leaks orders during war. Greedy stewards or rulers take 5% quarterly, up to 45 gold.</p></details>'+
     (s.skim ? '<p>Diverted this reign · '+s.skim+' gold</p>' : '')+
     '<h4>Approval</h4>'+moods+
     '<p class="smallnote">After 20 years or age 60, succession pressure erodes noble support annually. Below −25 approval you lose 2 legitimacy each year.'+

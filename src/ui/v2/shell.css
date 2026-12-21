@@ -189,6 +189,40 @@ body.ui-v2.in-campaign .topresources .resource b {
     display: none;
   }
 }
+@media (max-width: 1380px) and (min-width: 961px) {
+  body.ui-v2.in-campaign .topbar {
+    gap: 0;
+  }
+  body.ui-v2.in-campaign .topresources {
+    gap: 4px;
+    padding: 4px 8px 5px 18px;
+  }
+  body.ui-v2.in-campaign .topresources .resource {
+    gap: 3px;
+    padding: 2px 3px;
+  }
+  body.ui-v2.in-campaign .topresources .resource b {
+    font-size: 11px;
+  }
+  body.ui-v2.in-campaign .topresources .resource small {
+    font-size: 7.5px;
+  }
+  body.ui-v2.in-campaign .timebar {
+    gap: 4px;
+    padding: 4px 8px 5px 6px;
+  }
+  body.ui-v2.in-campaign .date {
+    font-size: 10.5px;
+    margin-right: 1px;
+  }
+  body.ui-v2.in-campaign #next-month {
+    padding: 4px 8px;
+    font-size: 10px;
+  }
+  body.ui-v2 #hud-ruler {
+    max-width: 228px !important;
+  }
+}
 
 /* Docked Date & Speed Controls */
 body.ui-v2.in-campaign .timebar {

@@ -451,12 +451,21 @@ export function renderArmyCommand(g,a,esc,prefix='army'){
  </div>`:'';
  return '<div class="army-command"><b>Commander: '+(r.commander&&g.politics.people[r.commander]?characterLink(g.politics.people[r.commander],esc):'Not appointed')+'</b><p class="smallnote">Martial skill and Army Devotion boost combat power and morale. Dismissing celebrated commanders risks slighted-commander resentment.</p>'+devotionHtml+'<label for="'+esc(field)+'" class="smallnote">Choose commander</label><select class="select" id="'+esc(field)+'" '+(people.length?'':'disabled')+'>'+people.map(c=>'<option value="'+esc(c.id)+'" '+(c.id===r.commander?'selected':'')+'>'+esc(c.name)+' · Martial '+c.skills.martial+'</option>').join('')+'</select>'+(people.length?btn('commander','Appoint commander',field):'<p class="smallnote">No eligible commander available.</p>')+(r.commander?btn('dismiss-commander','Remove commander'):'')+'</div>';
 }
+function orderMatchesFaith(order,faction,g=null){
+ const group=order?.faithGroup||'any';
+ if(group==='any')return true;
+ const rel=String(faction?.faith||g?.civic?.realms?.[faction?.id]?.faith||faction?.religion||faction?.civicProfile?.[2]||'').toLowerCase();
+ if(group==='christian')return /christian|latin|orthodox|eastern|ethiopian/.test(rel);
+ if(group==='islamic')return /islam|sunni|shia|ibadi/.test(rel);
+ if(group==='eastern')return /hindu|buddh|dharm|chinese|confucian|kami|vietnamese/.test(rel);
+ return true;
+}
 export function renderMilitary(g,world,esc){
  const realm=g.player,btn=(action,id,label,extra='',input='')=>'<button class="rowbtn" data-action="military" data-type="'+esc(action)+'" data-id="'+esc(id)+'" data-extra="'+esc(extra)+'" data-input="'+esc(input)+'">'+esc(label)+'</button>';
  const armies=Object.values(g.armies).filter(a=>a.owner===realm),total=armies.reduce((n,a)=>n+a.infantry+a.archers+a.cavalry,0),provId=Object.values(g.provinces).find(p=>p.owner===realm&&controller(g,p.id)===realm)?.id||'';
- let html=renderLastBattleReportCard(g,world,esc)+section('YOUR ARMIES')+'<p class="paragraph">'+fmt(total)+' troops across '+armies.length+' armies. Select an army to appoint a commander, resupply, split/merge, or raise mercenaries & orders.</p>';
+ let html=renderLastBattleReportCard(g,world,esc)+section('YOUR ARMIES')+'<p class="paragraph">'+fmt(total)+' troops across '+armies.length+' '+(armies.length===1?'army':'armies')+'. Select an army to appoint a commander, resupply, split/merge, or raise mercenaries & orders.</p>';
  if(provId){
-  const mercField='hire-merc-sel',orderField='hire-order-sel',mercOpts=Object.entries(MERCENARY_COMPANIES).filter(([id])=>g.military?.mercenaries?.[id]?.status!=='active'),orderOpts=Object.entries(RELIGIOUS_ORDERS).filter(([id])=>g.military?.orders?.[id]?.status!=='active');
+  const mercField='hire-merc-sel',orderField='hire-order-sel',mercOpts=Object.entries(MERCENARY_COMPANIES).filter(([id])=>g.military?.mercenaries?.[id]?.status!=='active'),orderOpts=Object.entries(RELIGIOUS_ORDERS).filter(([id,d])=>g.military?.orders?.[id]?.status!=='active'&&orderMatchesFaith(d,g.factions[realm],g));
   if(mercOpts.length)html+='<div class="rule"><b>Mercenary Companies</b><select class="select" id="'+mercField+'">'+mercOpts.map(([id,d])=>'<option value="'+esc(id)+'">'+esc(d.name)+' · '+d.cost+'g</option>').join('')+'</select>'+btn('hire-mercenary',provId,'Hire mercenary company','',mercField)+'</div>';
   if(orderOpts.length)html+='<div class="rule"><b>Religious Orders</b><select class="select" id="'+orderField+'">'+orderOpts.map(([id,d])=>'<option value="'+esc(id)+'">'+esc(d.name)+' · '+(d.pietyCost||20)+' piety</option>').join('')+'</select>'+btn('hire-order',provId,'Summon religious order','',orderField)+'</div>';
  }

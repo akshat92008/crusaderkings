@@ -30,7 +30,14 @@ const landscapeFallback = {persian:'ottoman', westafrica:'eastafrica', mesoameri
 const realmId = realm => typeof realm === 'string' ? realm : realm?.id;
 
 function approvedRegion(province, realm){
- return landscapeRegion[province?.regionName] || realmArtRegion(province?.owner)
+ const ownerKey = realmId(province?.owner) || realmId(realm);
+ const ownerArt = realmArtRegion(ownerKey);
+ // Keep Ottoman, Ming, Japanese, Indian, and Persian realms visually coherent in border districts
+ // (e.g. Ottoman Edirne uses Anatolian/Mediterranean fortress art rather than generic Balkans hills).
+ if (ownerArt && ['ottoman','persian','ming','japan','southindia','northindia','westafrica','eastafrica'].includes(ownerArt)) {
+  return ownerArt;
+ }
+ return landscapeRegion[province?.regionName] || ownerArt
   || realmArtRegion(realmId(realm)) || continentRegion[province?.continent || realm?.continent] || 'western';
 }
 
@@ -45,8 +52,13 @@ export function provinceArt(province, realm) {
  const registered = approvedRegion(province, realm);
  const region = chronicleArt.landscapes[registered] || chronicleArt.landscapes[landscapeFallback[registered]];
  const terrain = province?.port || province?.coastal ? 'port' : province?.terrain || 'plains';
- const compatible = region?.[terrain] || region?.plains || chronicleArt.landscapes.western[terrain];
- return variant(compatible, province?.id || province?.name || realmId(realm));
+ const rawList = region?.[terrain] || region?.plains || chronicleArt.landscapes.western[terrain];
+ // Exclude misclassified Andean Machu Picchu plates from non-Andean regions
+ const compatible = (registered !== 'andean' && rawList)
+  ? rawList.filter(u => !/\/(10-00|7-02)\.webp$/.test(u))
+  : rawList;
+ const finalList = compatible?.length ? compatible : (rawList?.length ? rawList : chronicleArt.landscapes.western.plains);
+ return variant(finalList, province?.id || province?.name || realmId(realm));
 }
 
 export function provinceFlag(province, realm) {
